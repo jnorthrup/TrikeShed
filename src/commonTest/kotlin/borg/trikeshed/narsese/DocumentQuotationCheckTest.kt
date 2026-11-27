@@ -88,4 +88,19 @@ class DocumentQuotationCheckTest {
         assertEquals(textCid.value, quotation["originalCid"])
         assertFails { attributed.quotation(emoji + 1, emoji + 3) }
     }
+
+    /**
+     * The vector utils/lcnc-demo/tests/test_lcnc.py (QuotationTests.test_offsets_and_u16) pins for the Python lane:
+     * code points 6..12 are UTF-16 units 6..13. Python's `begin`/`end` are code points and its `u16Begin`/`u16End`
+     * are the units this side counts, so only the u16 pair can cross the lanes.
+     */
+    @Test fun theUtf16OffsetsThePythonLaneEmitsAreTheOnesThisSideAccepts() {
+        val vector = "Alpha \uD83D\uDE00 beta gamma"
+        val id = ContentId.of(vector.encodeToByteArray())
+        val retained = DocumentSource(id, id, vector, "t", "text/plain", "test")
+        assertEquals("\uD83D\uDE00 beta", retained.quotation(6, 13)["quote"])
+        assertNotEquals("\uD83D\uDE00 beta", retained.quotation(6, 12)["quote"], "code points read as UTF-16 quote another span")
+        assertFails { retained.quotation(7, 13) }
+        assertFails { retained.quotation(6, 7) }
+    }
 }

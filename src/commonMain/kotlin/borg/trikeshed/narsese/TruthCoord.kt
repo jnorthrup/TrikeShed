@@ -61,6 +61,9 @@ value class EvidenceCoord(val packed: Long) {
     fun truth(k: Float = 1f): TruthCoord = TruthCoord.fromEvidence(positive, negative, k)
 
     companion object {
+        /** Each of w+ and w− owns 32 bits. */
+        const val MAX: Long = 0xFFFFFFFFL
+
         operator fun invoke(positive: Long, negative: Long): EvidenceCoord =
             EvidenceCoord((positive shl 32) or negative)
 
@@ -71,7 +74,8 @@ value class EvidenceCoord(val packed: Long) {
 /**
  * NARS revision: merge two independent evidence bases. Pure function — this
  * is the operation that makes belief evolution a supersede receipt instead
- * of a mutation. w+ = w1+ + w2+, w− = w1− + w2−.
+ * of a mutation. w+ = w1+ + w2+, w− = w1− + w2−, each held at [EvidenceCoord.MAX]:
+ * a sum past its 32 bits would wrap or carry into the other field and flip the belief's polarity.
  */
 fun revise(a: EvidenceCoord, b: EvidenceCoord): EvidenceCoord =
-    EvidenceCoord(a.positive + b.positive, a.negative + b.negative)
+    EvidenceCoord(minOf(a.positive + b.positive, EvidenceCoord.MAX), minOf(a.negative + b.negative, EvidenceCoord.MAX))
