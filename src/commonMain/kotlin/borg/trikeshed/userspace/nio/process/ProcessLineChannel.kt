@@ -38,7 +38,8 @@ class ProcessLineChannel private constructor(
     }
     override val key: CoroutineContext.Key<ProcessLineChannel> get() = Key
     private class Exchange(val bytes: ByteArray, val reply: CompletableDeferred<String>)
-    private val input = Channel.buffered<Exchange>(capacity)
+    // A request the worker was handed and the worker then lost (cancelled between receive and use) is failed here, not dropped.
+    private val input = Channel.buffered<Exchange>(capacity) { it.reply.completeExceptionally(IllegalStateException("Process channel closed")) }
     private val supervisor = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + this + supervisor)
     private val completion = CompletableDeferred<Result<Unit>>()
