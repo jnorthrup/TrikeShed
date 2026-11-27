@@ -155,6 +155,9 @@ object GuestModules {
                 check(v.ok) {
                     "guest module '$module' failed verification against ${GuestModuleLayout.MANIFEST} " +
                         "and was NOT mounted:\n  " + v.problems.joinToString("\n  ") +
+                        // Which directory was read: the working directory, TRIKESHED_SUBVM_HOME and trikeshed.subvm.home all
+                        // choose it, and a run record that only lists jars cannot say which checkout's lib/ was stale.
+                        "\nMounted from: ${moduleDir(module)?.absolutePath} (modules root: ${root()?.absolutePath})" +
                         "\nRe-resolve it: ./gradlew -p utils/subvm install${gradleTaskName(module)}"
                 }
             }
