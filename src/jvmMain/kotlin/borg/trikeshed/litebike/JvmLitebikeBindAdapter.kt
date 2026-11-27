@@ -84,6 +84,19 @@ object JvmLitebikeBindAdapter {
     /** The head of a request, up to its blank line, is at most this long; a longer one is answered 431. */
     const val MAX_HEAD_BYTES = 64 * 1024
 
+    /**
+     * The body of a request on the general path, which holds a request whole in memory (the documents route has its own
+     * bound), is at most this long; a longer one is answered 413. The heap holds a few copies of it: the reassembly array
+     * doubles, the route gets a copy, and a drop on `/api/graal/ingest` is copied again into the store.
+     */
+    const val MAX_BODY_BYTES = 256 * 1024 * 1024
+
+    /** A 413 reply: the registry closes the connection after it. */
+    private fun bodyTooLarge(): ByteArray {
+        val body = "{\"error\":\"Payload Too Large\"}"
+        return "HTTP/1.1 413 Payload Too Large\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".encodeToByteArray()
+    }
+
     /** A 431 reply: the registry closes the connection after it. */
     private fun headTooLarge(): ByteArray {
         val body = "{\"error\":\"Request Header Fields Too Large\"}"
@@ -123,6 +136,7 @@ object JvmLitebikeBindAdapter {
         host: String = "0.0.0.0",
         connections: ConnectionRegistry = ConnectionRegistry(),
         idleMs: Long = IDLE_READ_MS,
+        maxBodyBytes: Int = MAX_BODY_BYTES,
     ) {
         // JVM NIO executor — one thread per CPU, owned by this bind scope.
         val group: AsynchronousChannelGroup =
@@ -153,7 +167,7 @@ object JvmLitebikeBindAdapter {
                         connections.closeIdle(idleMs * 1_000_000L)
                     }
                 }
-                try { acceptLoop(server, element, connections, Semaphore(DocumentBatch.IN_FLIGHT)) } finally { sweeper.cancel() }
+                try { acceptLoop(server, element, connections, Semaphore(DocumentBatch.IN_FLIGHT), maxBodyBytes) } finally { sweeper.cancel() }
             }
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
@@ -175,6 +189,7 @@ object JvmLitebikeBindAdapter {
         element: LitebikeListenerElement,
         connections: ConnectionRegistry,
         documents: Semaphore,
+        maxBodyBytes: Int,
     ) {
         val supervisor = kotlinx.coroutines.currentCoroutineContext()[borg.trikeshed.userspace.nio.spi.NioSupervisor.Key]
         while (kotlinx.coroutines.currentCoroutineContext().isActive) {
@@ -207,7 +222,7 @@ object JvmLitebikeBindAdapter {
             // Read all bytes from the channel asynchronously, then
             // forward to the listener with the detected protocol.
             CoroutineScope(element.supervisor).launch(start = CoroutineStart.UNDISPATCHED) {
-                drainOne(ch, element, connections, connId, documents)
+                drainOne(ch, element, connections, connId, documents, maxBodyBytes)
             }
         }
     }
@@ -218,12 +233,14 @@ object JvmLitebikeBindAdapter {
             connections: ConnectionRegistry,
             connId: Long,
             documents: Semaphore,
+            maxBodyBytes: Int,
         ) {
             val buf = ByteBuffer.allocate(8 * 1024)
             // Reassembly buffer: grows by doubling, so a large body costs O(n), not O(n²).
             var pending = ByteArray(64 * 1024)
             var pendingSize = 0
             var headSeen = false
+            var bodyTooLong = false
             
             // Use a CompletableDeferred to wait for channel closure
             val done = kotlinx.coroutines.CompletableDeferred<Unit>()
@@ -279,7 +296,17 @@ object JvmLitebikeBindAdapter {
                                 // timer without it. The write is the channel's, not the registry's: the registry's closes the connection.
                                 if (!headSeen && indexOfHeaderBoundary(pending, pendingSize) >= 0) {
                                     headSeen = true
-                                    if (httpExpectsContinue(pending, pendingSize)) ch.write(ByteBuffer.wrap(CONTINUE), null, IGNORED)
+                                    bodyTooLong = httpDeclaredLength(pending, pendingSize) > maxBodyBytes
+                                    if (!bodyTooLong && httpExpectsContinue(pending, pendingSize)) ch.write(ByteBuffer.wrap(CONTINUE), null, IGNORED)
+                                }
+                                // The general path holds a request whole: a body the head says will not fit, or that passes the bound
+                                // while it is sent (chunked, or longer than it said), is refused and not read to its end.
+                                if (bodyTooLong || pendingSize.toLong() > MAX_HEAD_BYTES.toLong() + maxBodyBytes) {
+                                    connections.markBusy(connId)
+                                    CoroutineScope(element.supervisor).launch {
+                                        try { connections.refuse(connId, bodyTooLarge()) } finally { done.complete(Unit) }
+                                    }
+                                    return
                                 }
                                 // Incomplete frame: keep the accumulated bytes and read
                                 // the next chunk into a cleared buffer; re-check on append.

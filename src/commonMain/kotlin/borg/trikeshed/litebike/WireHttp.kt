@@ -46,10 +46,19 @@ fun httpFrameComplete(bytes: ByteArray, size: Int = bytes.size): Boolean {
         if (size < 4 || bytes[size - 4] != CR || bytes[size - 3] != LF || bytes[size - 2] != CR || bytes[size - 1] != LF) return false
         return try { HtxChunkFraming(boundary + 4).advance(bytes, size) } catch (_: IllegalArgumentException) { true }
     }
-    val contentLength = lines.firstOrNull { it.startsWith("Content-Length:", ignoreCase = true) }
-        ?.substringAfter(':')?.trim()?.toLongOrNull() ?: 0L
+    val contentLength = declaredLength(lines)
     return size - (boundary + 4) >= contentLength
 }
+
+/** The Content-Length the whole head in [bytes] declares: 0 when it declares none, -1 while the head is not whole. */
+fun httpDeclaredLength(bytes: ByteArray, size: Int = bytes.size): Long {
+    val boundary = indexOfHeaderBoundary(bytes, size)
+    if (boundary < 0) return -1L
+    return declaredLength(bytes.decodeToString(0, boundary).split("\r\n"))
+}
+
+private fun declaredLength(lines: List<String>): Long =
+    lines.firstOrNull { it.startsWith("Content-Length:", ignoreCase = true) }?.substringAfter(':')?.trim()?.toLongOrNull() ?: 0L
 
 /**
  * [bytes], a whole request, with a chunked body made into the body it carries: no Transfer-Encoding line and the

@@ -58,6 +58,12 @@ class WireHttpFrameTest {
         assertNull(httpUnchunk(broken))
     }
 
+    @Test fun aHeadSaysHowLongItsBodyIs() {
+        assertEquals(-1L, httpDeclaredLength(bytes("POST /x HTTP/1.1\r\nContent-Length: 5\r\n")), "no whole head yet")
+        assertEquals(0L, httpDeclaredLength(bytes("GET /x HTTP/1.1\r\nHost: x\r\n\r\n")))
+        assertEquals(300_000_000L, httpDeclaredLength(bytes("POST /x HTTP/1.1\r\ncontent-length: 300000000\r\n\r\n")))
+    }
+
     @Test fun aHeadThatAsksToBeToldToGoOnSaysSoInAnyCase() {
         assertTrue(httpExpectsContinue(bytes("POST /x HTTP/1.1\r\nContent-Length: 5\r\nexpect: 100-Continue\r\n\r\n")))
         assertFalse(httpExpectsContinue(bytes("POST /x HTTP/1.1\r\nContent-Length: 5\r\n\r\n")))
