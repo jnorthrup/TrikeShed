@@ -1,6 +1,6 @@
 package borg.trikeshed.btrfs
 
-import borg.trikeshed.parse.reify
+import borg.trikeshed.parse.*
 
 import borg.trikeshed.userspace.nio.file.spi.FileOperations
 /**
@@ -106,9 +106,8 @@ class DurableTodoQueue(
     // ── JSON ─────────────────────────────────────────────────────────────
 
     private fun toJsonLine(item: TodoQueueItem): String {
-        // manual JSON to avoid kotlinx.serialization dependency in commonMain
-        fun esc(s: String) = s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
-        return """{"id":"${esc(item.id)}","target":"${esc(item.target)}","description":"${esc(item.description)}","source":"${esc(item.source)}","status":"${esc(item.status)}","enqueuedAt":${item.enqueuedAt},"dispatchedAt":${item.dispatchedAt ?: 0}}"""
+        // manual JSON to avoid kotlinx.serialization dependency in commonMain; every string through jsonOf, which escapes every control character
+        return """{"id":${jsonOf(item.id)},"target":${jsonOf(item.target)},"description":${jsonOf(item.description)},"source":${jsonOf(item.source)},"status":${jsonOf(item.status)},"enqueuedAt":${item.enqueuedAt},"dispatchedAt":${item.dispatchedAt ?: 0}}"""
     }
 
     private fun fromJsonLine(line: String): TodoQueueItem {
