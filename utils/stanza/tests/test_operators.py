@@ -186,6 +186,22 @@ PROCESSED_ROWS = [
     ('Requests', 'request', 'NOUN', 'NNS', 4, 'nsubj:pass'), ('may', 'may', 'AUX', 'MD', 4, 'aux'), ('be', 'be', 'AUX', 'VB', 4, 'aux:pass'),
     ('processed', 'process', 'VERB', 'VBN', 0, 'root'), ('later', 'later', 'ADV', 'RB', 4, 'advmod'), ('.', '.', 'PUNCT', '.', 4, 'punct')]
 
+REQUIRED = 'A valid email address is required.'
+REQUIRED_ROWS = [
+    ('A', 'a', 'DET', 'DT', 4, 'det'), ('valid', 'valid', 'ADJ', 'JJ', 4, 'amod'), ('email', 'email', 'NOUN', 'NN', 4, 'compound'),
+    ('address', 'address', 'NOUN', 'NN', 6, 'nsubj:pass'), ('is', 'be', 'AUX', 'VBZ', 6, 'aux:pass'), ('required', 'require', 'VERB', 'VBN', 0, 'root'),
+    ('.', '.', 'PUNCT', '.', 6, 'punct')]
+
+REQUIRED_OF_YOU = 'You are required to pay.'
+REQUIRED_OF_YOU_ROWS = [
+    ('You', 'you', 'PRON', 'PRP', 3, 'nsubj:pass'), ('are', 'be', 'AUX', 'VBP', 3, 'aux:pass'), ('required', 'require', 'VERB', 'VBN', 0, 'root'),
+    ('to', 'to', 'PART', 'TO', 5, 'mark'), ('pay', 'pay', 'VERB', 'VB', 3, 'xcomp'), ('.', '.', 'PUNCT', '.', 3, 'punct')]
+
+DEEMED = 'The notice is deemed delivered.'
+DEEMED_ROWS = [
+    ('The', 'the', 'DET', 'DT', 2, 'det'), ('notice', 'notice', 'NOUN', 'NN', 4, 'nsubj:pass'), ('is', 'be', 'AUX', 'VBZ', 4, 'aux:pass'),
+    ('deemed', 'deem', 'VERB', 'VBN', 0, 'root'), ('delivered', 'deliver', 'VERB', 'VBN', 4, 'xcomp'), ('.', '.', 'PUNCT', '.', 4, 'punct')]
+
 # Stanza's own attachment of “for any losses resulting from or arising out of delays”: the first preposition is
 # stranded under the first participle, and the shared oblique hangs from that participle with the second's case.
 ARISING = 'Coinbase is not liable for losses resulting from or arising out of delays.'
@@ -395,6 +411,19 @@ class ConstructionTests(unittest.TestCase):
         self.assertEqual(modal['weights']['deterministic']['unresolvedRoles'], ['bearer'])
         self.assertIn('modal-reading-by-rule:agentless-passive', modal['unresolved'])
         self.assertFalse(any(u.startswith('bearer-unexpressed') for u in modal['unresolved']))
+
+    def test_a_passive_norm_over_a_non_agent_leaves_its_bearer_unexpressed(self):
+        modal = modal_of(REQUIRED, REQUIRED_ROWS)                                     # infer.py: the subject is what the norm is about, who must act is not said
+        self.assertEqual(modal['weights']['deterministic']['unresolvedRoles'], ['bearer', 'action'])
+        self.assertIn('bearer-unexpressed:non-agent-subject-of-passive-norm', modal['unresolved'])
+        self.assertEqual(modal['sumo']['form'], '(holdsObligation <?> <?>)')
+        you = modal_of(REQUIRED_OF_YOU, REQUIRED_OF_YOU_ROWS)                         # a passive norm over an agent binds that agent
+        self.assertEqual(you['weights']['deterministic']['unresolvedRoles'], [])
+        self.assertEqual(you['sumo']['form'], '(holdsObligation <You> <pay>)')
+        self.assertFalse(any(u.startswith('bearer-unexpressed') for u in you['unresolved']))
+        deemed = modal_of(DEEMED, DEEMED_ROWS)                                        # not deontic: the inference states no bearer for it, so nothing moves
+        self.assertEqual(deemed['weights']['deterministic']['unresolvedRoles'], [])
+        self.assertFalse(any(u.startswith('bearer-unexpressed') for u in deemed['unresolved']))
 
     def test_masks_cover_classed_cues_with_spans_inside_the_sentence(self):
         record = build(REMEDY, REMEDY_ROWS)
