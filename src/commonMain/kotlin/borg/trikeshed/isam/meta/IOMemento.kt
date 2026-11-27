@@ -64,7 +64,7 @@ enum class IOMemento(override val networkSize: Int? = null, val fromChars: (Seri
         override fun createEncoder(i: Int): (Any?) -> ByteArray = writeUInt as (Any?) -> ByteArray
         override fun createDecoder(size: Int): (ByteArray) -> Any? = readUInt
     },
-    IoULong(8, { it.parseLong().toULong() }) {
+    IoULong(8, { it.asString().toULong() }) {
         override fun createEncoder(i: Int): (Any?) -> ByteArray = writeULong as (Any?) -> ByteArray
         override fun createDecoder(size: Int): (ByteArray) -> Any? = readULong
     },
