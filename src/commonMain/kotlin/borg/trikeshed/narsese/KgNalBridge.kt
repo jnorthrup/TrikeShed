@@ -157,10 +157,11 @@ object KgNalBridge {
      * an unrecognized format returns no rules.
      */
     fun bridgeToRules(text: String, confidence: Float = 0.9f): Series<EternalRule> {
-        val triplets = when (sniff(text)) {
+        val triplets = when (val format = sniff(text)) {
             KgFormat.KIF -> parseKif(text, confidence)
             KgFormat.TURTLE, KgFormat.N_TRIPLES -> parseTurtle(text, confidence)
-            else -> return emptySeriesOf()
+            null -> return emptySeriesOf()
+            else -> throw IllegalArgumentException("KG format ${format.name} is recognized but has no bridge to NAL")
         }
         return tripletsToEternalRules(triplets)
     }
@@ -260,11 +261,12 @@ object KgNalBridge {
         }
     }
 
-    /** Parse known formats completely; malformed input refuses and unknown formats return no rows. */
-    fun bridge(text: String, confidence: Float = 0.9f): List<NalMapped> = when (sniff(text)) {
+    /** Parse known formats completely; malformed input and a recognized format with no bridge refuse, and unrecognized text returns no rows. */
+    fun bridge(text: String, confidence: Float = 0.9f): List<NalMapped> = when (val format = sniff(text)) {
         KgFormat.KIF -> parseKif(text, confidence).map(::map)
         KgFormat.TURTLE, KgFormat.N_TRIPLES -> parseTurtle(text, confidence).map(::map)
-        else -> emptyList()
+        null -> emptyList()
+        else -> throw IllegalArgumentException("KG format ${format.name} is recognized but has no bridge to NAL")
     }
 
     // ── Turtle-lite ───────────────────────────────────────────────────
