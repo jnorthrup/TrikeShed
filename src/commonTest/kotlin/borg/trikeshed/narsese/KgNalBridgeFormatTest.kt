@@ -23,6 +23,21 @@ class KgNalBridgeFormatTest {
         assertEquals(0, KgNalBridge.bridgeToRules("unrecognized prose").size)
     }
 
+    @Test fun aLeadingByteOrderMarkIsEncodingNotContent() {
+        val bom = "\uFEFF"
+        val kif = "(pays Tenant Landlord)"
+        val commented = "; the clause\n(pays Tenant Landlord)"
+        val turtle = "<urn:s> <urn:p> <urn:o> ."
+        for (text in listOf(kif, commented, turtle, jsonLd, tripletJson, rdfXml)) {
+            assertEquals(KgNalBridge.sniff(text), KgNalBridge.sniff(bom + text), text.take(24))
+        }
+        for (text in listOf(kif, commented, turtle)) {
+            assertEquals(KgNalBridge.bridge(text).map { it.triplet }, KgNalBridge.bridge(bom + text).map { it.triplet }, text.take(24))
+            assertEquals(1, KgNalBridge.bridgeToRules(bom + text).size, text.take(24))
+        }
+        for (text in listOf(jsonLd, tripletJson, rdfXml)) assertFailsWith<IllegalArgumentException>(text.take(24)) { KgNalBridge.bridge(bom + text) }
+    }
+
     @Test fun theFormatsTheBridgeCanCrossStillCross() {
         assertEquals(1, KgNalBridge.bridge("(pays Tenant Landlord)").size)
         assertEquals(1, KgNalBridge.bridge("<urn:s> <urn:p> <urn:o> .").size)
