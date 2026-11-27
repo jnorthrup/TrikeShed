@@ -22,6 +22,7 @@ import borg.trikeshed.agent.modelmux.acp.AcpMessage
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import borg.trikeshed.parse.jsonOf
 import kotlinx.datetime.Clock
 import borg.trikeshed.userspace.nio.platform.spi.SystemOperations
 
@@ -704,17 +705,6 @@ open class BrainClient(
         add("anthropic-haiku", "ANTHROPIC_API_KEY", "https://api.anthropic.com", "claude-haiku-5-5")
     }
 
-    /** JSON string escaping — handles ", \, \n, \r, \t. Used for log entries. */
-    private fun jsonStr(s: String): String = buildString {
-        append('"')
-        for (c in s) when (c) {
-            '"' -> append("\\\"")
-            '\\' -> append("\\\\")
-            '\n' -> append("\\n")
-            '\r' -> append("\\r")
-            '\t' -> append("\\t")
-            else -> append(c)
-        }
-        append('"')
-    }
+    /** The brain-error trail is JSON lines (RFC 8259): every character below U+0020 is escaped, not only the three that read well. */
+    private fun jsonStr(s: String): String = jsonOf(s)
 }
