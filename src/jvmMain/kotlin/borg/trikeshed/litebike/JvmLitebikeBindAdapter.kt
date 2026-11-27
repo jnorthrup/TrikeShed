@@ -258,7 +258,7 @@ object JvmLitebikeBindAdapter {
                                     // coroutine: this handler runs on an NIO thread, which the write's own completion needs.
                                     connections.markBusy(connId)
                                     CoroutineScope(element.supervisor).launch {
-                                        try { connections.write(connId, headTooLarge()) } finally { done.complete(Unit) }
+                                        try { connections.refuse(connId, headTooLarge()) } finally { done.complete(Unit) }
                                     }
                                     return
                                 }
@@ -273,7 +273,7 @@ object JvmLitebikeBindAdapter {
                             val bytes = (if (proto == Protocol.Http) httpUnchunk(raw) else raw) ?: run {
                                 connections.markBusy(connId)
                                 CoroutineScope(element.supervisor).launch {
-                                    try { connections.write(connId, badRequest()) } finally { done.complete(Unit) }
+                                    try { connections.refuse(connId, badRequest()) } finally { done.complete(Unit) }
                                 }
                                 return
                             }

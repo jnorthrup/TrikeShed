@@ -7,6 +7,7 @@ import java.nio.ByteBuffer
 import java.nio.channels.AsynchronousSocketChannel
 import java.nio.channels.CompletionHandler
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -25,6 +26,11 @@ import java.util.concurrent.atomic.AtomicLong
  * via [AsynchronousSocketChannel.write], so workers never block on I/O.
  */
 class ConnectionRegistry {
+
+    companion object {
+        /** How long [refuse] keeps reading what a refused peer still sends before it closes. */
+        const val LINGER_MS: Long = 1_000L
+    }
 
     private val nextId = AtomicLong(0L)
 
@@ -137,6 +143,53 @@ class ConnectionRegistry {
         streaming.remove(connectionId)
         unregister(connectionId)
         return ok
+    }
+
+    /**
+     * Answer a request this server will not read to its end, then close. [bytes] go out, the sending side is shut so the
+     * peer sees the reply end, and whatever the peer is still sending is read and dropped until it stops or [lingerMs]
+     * pass. Closing with unread input makes the kernel reset the connection, and a reset can discard the reply before
+     * the peer has read it (a client sending a 70 KB head read `Connection reset` where the 431 was). Only for replies
+     * sent while the request is unfinished: [write] stays the close of every other reply.
+     */
+    suspend fun refuse(connectionId: Long, bytes: ByteArray, lingerMs: Long = LINGER_MS): Boolean {
+        val entry = connections[connectionId] ?: return false
+        val channel = entry.channel
+        val sent = CompletableDeferred<Boolean>()
+        val out = ByteBuffer.wrap(bytes)
+        try {
+            channel.write(out, null, object : CompletionHandler<Int, Any?> {
+                override fun completed(written: Int, attached: Any?) {
+                    if (written < 0) sent.complete(false)
+                    else if (out.hasRemaining()) try { channel.write(out, null, this) } catch (_: Throwable) { sent.complete(false) }
+                    else sent.complete(true)
+                }
+                override fun failed(t: Throwable, attached: Any?) { sent.complete(false) }
+            })
+        } catch (_: Throwable) {
+            unregister(connectionId)
+            return false
+        }
+        if (!sent.await()) { unregister(connectionId); return false }
+        runCatching { channel.shutdownOutput() }
+        val ended = CompletableDeferred<Unit>()
+        val sink = ByteBuffer.allocate(8192)
+        val deadline = System.nanoTime() + lingerMs * 1_000_000
+        fun drain() {
+            val left = (deadline - System.nanoTime()) / 1_000_000
+            if (left <= 0) { ended.complete(Unit); return }
+            sink.clear()
+            try {
+                channel.read(sink, left, TimeUnit.MILLISECONDS, null, object : CompletionHandler<Int, Any?> {
+                    override fun completed(read: Int, attached: Any?) { if (read < 0) ended.complete(Unit) else drain() }
+                    override fun failed(t: Throwable, attached: Any?) { ended.complete(Unit) }
+                })
+            } catch (_: Throwable) { ended.complete(Unit) }
+        }
+        drain()
+        ended.await()
+        unregister(connectionId)
+        return true
     }
 
     /**
