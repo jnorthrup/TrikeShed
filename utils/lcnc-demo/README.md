@@ -140,7 +140,8 @@ I01/I02 `cas.py`, `curation.retain_source` · I03 `graph.py` contexts, `Conditio
 I04 `review.admit`, quotation receipts · I05 `ConditionalEvaluator` · I06 `review.try_activate` ·
 I07 refusal receipts · I08 `journal.py` fsync before report · I11 `graph.with_config` ·
 I12/I13 `review.py` generations and dependencies · I14 `airgap.py` (process-tree control with evidence;
-not host isolation) · I15 separate CPU and model cost fields in receipts.
+not host isolation) · I15 one measured `cost` per stage receipt: the `nlp`, `operators` and `conditional` stages carry `cpu: true`,
+the `model` stages carry token or input-size counts and never `cpu`; no schema enforces the split.
 
 ## Boundaries
 
