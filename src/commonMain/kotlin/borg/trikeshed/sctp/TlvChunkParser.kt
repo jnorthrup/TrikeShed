@@ -3,6 +3,7 @@ package borg.trikeshed.sctp
 import borg.trikeshed.lib.Series
 import borg.trikeshed.lib.j
 
+// docs/gaps/serve.md S41 (open): no caller as of f9f2570dc (grep over src and utils).
 class TlvChunkParser {
     class Chunk(val type: Int, val data: ByteArray)
 

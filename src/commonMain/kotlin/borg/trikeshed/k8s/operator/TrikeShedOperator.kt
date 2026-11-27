@@ -9,6 +9,7 @@ import borg.trikeshed.forge.ForgeBlockKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
+// docs/gaps/serve.md S41 (open): no caller as of f9f2570dc (grep over src and utils); nothing lists or watches a cluster, events enter through dispatchEvent only.
 class TrikeShedOperator(private val scope: CoroutineScope) : BaseOperatorSdk<TrikeShedResource>(scope) {
     val resourceNode = borg.trikeshed.ccek.UserContext("resource", scope).choreograph(
         borg.trikeshed.forge.ForgeDocument(

@@ -19,6 +19,7 @@ import borg.trikeshed.htx.parseHtxRequest
 import borg.trikeshed.htx.htxHeaders
 import kotlinx.coroutines.currentCoroutineContext
 
+// docs/gaps/serve.md S46 (open): no caller as of f9f2570dc (grep over src and utils).
 /**
  * JVM actual of [HyperspaceRoutine] — the routine lives **inside the subVM**.
  *

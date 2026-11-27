@@ -3,6 +3,7 @@ package borg.trikeshed.k8s.crd
 import kotlinx.serialization.Serializable
 
 @Serializable
+// docs/gaps/serve.md S41 (open): used by TrikeShedOperator only, which has no caller as of f9f2570dc.
 data class ObjectMeta(
     val name: String,
     val namespace: String = "default",
