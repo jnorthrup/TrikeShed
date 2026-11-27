@@ -164,6 +164,6 @@ enum class IOMemento(override val networkSize: Int? = null, val fromChars: (Seri
         val writeByte: (Any?) -> ByteArray = { value: Any? -> ByteArray(1).apply { this[0] = value as Byte } }
         val readUByte: (ByteArray) -> UByte = { value: ByteArray -> value[0].toUByte() }
         val writeUByte: (Any?) -> ByteArray =
-            { value: Any? -> ByteArray(1).apply { this[0] = (value as Byte) } }//take it on faith here
+            { value: Any? -> ByteArray(1).apply { this[0] = (value as? UByte)?.toByte() ?: (value as Byte) } } // the decoder and fromChars give a UByte; a raw Byte is still taken
     }
 }
