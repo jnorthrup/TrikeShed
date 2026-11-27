@@ -42,4 +42,28 @@ class BaseOperatorSdkTest {
             assertEquals(_l[one], seen.events, "an event dispatched after stop() reached a reconciler")
         } finally { owner.cancelAndJoin() }
     }
+
+    @Test fun aSecondStartMakesNoSecondCollector() = runTest {
+        val owner = Job()
+        val sdk = BaseOperatorSdk<String>(CoroutineScope(coroutineContext + owner))
+        val seen = Seen(); sdk.registerReconciler(seen)
+        try {
+            sdk.start(); sdk.start(); runCurrent()
+            sdk.dispatchEvent(one); runCurrent()
+            assertEquals(_l[one], seen.events, "an event reached a reconciler once for each collector")
+        } finally { owner.cancelAndJoin() }
+    }
+
+    @Test fun aStoppedOperatorStartsAgain() = runTest {
+        val owner = Job()
+        val sdk = BaseOperatorSdk<String>(CoroutineScope(coroutineContext + owner))
+        val seen = Seen(); sdk.registerReconciler(seen)
+        try {
+            sdk.start(); runCurrent()
+            sdk.stop(); runCurrent()
+            sdk.start(); runCurrent()
+            sdk.dispatchEvent(two); runCurrent()
+            assertEquals(_l[two], seen.events)
+        } finally { owner.cancelAndJoin() }
+    }
 }

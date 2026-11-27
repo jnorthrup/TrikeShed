@@ -34,6 +34,7 @@ open class BaseOperatorSdk<T>(private val scope: CoroutineScope) : OperatorSdk<T
     private var collector: Job? = null
 
     override suspend fun start() {
+        if (collector?.isActive == true) return
         collector = scope.launch {
             _events.collect { event ->
                 reconcilers.forEach { it.reconcile(event) }
