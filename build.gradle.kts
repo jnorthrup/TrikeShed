@@ -258,6 +258,8 @@ kotlin {
 
     val mlirNixDir = providers.gradleProperty("mlirNix.dir").orNull ?: "${rootDir}/../mlir-nix"
     val mlirNixLib = file("${mlirNixDir}/build/lib/libmlnix-c.dylib")
+    // A goal worktree has no ../mlir-nix beside it; without the library the macos target quietly loses the cinterop, src/mlirMain and the executable.
+    if (isMac && !mlirNixLib.exists()) logger.lifecycle("macos: mlnixC cinterop, src/mlirMain and the mlirMain executable are out of this build: $mlirNixLib is absent. Pass -PmlirNix.dir=<mlir-nix checkout> to include them.")
 
     if (isMac) {
         macosArm64("macos") {
