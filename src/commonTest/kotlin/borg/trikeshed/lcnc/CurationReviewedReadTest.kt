@@ -114,4 +114,40 @@ class CurationReviewedReadTest {
             }
         } finally { f.review.drain() }
     }
+
+    /** I13: a source correction withdraws the old permission, appends exactly one event, and a restart replays it instead of restoring approval. */
+    @Test fun aSourceCorrectionWithdrawsApprovalOnceAndTheWithdrawalSurvivesARestart(): Unit = runTest {
+        val f = Fixture(); f.review.open(this)
+        val snapshot: ContentId
+        try {
+            val approved = f.approve()
+            snapshot = f.cid(approved, "snapshotCid")
+            val approval = f.cid(approved, "decisionCid")
+            val before = f.log.frames.size
+            f.review.invalidate(f.receipt)
+            assertEquals(before + 1, f.log.frames.size, "one withdrawal event")
+            f.review.invalidate(f.receipt)
+            assertEquals(before + 1, f.log.frames.size, "a second withdrawal of the same receipt appends nothing")
+            val state = f.review.inspect(snapshot)
+            assertEquals("invalidate", state["state"])
+            val next = f.revision(state)
+            withContext(f.actor) {
+                assertFailsWith<IllegalArgumentException> { f.review.reviewedRead(snapshot, next) }
+                assertFailsWith<IllegalArgumentException> { f.review.decide(snapshot, next, "approve") }
+            }
+            assertFailsWith<IllegalArgumentException> { f.review.release(snapshot, approval, next) }
+        } finally { f.review.drain() }
+        val reopened = CurationReview(f.cas, f.log, resolve = { kind, cid, ids ->
+            require(kind == "book")
+            BookCurationReceipt.candidateVerified(f.cas, cid, ids)
+        }, current = { true }, clock = { 124L })
+        reopened.open(this)
+        try {
+            val state = reopened.inspect(snapshot)
+            assertEquals("invalidate", state["state"], "the withdrawal replays from the ledger")
+            withContext(f.actor) {
+                assertFailsWith<IllegalArgumentException> { reopened.reviewedRead(snapshot, f.revision(state)) }
+            }
+        } finally { reopened.drain() }
+    }
 }
