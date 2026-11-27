@@ -10,11 +10,13 @@ import java.nio.channels.ServerSocketChannel
 import java.nio.channels.SocketChannel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.Test
@@ -66,7 +68,8 @@ class JvmSocketConnectTest {
                 server.bind(InetSocketAddress("127.0.0.1", 0))
                 val fd = backend.socket()
                 val submission = connect(fd, (server.localAddress as InetSocketAddress).port, 37)
-                val completion = withTimeout(5_000) { backend.batchEnqueue(1 j { _: Int -> submission })[0] }
+                // Real time: inside runTest a bare withTimeout is virtual, and the scheduler jumps to it while the connect is still settling on an IO thread.
+                val completion = withContext(Dispatchers.Default) { withTimeout(5_000) { backend.batchEnqueue(1 j { _: Int -> submission })[0] } }
                 assertEquals(UringCompletion(37, 0, 0), completion)
                 assertEquals(0, submission.buffer!!.position())
                 assertTrue(backend.reapCompletions(0).isEmpty(), "CONNECT settles only once")
