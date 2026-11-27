@@ -17,7 +17,7 @@ import kotlin.random.Random
  *   with no RTO.Min; a loss halves cwnd once per Fast Recovery, and PTOs shrink it only when three come in a row;
  * - gap-acked chunks are not sent again; there are no HEARTBEATs (a path is presumed alive while it carries data);
  * - the receive window is the table's constant; out-of-order chunks are held until the gap fills, as far as the window
- *   and [SctpTcbTable.MAX_HELD] allow (the rest are dropped and sent again), and a message longer than the window aborts.
+ *   and [SctpTcbTable.MAX_HELD] allow (the rest are dropped and sent again), and a message longer than [SctpTcbTable.maxMessage] aborts.
  */
 
 /** An index the owner gives to a peer address (UDP address and port); the table only hands it back. */
@@ -298,6 +298,8 @@ class SctpTcbTable(
     /** SCTP packet bytes per datagram: 1452 fits Ethernet under IPv4 and UDP. */
     val mtu: Int = 1452,
     val rwnd: Int = 1 shl 20,
+    /** The longest message the table puts together from fragments: one that would pass it ends its association. The feed's largest request is a 1 MiB body behind a 16 KiB head. */
+    val maxMessage: Int = 4 shl 20,
     val rtoInitialNanos: Long = 1_000_000_000L,
     /** QUIC's kGranularity (RFC 9002): the least variance term in the PTO, and the least loss delay. */
     val granularityNanos: Long = 1_000_000L,
@@ -608,15 +610,15 @@ class SctpTcbTable(
 
     /**
      * A whole message straight from the packet; fragments gather in [SctpTcb.reasm] until E. A message that would
-     * outgrow the receive window ends the association (RFC 9260 §3.3.10.4: out of resource): the window is all the peer
-     * may have in flight, so it is all a message may take.
+     * pass [maxMessage] ends the association (RFC 9260 §3.3.10.4: out of resource); the bytes held are not the peer's
+     * to choose.
      */
     fun deliver(t: SctpTcb, flags: Int, ppid: Ppid, src: ByteArray, from: Int, n: Int) {
         val b = flags and DataFlags.B != 0
         val e = flags and DataFlags.E != 0
         if (b && e) { upper.message(t, ppid, src, from, n); return }
         if (b) { t.reasmLength = 0; t.reasmPpid = ppid }
-        if (t.reasmLength + n > rwnd) { abort(t); return }
+        if (t.reasmLength + n > maxMessage) { abort(t); return }
         if (t.reasm.size < t.reasmLength + n) t.reasm = t.reasm.copyOf(maxOf(t.reasm.size * 2, t.reasmLength + n, 4096))
         src.copyInto(t.reasm, t.reasmLength, from, from + n)
         t.reasmLength += n

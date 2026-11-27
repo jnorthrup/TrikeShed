@@ -5,8 +5,8 @@ import kotlin.test.*
 
 /**
  * What a peer that finished the handshake can make the receiver keep. Chunks ahead of order, and the pieces of one
- * message that never ends, stay in memory until the gap fills or the message ends; the table advertises its receive
- * window ([SctpTcbTable.rwnd]) and must hold no more than that.
+ * message that never ends, stay in memory until the gap fills or the message ends. The table advertises its receive
+ * window ([SctpTcbTable.rwnd]) and holds no more ahead of order than that, and puts no message together past [SctpTcbTable.maxMessage].
  */
 class SctpReceiveBoundsTest {
     /** The most chunks a table holds ahead of order for one association. */
@@ -104,20 +104,20 @@ class SctpReceiveBoundsTest {
         assertTrue(p.serverTcb.oooCount <= HELD_LIMIT, "holding ${p.serverTcb.oooCount} chunks")
     }
 
-    @Test fun aMessageThatNeverEndsIsRefusedAtTheReceiveWindow() {
+    @Test fun aMessageThatNeverEndsIsRefusedAtTheLongestMessage() {
         val p = Link()
         val piece = ByteArray(1400)
         var tsn = p.firstTsn
         p.data(tsn++, DataFlags.B, piece)
-        // 1,000 more pieces without an E: 1.4 MB against a window of 1 MiB.
-        for (k in 1..1000) p.data(tsn++, 0, piece)
-        assertTrue(p.serverTcb.reasmLength <= p.server.rwnd, "reassembling ${p.serverTcb.reasmLength} bytes against a window of ${p.server.rwnd}")
+        // 3,200 more pieces without an E: 4.5 MB against a longest message of 4 MiB.
+        for (k in 1..3200) p.data(tsn++, 0, piece)
+        assertTrue(p.serverTcb.reasmLength <= p.server.maxMessage, "reassembling ${p.serverTcb.reasmLength} bytes against a longest message of ${p.server.maxMessage}")
         assertEquals(SctpState.CLOSED, p.serverTcb.state, "the association is aborted")
         assertEquals(1, p.serverUpper.closed)
         assertEquals(0, p.serverUpper.messages.size, "a half message is never delivered")
     }
 
-    @Test fun aMessageThatFitsTheWindowIsDeliveredWhole() {
+    @Test fun aMessageUnderTheLongestIsDeliveredWhole() {
         val p = Link()
         val piece = ByteArray(1400) { 7 }
         var tsn = p.firstTsn
