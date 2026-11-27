@@ -10,6 +10,8 @@ import borg.trikeshed.userspace.nio.channels.spi.ReactorSignal
 import borg.trikeshed.userspace.reactor.Interest
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -55,6 +57,14 @@ class ChannelRunnerDrainTest {
         override suspend fun poll(timeout: Duration): List<ReactorSignal> = awaitCancellation()
     }
 
+    /** Readiness that never arrives, whose next deregister fails once [failNext] is set. */
+    private class Fragile : ReactorOperations {
+        var failNext = false
+        override fun register(fd: Int, interests: Set<Interest>, userData: Long) {}
+        override fun deregister(fd: Int) { if (failNext) { failNext = false; throw IllegalStateException("deregister $fd") } }
+        override suspend fun poll(timeout: Duration): List<ReactorSignal> = awaitCancellation()
+    }
+
     @Test
     fun concurrentDrainsReleaseTheRingOnce() = runTest {
         val ring = Ring { 0 }
@@ -90,5 +100,21 @@ class ChannelRunnerDrainTest {
         assertFailsWith<IllegalStateException> { runner.drain() }
         assertEquals(_l[100, 101, 102], ring.closed)
         assertEquals(1, ring.released)
+    }
+
+    @Test
+    fun failedDeregisterDoesNotSkipTheRelease() = runTest {
+        val ring = Ring { 0 }
+        val reactor = Fragile()
+        val runner = ChannelRunner(Operations(ring), reactor)
+        runner.run(this)
+        val fd = runner.tcpDial("loopback", 9)
+        val reading = launch { runCatching { runner.readAsync(fd) } }
+        yield()
+        reactor.failNext = true
+        assertFailsWith<IllegalStateException> { runner.drain() }
+        assertEquals(_l[fd], ring.closed)
+        assertEquals(1, ring.released)
+        reading.join()
     }
 }
