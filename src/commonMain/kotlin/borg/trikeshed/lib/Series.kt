@@ -143,7 +143,7 @@ operator fun <T> Series<T>.minus(killbag: Series<Int>): Series<T> {
  * @param index the index to test and get
  * @return the element at the index or null if the index is out of bounds
  */
-fun <T> Series<T>.getOrNull(i: Int): T? = if (i < size) this[i] else null
+fun <T> Series<T>.getOrNull(i: Int): T? = if (i >= 0 && i < size) this[i] else null
 
 
  /** Infixed element access. Equivalent to `get(index)`.
@@ -187,16 +187,24 @@ typealias RowReducer = (Any?, Any?) -> Any?
 fun <A, B> Series<A>.runningfold(initial: B, f: (acc: B, A, Int) -> B): Series<B> = this.view.runningfold(initial, f)
 
 /**
- * Binary Search for Series<Comparable>
- *     contract: if the value is in the Series then the index of the value is returned
- *          if the value is not in the Series then the index of the first value greater than the value is returned
- *          if the value is greater than all values in the Series then the size of the Series is returned
- *          if the value is less than all values in the Series then 0 is returned
- *          if the Series is empty then 0 is returned
- *          if the Series is null then 0 is returned
- *          if the value is null then 0 is returned
+ * Binary Search for a sorted Series<Int>, with the convention of [IntArray.binarySearch] and every other binarySearch here:
+ * the index of the value when it is in the Series, else -(insertion point) - 1, the insertion point being the index of the
+ * first greater value (the size when none is; 0 for an empty Series).
  */
-fun Series<Int>.binarySearch(t: Int): Int = this.view.binarySearch(t)
+fun Series<Int>.binarySearch(t: Int): Int {
+    var low = 0
+    var high = size - 1
+    while (low <= high) {
+        val mid = (low + high) ushr 1
+        val cmp = this[mid].compareTo(t)
+        when {
+            cmp < 0 -> low = mid + 1
+            cmp > 0 -> high = mid - 1
+            else -> return mid // key found
+        }
+    }
+    return -(low + 1)
+}
 
 /**splits a range into multiple parts for upstream reindexing utility
  * 0..11 / 3 produces [0..3, 4..7, 8..11].toSeries()
@@ -206,14 +214,14 @@ fun Series<Int>.binarySearch(t: Int): Int = this.view.binarySearch(t)
  *
  *  the order to access these is the r[..743][..347][..437]
  */
-infix operator fun IntRange.div(denominator: Int): Series<IntRange> =
-    (this j (last - first + (1 - first)) / denominator).let { (_: IntRange, subSize: Int): Join<IntRange, Int> ->
-        denominator j { x: Int ->
-            (subSize * x).let { lower ->
-                lower..last.coerceAtMost(lower + subSize - 1)
-            }
-        }
+infix operator fun IntRange.div(denominator: Int): Series<IntRange> {
+    val subSize = (last - first + 1) / denominator
+    return denominator j { x: Int ->
+        val lower = first + subSize * x
+        // the last part takes the remainder, as Series.div does
+        lower..(if (x == denominator - 1) last else lower + subSize - 1)
     }
+}
 
 operator fun <T> Series<T>.div(d: Int): Series<Series<T>> { //split into d parts
     val subSize = size / d
