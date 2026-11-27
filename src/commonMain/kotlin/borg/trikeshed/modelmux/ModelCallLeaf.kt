@@ -1,6 +1,7 @@
 package borg.trikeshed.modelmux
 
 import borg.trikeshed.lib.AppendWal
+import borg.trikeshed.parse.jsonOf
 import borg.trikeshed.cursor.currentTimeMillis
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +80,5 @@ class ModelCallLeaf(private val wal: AppendWal) {
         return listOf(a, r, asn)
     }
 
-    private fun esc(s: String): String =
-        s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
+    private fun esc(s: String): String = jsonOf(s).removeSurrounding("\"")
 }
