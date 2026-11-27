@@ -248,25 +248,25 @@ class ChannelRunner(
         polling?.join()
         dispatching?.join()
         val drained = IllegalStateException("Channel runner is drained")
+        var failure: Throwable? = dispatchFailure
+        fun attempt(step: () -> Unit) {
+            try { step() } catch (caught: Throwable) {
+                val first = failure
+                if (first == null) failure = caught else if (first !== caught) first.addSuppressed(caught)
+            }
+        }
         for ((fd, reader) in readers) {
-            reactorOps.deregister(fd)
+            attempt { reactorOps.deregister(fd) }
             reader.completeExceptionally(drained)
         }
         for ((fd, queue) in writers) {
-            reactorOps.deregister(fd)
+            attempt { reactorOps.deregister(fd) }
             for (writer in queue) writer.completeExceptionally(drained)
         }
         readers.clear()
         writers.clear()
-        var failure: Throwable? = dispatchFailure
-        for (fd in descriptors.toTypedArray()) {
-            try { close(fd) } catch (caught: Throwable) {
-                if (failure == null) failure = caught else if (failure !== caught) failure.addSuppressed(caught)
-            }
-        }
-        try { socketRing.close() } catch (caught: Throwable) {
-            if (failure == null) failure = caught else if (failure !== caught) failure.addSuppressed(caught)
-        }
+        for (fd in descriptors.toTypedArray()) attempt { close(fd) }
+        attempt { socketRing.close() }
         supervisor?.complete()
         supervisor?.join()
         control.close()
