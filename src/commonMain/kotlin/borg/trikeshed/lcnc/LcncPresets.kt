@@ -468,6 +468,9 @@ object LcncPresets {
         "preset-turbohaul" to turbohaul(),
     ) + LcncWorkspacePresets.documents()
 
+    /** The names of [all]: the code fixes them, and each call of [all] builds every preset, so they are taken once. */
+    val names: Set<String> by lazy { all().keys.toSet() }
+
     // ── legal council: the default 3x5 convening, fully drawn ────────────
     // The can and the atoms are the same substance: this preset IS
     // CouncilProgram.build(DEFAULT_3x5) verbatim — byte-identical to what

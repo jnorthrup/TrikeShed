@@ -52,7 +52,7 @@ class LcncPublisher(
     /** The panels-plane bridge over [rete], or null when no network was given. */
     val panelFacts: PanelFactBridge? = rete?.let(::PanelFactBridge)
 
-    fun isPreset(name: String): Boolean = name in LcncPresets.all()
+    fun isPreset(name: String): Boolean = name in LcncPresets.names
 
     /** Definitions available to the loader and vocabulary; examples are not installed programs. */
     fun storedCorpus(): Map<String, LcncProgram> {
