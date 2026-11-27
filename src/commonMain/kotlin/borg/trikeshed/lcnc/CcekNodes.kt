@@ -207,7 +207,7 @@ data class CcekSeams(
                 agentDrain = { handle, agent ->
                     val node = nodes[handle]
                     if (node == null) emptyList() else {
-                        val key = "$handle $agent"
+                        val key = "$handle\u0000$agent"
                         val fresh = !agentBuffers.containsKey(key)
                         val buffer = agentBuffers.getOrPut(key) { Channel(256) }
                         if (fresh) node.subscribeAgent(agent) { signal ->
