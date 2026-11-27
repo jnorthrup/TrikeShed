@@ -165,7 +165,6 @@ object JvmLitebikeBindAdapter {
             // one, so the HTTP worker can route responses back
             // through the originating socket.
             val connId = connections.register(ch) { supervisor?.releaseIo() }
-            System.err.println("[BIND] accepted conn=$connId")
             // Read all bytes from the channel asynchronously, then
             // forward to the listener with the detected protocol.
             CoroutineScope(element.supervisor).launch(start = CoroutineStart.UNDISPATCHED) {
@@ -230,7 +229,6 @@ object JvmLitebikeBindAdapter {
                             val bytes = pending.copyOf(pendingSize)
                             pending = ByteArray(64 * 1024)
                             pendingSize = 0
-                            System.err.println("[BIND] conn=$connId frame complete proto=$proto bytes=${bytes.size} seq-alloc")
                             // R05 — the worker answers through the originating
                             // socket; the registry write closes the connection
                             // (HTTP/1.1 Connection: close semantics).
@@ -245,7 +243,6 @@ object JvmLitebikeBindAdapter {
                             // runBlocking is OK from a JDK CompletionHandler because
                             // those callbacks are pure Java threads, not coroutines.
                             val ok = runBlocking { element.accept(proto, bytes, respond) }
-                            System.err.println("[BIND] conn=$connId accept ok=$ok")
                             if (!ok) {
                                 connections.unregister(connId)
                                 runCatching { ch.close() }

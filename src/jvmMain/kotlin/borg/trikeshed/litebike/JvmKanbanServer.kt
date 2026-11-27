@@ -386,13 +386,16 @@ class JvmKanbanServer(
             headers = mapOf("X-Guru-Meditation" to report.code))
     }
 
-    private suspend fun answer(msg: LitebikeListenerElement.ChannelMessage, resp: HttpResponse) {
+    internal suspend fun answer(msg: LitebikeListenerElement.ChannelMessage, resp: HttpResponse) {
         val payload = resp.payloadBytes
         val head = buildString {
             append("HTTP/1.1 ${resp.status} ${statusReason(resp.status)}\r\n")
             append("Content-Length: ${payload.size}\r\n")
             append("Content-Type: ${resp.contentType}\r\n")
             append("Cache-Control: no-cache\r\n")
+            // ConnectionRegistry.write closes the socket after this reply; announce it (RFC 9112 §9.6), or an
+            // HTTP/1.1 client pools the closed connection and its next request meets a reset.
+            if (resp.headers.keys.none { it.equals("Connection", ignoreCase = true) }) append("Connection: close\r\n")
             for ((k, v) in resp.headers) append("$k: ${v.replace("\r", "").replace("\n", "")}\r\n")
             append("Access-Control-Allow-Origin: *\r\n\r\n")
         }.toByteArray(StandardCharsets.UTF_8)
