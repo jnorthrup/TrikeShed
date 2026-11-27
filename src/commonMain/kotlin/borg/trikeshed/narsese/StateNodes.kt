@@ -10,15 +10,19 @@ import borg.trikeshed.lcnc.KifKnowledgeBaseKey
 import borg.trikeshed.lcnc.LcncNodeRunner
 import borg.trikeshed.lcnc.RdfGraphProviderKey
 import borg.trikeshed.lcnc.boundLcnc
+import borg.trikeshed.parse.jsonOf
+import borg.trikeshed.parse.reifyStrict
 import borg.trikeshed.rdf.RdfGraph
 import borg.trikeshed.rdf.TurtleRdf
 
 /**
  * State freeze/thaw LCNC nodes — persist the belief bag, KIF knowledge base,
- * and RdfGraph to CAS; restore them on thaw.
+ * and RdfGraph to CAS; thaw restores the bag and the KIF assertions. The graph
+ * comes from a provider, so it is frozen as evidence and not restored.
  *
  * Freeze output shape (one CAS document):
- * - `bagSnapshot`: the bag's COW map serialized as JSON (budget rides each row)
+ * - `bagSnapshot`: the bag's COW map serialized as JSON, rows in coordinate order;
+ *   the budget and the whole signal ([SignalCodec]) ride each row
  * - `kifText`: the KIF KB as a text attachment
  * - `rdfTurtle`: the RdfGraph as Turtle serialization
  * - `freezeCid`: content-addressed identity of the combined snapshot
@@ -48,10 +52,10 @@ object StateNodes {
         val bagJson = buildString {
             append("{")
             var first = true
-            for ((key, signal) in bagSnap) {
+            for ((key, signal) in bagSnap.entries.sortedWith(compareBy({ it.key.a }, { it.key.b }))) {
                 if (!first) append(",")
                 first = false
-                append("\"${key.a}\":{\"angular\":${signal.angular},\"evidence\":{\"wPlus\":${signal.evidence.positive},\"wMinus\":${signal.evidence.negative}},\"relation\":\"${signal.relation}\",\"subject\":\"${signal.subjectCid}\",\"budget\":${key.b}}")
+                append("\"${key.a}\":{\"angular\":${signal.angular},\"evidence\":{\"wPlus\":${signal.evidence.positive},\"wMinus\":${signal.evidence.negative}},\"relation\":\"${signal.relation}\",\"subject\":\"${signal.subjectCid}\",\"budget\":${key.b},\"signal\":${jsonOf(SignalCodec.encode(signal).decodeToString())}}")
             }
             append("}")
         }
@@ -114,27 +118,30 @@ object StateNodes {
         val bagCid = extractJsonField(receipt, "bagCid")
         val kifCid = extractJsonField(receipt, "kifCid")
 
-        // Restore the bag: decode each frozen row, re-mint at its frozen budget
+        // Restore the bag: decode each frozen row, re-mint it at its frozen budget, and count what the bag took
         var bagRestored = 0
+        var bagRefused = 0
         if (bagCid.isNotEmpty()) {
             val bagBytes = cas.get(ContentId(bagCid))
             if (bagBytes != null) {
                 for (row in BAG_ROW.findAll(bagBytes.decodeToString())) {
                     val gv = row.groupValues
-                    val angular = gv[1].toLongOrNull() ?: continue
-                    val positive = gv[2].toLongOrNull() ?: continue
-                    val negative = gv[3].toLongOrNull() ?: continue
-                    val relation = RelationKind.entries.firstOrNull { it.name == gv[4] } ?: continue
                     val budget = gv[6].toLongOrNull()?.let { BudgetCoord(it) }
                         ?: BudgetCoord(0.5f, 0.5f, 0.5f) // pre-budget snapshots
-                    val signal = SemanticSignal(
-                        angular = angular,
-                        evidence = EvidenceCoord(positive, negative),
-                        relation = relation,
-                        subjectCid = gv[5],
-                    )
-                    bag.intake.send(BeliefIntake.Mint(signal, budget))
-                    bagRestored++
+                    val signal = if (gv[7].isNotEmpty()) {
+                        try { SignalCodec.decode((reifyStrict(gv[7]) as String).encodeToByteArray()) }
+                        catch (_: IllegalArgumentException) { bagRefused++; continue }
+                    } else {
+                        // Snapshots written before the full signal rode each row carry five of its nine fields.
+                        val angular = gv[1].toLongOrNull() ?: continue
+                        val positive = gv[2].toLongOrNull() ?: continue
+                        val negative = gv[3].toLongOrNull() ?: continue
+                        val relation = RelationKind.entries.firstOrNull { it.name == gv[4] } ?: continue
+                        SemanticSignal(angular = angular, evidence = EvidenceCoord(positive, negative), relation = relation, subjectCid = gv[5])
+                    }
+                    // `submit` is the processed acknowledgement: a refusal (another proposition under the same coordinate) is counted, not lost.
+                    try { bag.submit(BeliefIntake.Mint(signal, budget)); bagRestored++ }
+                    catch (_: BeliefAdmissionRefused) { bagRefused++ }
                 }
             }
         }
@@ -146,6 +153,7 @@ object StateNodes {
             "bagCid" to bagCid,
             "kifCid" to kifCid,
             "bagRestored" to bagRestored,
+            "bagRefused" to bagRefused,
             "kifAssertionsRestored" to kifRestored,
         ))
     }))
@@ -190,10 +198,11 @@ object StateNodes {
         return kifRestored
     }
 
-    /** One freeze row as written above; `budget` optional for pre-budget snapshots. */
+    /** One freeze row as written above; `budget` and `signal` optional for older snapshots. */
     private val BAG_ROW = (
         "\"angular\":(-?\\d+),\"evidence\":\\{\"wPlus\":(\\d+),\"wMinus\":(\\d+)\\}," +
-            "\"relation\":\"([^\"]*)\",\"subject\":\"([^\"]*)\"(?:,\"budget\":(-?\\d+))?"
+            "\"relation\":\"([^\"]*)\",\"subject\":\"([^\"]*)\"(?:,\"budget\":(-?\\d+))?" +
+            """(?:,"signal":("(?:[^"\\]|\\.)*"))?"""
         ).toRegex()
 
     private fun extractJsonField(json: String, field: String): String {
