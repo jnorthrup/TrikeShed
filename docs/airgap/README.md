@@ -5,6 +5,9 @@ This directory records progressively larger executable releases of the
 retains its code identity, reproduction inputs, actual run evidence, limits
 and D3M integration record. A planned gate is not a completed release.
 
+The JVM check counts below are the counts of the commit each evidence packet pins (`testedSourceCommit` in its
+`verification.json`): reproduce a count by checking out that commit. The current tree's test source sets are not those suites.
+
 | Release | Behavior | Evidence and standing |
 |---|---|---|
 | R1: owned scalar execution | Standard MLIR arithmetic through a pinned Sulong module, two wired LCNC nodes, durable receipt reopening | [Verified runbook](../sulong-bitcode/README.md); published master `26d5bf3db` |
