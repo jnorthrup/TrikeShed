@@ -1,5 +1,7 @@
 package borg.trikeshed.litebike
 
+import borg.trikeshed.htx.HtxChunkFraming
+
 
 /**
  * The HTTP contract the daemon's wire surfaces program against — extracted from
@@ -29,19 +31,51 @@ typealias WireRawRoute = suspend (method: String, path: String, payload: ByteArr
 
 /**
  * True once [bytes] hold a complete HTTP/1.1 request: the header
- * boundary is present and, if a Content-Length is declared, that
- * many body bytes follow it. Chunked request bodies are not framed
- * here (no caller sends them).
+ * boundary is present and the body is whole: a declared Content-Length
+ * of bytes after it, or, under `Transfer-Encoding: chunked`, every chunk
+ * through the last one and its trailers ([httpUnchunk] makes it a
+ * Content-Length request). A chunked body that is malformed counts as
+ * whole, so that it is dispatched and refused instead of waited for.
  */
 fun httpFrameComplete(bytes: ByteArray, size: Int = bytes.size): Boolean {
     val boundary = indexOfHeaderBoundary(bytes, size)
     if (boundary < 0) return false
-    val headText = bytes.decodeToString(0, boundary)
-    val contentLength = headText.split("\r\n")
-        .firstOrNull { it.startsWith("Content-Length:", ignoreCase = true) }
+    val lines = bytes.decodeToString(0, boundary).split("\r\n")
+    if (lines.any(::isChunkedLine)) {
+        // The last chunk and its trailers end in a blank line, so a read that ends elsewhere is not worth walking the body for.
+        if (size < 4 || bytes[size - 4] != CR || bytes[size - 3] != LF || bytes[size - 2] != CR || bytes[size - 1] != LF) return false
+        return try { HtxChunkFraming(boundary + 4).advance(bytes, size) } catch (_: IllegalArgumentException) { true }
+    }
+    val contentLength = lines.firstOrNull { it.startsWith("Content-Length:", ignoreCase = true) }
         ?.substringAfter(':')?.trim()?.toLongOrNull() ?: 0L
     return size - (boundary + 4) >= contentLength
 }
+
+/**
+ * [bytes], a whole request, with a chunked body made into the body it carries: no Transfer-Encoding line and the
+ * Content-Length of the decoded bytes. The same array when the request is not chunked; null when its chunking is malformed.
+ */
+fun httpUnchunk(bytes: ByteArray): ByteArray? {
+    val boundary = indexOfHeaderBoundary(bytes, bytes.size)
+    if (boundary < 0) return bytes
+    val lines = bytes.decodeToString(0, boundary).split("\r\n")
+    if (lines.none(::isChunkedLine)) return bytes
+    var total = 0
+    val whole = try { HtxChunkFraming(boundary + 4).advance(bytes, bytes.size) { start, end -> total += end - start } } catch (_: IllegalArgumentException) { false }
+    if (!whole) return null
+    val body = ByteArray(total)
+    var at = 0
+    HtxChunkFraming(boundary + 4).advance(bytes, bytes.size) { start, end -> bytes.copyInto(body, at, start, end); at += end - start }
+    val head = lines.filterNot { isChunkedLine(it) || it.startsWith("Content-Length:", ignoreCase = true) } + "Content-Length: $total"
+    return (head.joinToString("\r\n") + "\r\n\r\n").encodeToByteArray() + body
+}
+
+private const val CR = '\r'.code.toByte()
+private const val LF = '\n'.code.toByte()
+
+private fun isChunkedLine(line: String): Boolean =
+    line.startsWith("Transfer-Encoding:", ignoreCase = true) && line.substringAfter(':').trim().equals("chunked", ignoreCase = true)
+
 
 fun indexOfHeaderBoundary(bytes: ByteArray, size: Int): Int {
     for (i in 0..size - 4) {

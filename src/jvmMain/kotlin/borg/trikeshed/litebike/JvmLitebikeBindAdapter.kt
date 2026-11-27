@@ -90,6 +90,12 @@ object JvmLitebikeBindAdapter {
         return "HTTP/1.1 431 Request Header Fields Too Large\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".encodeToByteArray()
     }
 
+    /** A 400 reply for a request whose chunked body does not parse: the registry closes the connection after it. */
+    private fun badRequest(): ByteArray {
+        val body = "{\"error\":\"Bad Request\"}"
+        return "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".encodeToByteArray()
+    }
+
     /**
      * Bind + accept-loop on [port] and pipe every accepted byte stream
      * into [element]'s fanout. The bind + accept loop suspends the
@@ -262,7 +268,15 @@ object JvmLitebikeBindAdapter {
                                 readLoop()
                                 return
                             }
-                            val bytes = pending.copyOf(pendingSize)
+                            val raw = pending.copyOf(pendingSize)
+                            // A chunked body is made into a Content-Length body here, so no route reads chunk framing.
+                            val bytes = (if (proto == Protocol.Http) httpUnchunk(raw) else raw) ?: run {
+                                connections.markBusy(connId)
+                                CoroutineScope(element.supervisor).launch {
+                                    try { connections.write(connId, badRequest()) } finally { done.complete(Unit) }
+                                }
+                                return
+                            }
                             pending = ByteArray(64 * 1024)
                             pendingSize = 0
                             // R05 — the worker answers through the originating
