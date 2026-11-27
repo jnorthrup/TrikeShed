@@ -73,6 +73,19 @@ fun httpUnchunk(bytes: ByteArray): ByteArray? {
 private const val CR = '\r'.code.toByte()
 private const val LF = '\n'.code.toByte()
 
+/**
+ * True when the head in [bytes] asks to be told to go on before it sends its body: `Expect: 100-continue`. An HTTP/1.0
+ * request's expectation is ignored (RFC 9110 §10.1.1).
+ */
+fun httpExpectsContinue(bytes: ByteArray, size: Int = bytes.size): Boolean {
+    val boundary = indexOfHeaderBoundary(bytes, size)
+    if (boundary < 0) return false
+    val lines = bytes.decodeToString(0, boundary).split("\r\n")
+    return lines[0].endsWith(" HTTP/1.1") && lines.any {
+        it.startsWith("Expect:", ignoreCase = true) && it.substringAfter(':').trim().equals("100-continue", ignoreCase = true)
+    }
+}
+
 private fun isChunkedLine(line: String): Boolean =
     line.startsWith("Transfer-Encoding:", ignoreCase = true) && line.substringAfter(':').trim().equals("chunked", ignoreCase = true)
 

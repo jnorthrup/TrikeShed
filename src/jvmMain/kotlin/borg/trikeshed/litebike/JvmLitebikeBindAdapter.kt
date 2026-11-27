@@ -90,6 +90,15 @@ object JvmLitebikeBindAdapter {
         return "HTTP/1.1 431 Request Header Fields Too Large\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".encodeToByteArray()
     }
 
+    /** The interim reply a client asks for with `Expect: 100-continue`. */
+    private val CONTINUE = "HTTP/1.1 100 Continue\r\n\r\n".encodeToByteArray()
+
+    /** A write whose outcome nobody waits for: a peer that is gone is found by the next read. */
+    private val IGNORED = object : CompletionHandler<Int, Any?> {
+        override fun completed(result: Int, attachment: Any?) {}
+        override fun failed(failure: Throwable, attachment: Any?) {}
+    }
+
     /** A 400 reply for a request whose chunked body does not parse: the registry closes the connection after it. */
     private fun badRequest(): ByteArray {
         val body = "{\"error\":\"Bad Request\"}"
@@ -214,6 +223,7 @@ object JvmLitebikeBindAdapter {
             // Reassembly buffer: grows by doubling, so a large body costs O(n), not O(n²).
             var pending = ByteArray(64 * 1024)
             var pendingSize = 0
+            var headSeen = false
             
             // Use a CompletableDeferred to wait for channel closure
             val done = kotlinx.coroutines.CompletableDeferred<Unit>()
@@ -265,6 +275,12 @@ object JvmLitebikeBindAdapter {
                                 }
                             }
                             if (proto == Protocol.Http && !httpFrameComplete(pending, pendingSize)) {
+                                // A client that holds its body for the interim reply (curl does, over 1 MiB) waits a second on its own
+                                // timer without it. The write is the channel's, not the registry's: the registry's closes the connection.
+                                if (!headSeen && indexOfHeaderBoundary(pending, pendingSize) >= 0) {
+                                    headSeen = true
+                                    if (httpExpectsContinue(pending, pendingSize)) ch.write(ByteBuffer.wrap(CONTINUE), null, IGNORED)
+                                }
                                 // Incomplete frame: keep the accumulated bytes and read
                                 // the next chunk into a cleared buffer; re-check on append.
                                 buf.clear()

@@ -57,4 +57,12 @@ class WireHttpFrameTest {
         assertTrue(httpFrameComplete(broken), "dispatched, not waited for")
         assertNull(httpUnchunk(broken))
     }
+
+    @Test fun aHeadThatAsksToBeToldToGoOnSaysSoInAnyCase() {
+        assertTrue(httpExpectsContinue(bytes("POST /x HTTP/1.1\r\nContent-Length: 5\r\nexpect: 100-Continue\r\n\r\n")))
+        assertFalse(httpExpectsContinue(bytes("POST /x HTTP/1.1\r\nContent-Length: 5\r\n\r\n")))
+        assertFalse(httpExpectsContinue(bytes("POST /x HTTP/1.1\r\nExpect: 100-continue\r\n")), "no whole head yet")
+        assertFalse(httpExpectsContinue(bytes("POST /x HTTP/1.1\r\nExpect: something-else\r\n\r\n")))
+        assertFalse(httpExpectsContinue(bytes("POST /x HTTP/1.0\r\nContent-Length: 5\r\nExpect: 100-continue\r\n\r\n")), "HTTP/1.0 ignores it")
+    }
 }
