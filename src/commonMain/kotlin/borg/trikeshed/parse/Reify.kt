@@ -71,6 +71,8 @@ fun jsonOf(value: Any?, out: StringBuilder) {
             }
             out.append('"')
         }
+        is Double -> out.append(if (value.isFinite()) value.toString() else "null")
+        is Float -> out.append(if (value.isFinite()) value.toString() else "null")
         is Number, is Boolean -> out.append(value.toString())
         is Map<*, *> -> {
             out.append('{')
@@ -149,7 +151,7 @@ private fun conform(src: CharSequence) {
         if (peek() == 'e' || peek() == 'E') { offset++; if (peek() == '+' || peek() == '-') offset++; digits() }
     }
     fun value(depth: Int) {
-        require(depth <= 256) { "JSON nesting exceeds 256 levels" }
+        require(depth < 256) { "JSON nesting exceeds 256 levels" }
         whitespace()
         when (peek()) {
             '{', '[' -> {
