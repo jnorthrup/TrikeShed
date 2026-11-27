@@ -48,6 +48,13 @@ fun DocumentToolReceipt.edge(): ProvenanceEdge = ProvenanceEdge(
     outputs = outputCids,
 )
 
+/** A production that retained no receipt is named by the footings it read and wrote, in order. */
+fun ProvenanceEdge.identity(): String = buildString {
+    append(label)
+    for (i in inputs.view) append('<').append(i.value)
+    for (o in outputs.view) append('>').append(o.value)
+}
+
 data object ProvenanceTrace {
 
     /**
@@ -86,7 +93,7 @@ data object ProvenanceTrace {
                     if (direction == TraceDirection.BACKWARD) byOutput[cid.value].orEmpty()
                     else byInput[cid.value].orEmpty()
                 for (e in touched) {
-                    val id = e.receiptCid?.value ?: (e.label + e.inputs.a + e.outputs.a)
+                    val id = e.receiptCid?.value ?: e.identity()
                     if (!visitedProductions.add(id)) continue
                     result += ProvenanceNode.Production(e)
                     if (result.size >= budget) break
