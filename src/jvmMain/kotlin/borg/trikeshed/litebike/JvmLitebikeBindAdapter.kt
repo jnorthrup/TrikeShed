@@ -9,6 +9,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -76,6 +78,18 @@ internal class DocumentPermit(admission: Semaphore, sender: Job, done: Completab
  */
 object JvmLitebikeBindAdapter {
 
+    /** A connection that reads nothing for this long, and has no request with a worker, is closed (see [ConnectionRegistry.closeIdle]). */
+    const val IDLE_READ_MS = 30_000L
+
+    /** The head of a request, up to its blank line, is at most this long; a longer one is answered 431. */
+    const val MAX_HEAD_BYTES = 64 * 1024
+
+    /** A 431 reply: the registry closes the connection after it. */
+    private fun headTooLarge(): ByteArray {
+        val body = "{\"error\":\"Request Header Fields Too Large\"}"
+        return "HTTP/1.1 431 Request Header Fields Too Large\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".encodeToByteArray()
+    }
+
     /**
      * Bind + accept-loop on [port] and pipe every accepted byte stream
      * into [element]'s fanout. The bind + accept loop suspends the
@@ -93,6 +107,7 @@ object JvmLitebikeBindAdapter {
         port: Int,
         host: String = "0.0.0.0",
         connections: ConnectionRegistry = ConnectionRegistry(),
+        idleMs: Long = IDLE_READ_MS,
     ) {
         // JVM NIO executor — one thread per CPU, owned by this bind scope.
         val group: AsynchronousChannelGroup =
@@ -115,7 +130,16 @@ object JvmLitebikeBindAdapter {
         // fanout here would race the daemon's consumers and consume messages
         // before the HTTP worker can dispatch them through NUID.
         try {
-            acceptLoop(server, element, connections, Semaphore(DocumentBatch.IN_FLIGHT))
+            coroutineScope {
+                // One sweep for every connection: a read with its own timeout would put a timer on each request.
+                val sweeper = launch {
+                    while (true) {
+                        delay(maxOf(idleMs / 4, 25L))
+                        connections.closeIdle(idleMs * 1_000_000L)
+                    }
+                }
+                try { acceptLoop(server, element, connections, Semaphore(DocumentBatch.IN_FLIGHT)) } finally { sweeper.cancel() }
+            }
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
                 runCatching { connections.closeAll() }
@@ -201,6 +225,7 @@ object JvmLitebikeBindAdapter {
                                 return
                             }
                             buf.flip()
+                            connections.touch(connId)
                             if (pendingSize + read > pending.size) pending = pending.copyOf(maxOf(pending.size * 2, pendingSize + read))
                             buf.get(pending, pendingSize, read)
                             pendingSize += read
@@ -213,6 +238,7 @@ object JvmLitebikeBindAdapter {
                             val proto: Protocol = ProtocolDetector.detect(head, pendingSize)
                             if (proto == Protocol.Http && isDocumentRequest(pending, pendingSize)) {
                                 val initial = pending.copyOf(pendingSize)
+                                connections.markBusy(connId) // the documents route has its own idle and lifetime deadlines
                                 CoroutineScope(element.supervisor).launch(start = CoroutineStart.UNDISPATCHED) {
                                     try { documentOne(ch, element, connections, connId, documents, initial, done) }
                                     catch (failure: Throwable) { done.complete(Unit); throw failure }
@@ -220,6 +246,16 @@ object JvmLitebikeBindAdapter {
                                 return
                             }
                             if (proto == Protocol.Http && !httpFrameComplete(pending, pendingSize)) {
+                                val boundary = indexOfHeaderBoundary(pending, pendingSize)
+                                if (pendingSize > MAX_HEAD_BYTES && (boundary < 0 || boundary > MAX_HEAD_BYTES)) {
+                                    // A head that has not ended in MAX_HEAD_BYTES never will for any client of ours. Refuse it on a
+                                    // coroutine: this handler runs on an NIO thread, which the write's own completion needs.
+                                    connections.markBusy(connId)
+                                    CoroutineScope(element.supervisor).launch {
+                                        try { connections.write(connId, headTooLarge()) } finally { done.complete(Unit) }
+                                    }
+                                    return
+                                }
                                 // Incomplete frame: keep the accumulated bytes and read
                                 // the next chunk into a cleared buffer; re-check on append.
                                 buf.clear()
@@ -242,6 +278,7 @@ object JvmLitebikeBindAdapter {
                             }
                             // runBlocking is OK from a JDK CompletionHandler because
                             // those callbacks are pure Java threads, not coroutines.
+                            connections.markBusy(connId)
                             val ok = runBlocking { element.accept(proto, bytes, respond) }
                             if (!ok) {
                                 connections.unregister(connId)

@@ -33,6 +33,10 @@ class ConnectionRegistry {
         val onClose: () -> Unit,
         /** SequenceId of the in-flight request, if any. */
         @Volatile var pendingSequenceId: Long? = null,
+        /** When a byte was last read, or the accept: [closeIdle] measures from here. */
+        @Volatile var lastReadNanos: Long = System.nanoTime(),
+        /** A complete request is with a worker, so no client byte is due: not idle, whatever the clock says. */
+        @Volatile var busy: Boolean = false,
     )
 
     private val connections: ConcurrentHashMap<Long, Entry> = ConcurrentHashMap()
@@ -75,6 +79,26 @@ class ConnectionRegistry {
 
     /** Mark [connectionId] as a server-sent-event stream: subsequent [write]s do not close it. */
     fun markStreaming(connectionId: Long) { if (connections.containsKey(connectionId)) streaming += connectionId }
+
+    /** A byte arrived on [connectionId]: its idle clock restarts. */
+    fun touch(connectionId: Long) { connections[connectionId]?.lastReadNanos = System.nanoTime() }
+
+    /** A complete request on [connectionId] is with a worker: [closeIdle] leaves it alone until the reply closes it. */
+    fun markBusy(connectionId: Long) { connections[connectionId]?.busy = true }
+
+    /**
+     * Close every connection that has read nothing for [idleNanos], has no request with a worker and is not a stream.
+     * Those are the connections that sent nothing, or a head or body that never finished. Returns how many it closed.
+     */
+    fun closeIdle(idleNanos: Long, now: Long = System.nanoTime()): Int {
+        var closed = 0
+        for ((id, entry) in connections) {
+            if (entry.busy || id in streaming || now - entry.lastReadNanos < idleNanos) continue
+            unregister(id)
+            closed++
+        }
+        return closed
+    }
 
     suspend fun write(connectionId: Long, bytes: ByteArray): Boolean {
         val entry = connections[connectionId] ?: return false
