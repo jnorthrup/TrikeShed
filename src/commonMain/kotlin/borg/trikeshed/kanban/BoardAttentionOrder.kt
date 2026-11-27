@@ -43,25 +43,31 @@ object BoardAttentionOrder {
         return s2 * s2 * (pri + 0.01f)
     }
 
-    /** One resonance sweep per backlog card. Zero model calls; autovec plane only. */
+    /** One resonance sweep per distinct backlog centroid, none for an empty bag. Zero model calls; autovec plane only. */
     fun garnish(bag: BeliefBagElement, rows: Collection<CardRow>, k: Int = 4): Map<String, Garnish> {
         val out = HashMap<String, Garnish>()
+        // The sweep reads the bag's whole vector plane (capacity slots) and depends on the centroid alone, so cards that share a
+        // term share one sweep; an empty bag has no belief to resonate with, which is the neutral garnish, found without a sweep.
+        val empty = bag.size == 0
+        val swept = HashMap<Long, Garnish>()
         for (row in rows) {
             if (row.col != BoardCol.TRIAGE && row.col != BoardCol.TODO) continue
-            val centroid = angularOf(row)
-            val res = bag.resonate(centroid, k)
-            val support = res.synonyms.maxOfOrNull { act(centroid, it.angular, it.pri) } ?: 0f
-            val refute = res.antonyms.maxOfOrNull { act(centroid, it.angular, it.pri) } ?: 0f
-            // Contested = the refutation front reaches INTO this card's neighborhood
-            // (pri asymmetry is systemic — negative evidence decays priority — so
-            // proximity, not magnitude, is the honest signal).
-            val contestedNear = res.antonyms.any { (it.angular xor centroid).countOneBits() <= 4 }
-            out[row.jobId] = Garnish(
-                score = support - refute,
-                contested = support > 0f && contestedNear,
-            )
+            out[row.jobId] = if (empty) NEUTRAL else angularOf(row).let { centroid -> swept.getOrPut(centroid) { sweep(bag, centroid, k) } }
         }
         return out
+    }
+
+    private val NEUTRAL = Garnish(0f, false)
+
+    private fun sweep(bag: BeliefBagElement, centroid: Long, k: Int): Garnish {
+        val res = bag.resonate(centroid, k)
+        val support = res.synonyms.maxOfOrNull { act(centroid, it.angular, it.pri) } ?: 0f
+        val refute = res.antonyms.maxOfOrNull { act(centroid, it.angular, it.pri) } ?: 0f
+        // Contested = the refutation front reaches INTO this card's neighborhood
+        // (pri asymmetry is systemic — negative evidence decays priority — so
+        // proximity, not magnitude, is the honest signal).
+        val contestedNear = res.antonyms.any { (it.angular xor centroid).countOneBits() <= 4 }
+        return Garnish(score = support - refute, contested = support > 0f && contestedNear)
     }
 
     /** Board-cohort drift: T² of the review-taxonomy beliefs vs the bag's whole
