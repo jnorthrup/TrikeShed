@@ -8,6 +8,8 @@ import borg.trikeshed.kanban.KanbanCardId
 import borg.trikeshed.kanban.KanbanColumn
 import borg.trikeshed.kanban.KanbanColumnId
 import borg.trikeshed.kanban.moveCard
+import borg.trikeshed.parse.jsonOf
+import borg.trikeshed.parse.reifyStrict
 import kotlinx.serialization.Serializable
 import kotlin.random.Random
 
@@ -417,13 +419,18 @@ private fun parseKanbanColumnsProperty(raw: String?): List<KanbanColumnRef> {
     val out = mutableListOf<KanbanColumnRef>()
     var depth = 0
     var start = -1
+    var inString = false
+    var escaped = false
     body.forEachIndexed { i, ch ->
-        when (ch) {
-            '{' -> {
+        when {
+            escaped -> escaped = false
+            inString -> if (ch == '\\') escaped = true else if (ch == '"') inString = false
+            ch == '"' -> inString = true
+            ch == '{' -> {
                 if (depth == 0) start = i
                 depth++
             }
-            '}' -> {
+            ch == '}' -> {
                 depth--
                 if (depth == 0 && start >= 0) {
                     val entry = StringSlice(body, start, i + 1)
@@ -441,7 +448,11 @@ private fun parseKanbanColumnsProperty(raw: String?): List<KanbanColumnRef> {
 private fun parseKanbanColumnObject(entry: CharSequence): KanbanColumnRef? {
     fun field(regex: Regex): String? {
         val m = regex.find(entry) ?: return null
-        return m.groupValues[2].ifEmpty { m.groupValues[3] }
+        // The captured token is a JSON string (quotes included) or digits; a string is read back as the text it encodes.
+        // A name written by the older encoder may hold a raw control character, which is not JSON: it stays as written.
+        val token = m.groupValues[1]
+        return if (!token.startsWith('"')) token
+        else try { reifyStrict(token) as String } catch (_: IllegalArgumentException) { m.groupValues[2] }
     }
     val id = field(regex = KanbanColumnRef.ID_REGEX) ?: return null
     val name = field(regex = KanbanColumnRef.NAME_REGEX) ?: id
@@ -454,16 +465,13 @@ private fun parseKanbanColumnObject(entry: CharSequence): KanbanColumnRef? {
 private fun encodeKanbanColumns(columns: List<KanbanColumn>): String =
     columns.joinToString(prefix = "[", postfix = "]") { c ->
         buildString {
-            append("{\"id\":\"").append(escapeJson(c.id.value))
-            append("\",\"name\":\"").append(escapeJson(c.name))
-            append("\",\"order\":").append(c.order)
+            append("{\"id\":").append(jsonOf(c.id.value))
+            append(",\"name\":").append(jsonOf(c.name))
+            append(",\"order\":").append(c.order)
             if (c.wipLimit != null) append(",\"wipLimit\":").append(c.wipLimit)
             append("}")
         }
     }
-
-private fun escapeJson(s: String): String =
-    s.replace("\\", "\\\\").replace("\"", "\\\"")
 
 /**
  * Project a KanbanBoard back into a Forge document.
