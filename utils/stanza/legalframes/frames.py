@@ -430,7 +430,8 @@ def frames(record: dict, text: str) -> list[dict]:
                 f['unresolved'].append('subject-inherited-from-head')
         if s.lem(p) == 'need' and s.w[p]['upos'] == 'VERB' and s.ch(p, 'xcomp'):
             r, inh = roles(p)
-            f = frame('norm-predicate', p, reading='prohibition' if s.negated(p) else 'obligation', predicate='need to', **r)
+            # "does not need to" is no duty, as "is not required to" is (NEGATED_NORM): it is not a ban
+            f = frame('norm-predicate', p, reading=NEGATED_NORM['obligation'] if s.negated(p) else 'obligation', predicate='need to', **r)
             if inh:
                 f['unresolved'].append('subject-inherited-from-head')
         if s.lem(p) in ('reserve', 'have', 'retain') and any(s.lem(o) == 'right' for o in s.ch(p, 'obj')):

@@ -209,6 +209,29 @@ RESOLVED_ROWS = [
     ('be', 'be', 'AUX', 'VB', 5, 'aux:pass'), ('resolved', 'resolve', 'VERB', 'VBN', 1, 'acl:relcl'), ('in', 'in', 'ADP', 'IN', 7, 'case'),
     ('court', 'court', 'NOUN', 'NN', 5, 'obl'), ('.', '.', 'PUNCT', '.', 5, 'punct')]
 
+NEEDLESS = 'You do not need to pay.'
+NEEDLESS_ROWS = [
+    ('You', 'you', 'PRON', 'PRP', 4, 'nsubj'), ('do', 'do', 'AUX', 'VBP', 4, 'aux'), ('not', 'not', 'PART', 'RB', 4, 'advmod'),
+    ('need', 'need', 'VERB', 'VB', 0, 'root'), ('to', 'to', 'PART', 'TO', 6, 'mark'), ('pay', 'pay', 'VERB', 'VB', 4, 'xcomp'),
+    ('.', '.', 'PUNCT', '.', 4, 'punct')]
+
+NEEDLESS_PASSIVE = 'The account does not need to be activated.'
+NEEDLESS_PASSIVE_ROWS = [
+    ('The', 'the', 'DET', 'DT', 2, 'det'), ('account', 'account', 'NOUN', 'NN', 5, 'nsubj'), ('does', 'do', 'AUX', 'VBZ', 5, 'aux'),
+    ('not', 'not', 'PART', 'RB', 5, 'advmod'), ('need', 'need', 'VERB', 'VB', 0, 'root'), ('to', 'to', 'PART', 'TO', 8, 'mark'),
+    ('be', 'be', 'AUX', 'VB', 8, 'aux:pass'), ('activated', 'activate', 'VERB', 'VBN', 5, 'xcomp'), ('.', '.', 'PUNCT', '.', 5, 'punct')]
+
+NEEDED = 'You need to pay.'
+NEEDED_ROWS = [
+    ('You', 'you', 'PRON', 'PRP', 2, 'nsubj'), ('need', 'need', 'VERB', 'VBP', 0, 'root'), ('to', 'to', 'PART', 'TO', 4, 'mark'),
+    ('pay', 'pay', 'VERB', 'VB', 2, 'xcomp'), ('.', '.', 'PUNCT', '.', 2, 'punct')]
+
+NOT_REQUIRED = 'You are not required to pay.'
+NOT_REQUIRED_ROWS = [
+    ('You', 'you', 'PRON', 'PRP', 4, 'nsubj:pass'), ('are', 'be', 'AUX', 'VBP', 4, 'aux:pass'), ('not', 'not', 'PART', 'RB', 4, 'advmod'),
+    ('required', 'require', 'VERB', 'VBN', 0, 'root'), ('to', 'to', 'PART', 'TO', 6, 'mark'), ('pay', 'pay', 'VERB', 'VB', 4, 'xcomp'),
+    ('.', '.', 'PUNCT', '.', 4, 'punct')]
+
 # Stanza's own attachment of “for any losses resulting from or arising out of delays”: the first preposition is
 # stranded under the first participle, and the shared oblique hangs from that participle with the second's case.
 ARISING = 'Coinbase is not liable for losses resulting from or arising out of delays.'
@@ -438,6 +461,17 @@ class ConstructionTests(unittest.TestCase):
         deemed = modal_of(DEEMED, DEEMED_ROWS)                                        # not deontic: the inference states no bearer for it, so nothing moves
         self.assertEqual(deemed['weights']['deterministic']['unresolvedRoles'], [])
         self.assertFalse(any(u.startswith('bearer-unexpressed') for u in deemed['unresolved']))
+
+    def test_a_negated_need_to_is_the_absence_of_an_obligation_not_a_prohibition(self):
+        required = modal_of(NOT_REQUIRED, NOT_REQUIRED_ROWS)                          # the neighbouring branch (NEGATED_NORM) reads "not required" so
+        self.assertEqual((required['reading'], required['sumo']['form']), ('no-obligation', '(not (holdsObligation <You> <pay>))'))
+        needless = modal_of(NEEDLESS, NEEDLESS_ROWS)                                  # "does not need to" is no duty, not a ban
+        self.assertEqual((needless['operator'], needless['reading']), ('NO-OBLIGATION', 'no-obligation'))
+        self.assertEqual(needless['sumo']['form'], '(not (holdsObligation <You> <pay>))')
+        passive = modal_of(NEEDLESS_PASSIVE, NEEDLESS_PASSIVE_ROWS)                   # with N37: the patient is not the bearer
+        self.assertEqual((passive['reading'], passive['sumo']['form']), ('no-obligation', '(not (holdsObligation <?> <activate>))'))
+        needed = modal_of(NEEDED, NEEDED_ROWS)                                        # unnegated: unchanged
+        self.assertEqual((needed['reading'], needed['sumo']['form']), ('obligation', '(holdsObligation <You> <pay>)'))
 
     def test_masks_cover_classed_cues_with_spans_inside_the_sentence(self):
         record = build(REMEDY, REMEDY_ROWS)
