@@ -43,21 +43,19 @@ object BoardAttentionOrder {
         return s2 * s2 * (pri + 0.01f)
     }
 
-    /** One resonance sweep per distinct backlog centroid, none for an empty bag. Zero model calls; autovec plane only. */
+    /** One resonance sweep per distinct backlog centroid. Zero model calls; autovec plane only. */
     fun garnish(bag: BeliefBagElement, rows: Collection<CardRow>, k: Int = 4): Map<String, Garnish> {
         val out = HashMap<String, Garnish>()
-        // The sweep reads the bag's whole vector plane (capacity slots) and depends on the centroid alone, so cards that share a
-        // term share one sweep; an empty bag has no belief to resonate with, which is the neutral garnish, found without a sweep.
-        val empty = bag.size == 0
+        // A sweep reads the bag's whole vector plane (capacity slots) and depends on the centroid alone, so cards that share a
+        // term (a tag, else the first long word of the title) share one sweep.
         val swept = HashMap<Long, Garnish>()
         for (row in rows) {
             if (row.col != BoardCol.TRIAGE && row.col != BoardCol.TODO) continue
-            out[row.jobId] = if (empty) NEUTRAL else angularOf(row).let { centroid -> swept.getOrPut(centroid) { sweep(bag, centroid, k) } }
+            val centroid = angularOf(row)
+            out[row.jobId] = swept.getOrPut(centroid) { sweep(bag, centroid, k) }
         }
         return out
     }
-
-    private val NEUTRAL = Garnish(0f, false)
 
     private fun sweep(bag: BeliefBagElement, centroid: Long, k: Int): Garnish {
         val res = bag.resonate(centroid, k)

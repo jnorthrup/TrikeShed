@@ -6,7 +6,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.*
 
-/** The garnish the board adds to backlog cards: one sweep per distinct centroid, none for an empty bag, the same answers as one sweep per card. */
+/** The garnish the board adds to backlog cards: one sweep per distinct centroid, the same answers as one sweep per card. */
 class BoardAttentionOrderTest {
     private fun card(id: String, title: String, col: BoardCol) = CardRow(id, title, col, 1, 1, 0, 2, 0, emptyList(), emptyList())
 
