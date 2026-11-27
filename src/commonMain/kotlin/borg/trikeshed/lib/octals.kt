@@ -45,8 +45,8 @@ val Long.fromBinary: Int get() {
     var r = 0
     var i = 0
     while (x != 0L) {
-        r += (x and 1L).toInt() shl i
-        x = x shr 1
+        r += (x % 10).toInt() shl i
+        x /= 10
         i++
     }
     return r
