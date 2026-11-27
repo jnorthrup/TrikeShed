@@ -251,17 +251,20 @@ object JvmLitebikeBindAdapter {
                                 }
                                 return
                             }
-                            if (proto == Protocol.Http && !httpFrameComplete(pending, pendingSize)) {
+                            if (proto == Protocol.Http && pendingSize > MAX_HEAD_BYTES) {
                                 val boundary = indexOfHeaderBoundary(pending, pendingSize)
-                                if (pendingSize > MAX_HEAD_BYTES && (boundary < 0 || boundary > MAX_HEAD_BYTES)) {
-                                    // A head that has not ended in MAX_HEAD_BYTES never will for any client of ours. Refuse it on a
-                                    // coroutine: this handler runs on an NIO thread, which the write's own completion needs.
+                                if (boundary < 0 || boundary > MAX_HEAD_BYTES) {
+                                    // A head that has not ended in MAX_HEAD_BYTES never will for any client of ours, and one that ended
+                                    // past it is as long. Refuse it on a coroutine: this handler runs on an NIO thread, which the
+                                    // write's own completion needs.
                                     connections.markBusy(connId)
                                     CoroutineScope(element.supervisor).launch {
                                         try { connections.refuse(connId, headTooLarge()) } finally { done.complete(Unit) }
                                     }
                                     return
                                 }
+                            }
+                            if (proto == Protocol.Http && !httpFrameComplete(pending, pendingSize)) {
                                 // Incomplete frame: keep the accumulated bytes and read
                                 // the next chunk into a cleared buffer; re-check on append.
                                 buf.clear()

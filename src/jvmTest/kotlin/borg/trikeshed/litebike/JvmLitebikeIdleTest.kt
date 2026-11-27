@@ -92,4 +92,22 @@ class JvmLitebikeIdleTest {
         assertTrue(reply.startsWith("HTTP/1.1 431 Request Header Fields Too Large"), reply.take(80))
         socket.close()
     }
+
+    @Test fun aHeadThatEndsPastTheBoundIsRefusedWith431Too(): Unit = serving { port, slot, _ ->
+        val socket = connect(port)
+        val head = "GET / HTTP/1.1\r\nHost: x\r\nX-Pad: " + "a".repeat(JvmLitebikeBindAdapter.MAX_HEAD_BYTES + 100) + "\r\n\r\n"
+        socket.getOutputStream().apply { write(head.encodeToByteArray()); flush() }
+        val reply = withContext(Dispatchers.IO) { socket.soTimeout = 5_000; socket.getInputStream().readAllBytes().decodeToString() }
+        assertTrue(reply.startsWith("HTTP/1.1 431 Request Header Fields Too Large"), "a whole head, blank line and all: " + reply.take(80))
+        socket.close()
+    }
+
+    @Test fun aBodyPastTheBoundBehindAShortHeadIsNotARefusal(): Unit = serving { port, slot, _ ->
+        val socket = connect(port)
+        val body = "b".repeat(JvmLitebikeBindAdapter.MAX_HEAD_BYTES + 100)
+        socket.getOutputStream().apply { write("POST /x HTTP/1.1\r\nHost: x\r\nContent-Length: ${body.length}\r\n\r\n$body".encodeToByteArray()); flush() }
+        val message = withTimeout(5_000) { slot.consume() }
+        assertTrue(message.payload.decodeToString().endsWith(body), "the request reached its route whole")
+        socket.close()
+    }
 }
