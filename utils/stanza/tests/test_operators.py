@@ -169,6 +169,23 @@ UNAVAILABLE_ROWS = [
     ('Access', 'access', 'NOUN', 'NN', 4, 'nsubj'), ('may', 'may', 'AUX', 'MD', 4, 'aux'), ('be', 'be', 'AUX', 'VB', 4, 'cop'),
     ('unavailable', 'unavailable', 'ADJ', 'JJ', 0, 'root'), ('.', '.', 'PUNCT', '.', 4, 'punct')]
 
+SUBMITTED = 'All complaints must be submitted in writing.'
+SUBMITTED_ROWS = [
+    ('All', 'all', 'DET', 'DT', 2, 'det'), ('complaints', 'complaint', 'NOUN', 'NNS', 5, 'nsubj:pass'), ('must', 'must', 'AUX', 'MD', 5, 'aux'),
+    ('be', 'be', 'AUX', 'VB', 5, 'aux:pass'), ('submitted', 'submit', 'VERB', 'VBN', 0, 'root'), ('in', 'in', 'ADP', 'IN', 7, 'case'),
+    ('writing', 'writing', 'NOUN', 'NN', 5, 'obl'), ('.', '.', 'PUNCT', '.', 5, 'punct')]
+
+SUBMITTED_BY = 'All complaints must be submitted by you.'
+SUBMITTED_BY_ROWS = [
+    ('All', 'all', 'DET', 'DT', 2, 'det'), ('complaints', 'complaint', 'NOUN', 'NNS', 5, 'nsubj:pass'), ('must', 'must', 'AUX', 'MD', 5, 'aux'),
+    ('be', 'be', 'AUX', 'VB', 5, 'aux:pass'), ('submitted', 'submit', 'VERB', 'VBN', 0, 'root'), ('by', 'by', 'ADP', 'IN', 7, 'case'),
+    ('you', 'you', 'PRON', 'PRP', 5, 'obl:agent'), ('.', '.', 'PUNCT', '.', 5, 'punct')]
+
+PROCESSED = 'Requests may be processed later.'
+PROCESSED_ROWS = [
+    ('Requests', 'request', 'NOUN', 'NNS', 4, 'nsubj:pass'), ('may', 'may', 'AUX', 'MD', 4, 'aux'), ('be', 'be', 'AUX', 'VB', 4, 'aux:pass'),
+    ('processed', 'process', 'VERB', 'VBN', 0, 'root'), ('later', 'later', 'ADV', 'RB', 4, 'advmod'), ('.', '.', 'PUNCT', '.', 4, 'punct')]
+
 # Stanza's own attachment of “for any losses resulting from or arising out of delays”: the first preposition is
 # stranded under the first participle, and the shared oblique hangs from that participle with the second's case.
 ARISING = 'Coinbase is not liable for losses resulting from or arising out of delays.'
@@ -182,6 +199,13 @@ ARISING_ROWS = [
 
 def modal_frames(record, text, t, ctx):
     return [(f, infer_frame(f, t, ctx)) for f in fr.frames(record, text) if f['rule'] in ('modal-action', 'norm-predicate')]
+
+
+def modal_of(text, rows):
+    record = build(text, rows)
+    t, ctx = typer(), Context([])
+    found, _ = ops.extract(record, text, t, ctx, modal_frames(record, text, t, ctx))
+    return one(found, **{'class': 'modal'})
 
 
 class WeightTests(unittest.TestCase):
@@ -355,6 +379,22 @@ class ConstructionTests(unittest.TestCase):
         self.assertIn('modal-reading-not-selected', modal['unresolved'])
         self.assertEqual(modal['weights']['deterministic']['value'], 0.375)          # 0.5 x 3 of 4: no reading selected
         self.assertEqual(logic['form'], '(modal:may <unavailable access>)')
+
+    def test_an_agentless_passive_of_a_one_reading_cue_says_why_its_bearer_is_open(self):
+        modal = modal_of(SUBMITTED, SUBMITTED_ROWS)
+        self.assertEqual((modal['readings'], modal['readingRule']), (['obligation'], 'agentless-passive'))
+        self.assertEqual(modal['weights']['deterministic']['unresolvedRoles'], ['bearer'])
+        self.assertIn('bearer-unexpressed:agentless-passive', modal['unresolved'])
+        by = modal_of(SUBMITTED_BY, SUBMITTED_BY_ROWS)                                # the agent is in the sentence
+        self.assertEqual(by['weights']['deterministic']['unresolvedRoles'], [])
+        self.assertFalse(any(u.startswith('bearer-unexpressed') for u in by['unresolved']))
+
+    def test_a_two_reading_cue_keeps_the_one_tag_the_reading_rule_gave_it(self):
+        modal = modal_of(PROCESSED, PROCESSED_ROWS)
+        self.assertEqual(modal['readings'], ['permission', 'possibility'])
+        self.assertEqual(modal['weights']['deterministic']['unresolvedRoles'], ['bearer'])
+        self.assertIn('modal-reading-by-rule:agentless-passive', modal['unresolved'])
+        self.assertFalse(any(u.startswith('bearer-unexpressed') for u in modal['unresolved']))
 
     def test_masks_cover_classed_cues_with_spans_inside_the_sentence(self):
         record = build(REMEDY, REMEDY_ROWS)
