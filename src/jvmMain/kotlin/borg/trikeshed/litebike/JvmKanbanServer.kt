@@ -500,7 +500,7 @@ class JvmKanbanServer(
                         )
                         jsonOf(surf)
                     }.getOrElse { ex ->
-                        """{"error":"surface_projection_failed","reason":"${ex.message?.take(200)}"}"""
+                        jsonOf(linkedMapOf("error" to "surface_projection_failed", "reason" to ex.message?.take(200)))
                     }
                     body = """{"surface":$surface}"""
                     surfaceCache = now to body
@@ -519,7 +519,7 @@ class JvmKanbanServer(
                 ?: HttpResponse(404, """{"error":"asset_missing","resource":"web/kanban.html"}""")
             else -> staticAsset(path)
                 ?: extraRoutes.firstNotNullOfOrNull { it(method, path, text, null) }
-                ?: HttpResponse(404, """{"error":"not_found","path":"$path"}""")
+                ?: HttpResponse(404, jsonOf(linkedMapOf("error" to "not_found", "path" to path)))
         }
     }
 
@@ -642,6 +642,9 @@ class JvmKanbanServer(
             body.substringAfter("\n\n", "")
         }
         if (payload.isBlank()) return HttpResponse(400, """{"error":"empty_body"}""")
+        // What persistMarkdown would refuse is the client's mistake: say so before anything is written.
+        if (!ForgeKanbanIngest.isPlan(payload)) return HttpResponse(400, jsonOf(linkedMapOf(
+            "error" to "not_a_kanban_plan", "shape" to ForgeKanbanIngest.planShape(payload).take(200), "want" to "…6…W…[7…]")))
         return runCatching {
             // Ingest scratch rides the forge home (stateDir), never a hardcoded /tmp path.
             val ingestDir = File(stateDir, ".ingest").apply { mkdirs() }
@@ -664,7 +667,7 @@ class JvmKanbanServer(
             )
         }.getOrElse {
             if (it is kotlinx.coroutines.CancellationException) throw it
-            HttpResponse(500, """{"error":"submit_failed","reason":"${it.message}"}""")
+            HttpResponse(500, jsonOf(linkedMapOf("error" to "submit_failed", "reason" to it.message)))
         }
     }
 
