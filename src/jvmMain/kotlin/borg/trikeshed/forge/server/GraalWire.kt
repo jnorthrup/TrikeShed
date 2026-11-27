@@ -825,7 +825,7 @@ class GraalWire(
         val aperture = borg.trikeshed.collections.LineAperture.entries.firstOrNull { it.name == (q["aperture"] ?: "L2") }
             ?: return JvmKanbanServer.HttpResponse(400, """{"error":"aperture must be L0|L1|L2|L3"}""")
         val spine = withContext(Dispatchers.IO) { store.spineOf(id) }
-            ?: return JvmKanbanServer.HttpResponse(404, """{"error":"no spine for $id"}""")
+            ?: return JvmKanbanServer.HttpResponse(404, jsonOf(mapOf("error" to "no spine for $id")))
         val result = withContext(Dispatchers.IO) { store.lineIndex.residualDensity(spine, aperture) }
         return JvmKanbanServer.HttpResponse(
             200,
