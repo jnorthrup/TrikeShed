@@ -58,6 +58,9 @@ class ChannelRunner(
     private var dispatching: Job? = null
     private var dispatchFailure: Throwable? = null
     private val control = Channel<Unit>(1)
+    /** Claimed by the one [drain] that releases the runner; every other caller takes its outcome. */
+    private val drainClaim: CompletableJob = Job()
+    private val completion = CompletableDeferred<Result<Unit>>()
 
     /** Open a TCP listener socket and register for accept events.
      *  Used by servers. The returned fd is a ServerSocketChannel-equivalent. */
@@ -235,30 +238,38 @@ class ChannelRunner(
     }
 
     suspend fun drain(): Unit = withContext(NonCancellable) {
-        if (control.isClosedForSend) return@withContext
+        if (drainClaim.complete()) completion.complete(runCatching { release() })
+        completion.await().getOrThrow()
+    }
+
+    /** Settles the stages, then closes every owned descriptor and the ring; the first failure is thrown once all of them were tried. */
+    private suspend fun release() {
         stop()
         polling?.join()
         dispatching?.join()
-        val failure = IllegalStateException("Channel runner is drained")
+        val drained = IllegalStateException("Channel runner is drained")
         for ((fd, reader) in readers) {
             reactorOps.deregister(fd)
-            reader.completeExceptionally(failure)
+            reader.completeExceptionally(drained)
         }
         for ((fd, queue) in writers) {
             reactorOps.deregister(fd)
-            for (writer in queue) writer.completeExceptionally(failure)
+            for (writer in queue) writer.completeExceptionally(drained)
         }
         readers.clear()
         writers.clear()
-        try {
-            for (fd in descriptors.toTypedArray()) close(fd)
-        } finally {
-            try { socketRing.close() } finally {
-                supervisor?.complete()
-                supervisor?.join()
-                control.close()
+        var failure: Throwable? = dispatchFailure
+        for (fd in descriptors.toTypedArray()) {
+            try { close(fd) } catch (caught: Throwable) {
+                if (failure == null) failure = caught else if (failure !== caught) failure.addSuppressed(caught)
             }
         }
-        dispatchFailure?.let { throw it }
+        try { socketRing.close() } catch (caught: Throwable) {
+            if (failure == null) failure = caught else if (failure !== caught) failure.addSuppressed(caught)
+        }
+        supervisor?.complete()
+        supervisor?.join()
+        control.close()
+        failure?.let { throw it }
     }
 }
