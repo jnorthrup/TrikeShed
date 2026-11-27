@@ -114,4 +114,12 @@ class GuestModuleMountVerificationTest {
         assertEquals(listOf("missing: a.jar", "unmanifested artifact on the mounted classpath: b.jar"), verification.problems)
         assertFalse("zz-audit" in GuestModules.mounted())
     }
+
+    @Test fun aModuleThatIsNotInstalledIsRefusedByTypeAndByName() {
+        // The temp root holds nothing: `TikaRuntime.extract` asks for a module that is not there, as `POST /api/graal/ingest` does on a host without Tika.
+        val refusal = assertFailsWith<GuestModuleUnavailable> { TikaRuntime.extract(ByteArray(8), name = "a.pdf", module = "zz-camel-mail") }
+        assertEquals("zz-camel-mail", refusal.module)
+        assertTrue("./gradlew -p utils/subvm installZzCamelMail" in refusal.message!!, refusal.message)
+        assertEquals("installCamelMail", GuestModules.installTask("camel-mail"), "a dashed module is not advertised as installCamel-mail")
+    }
 }

@@ -136,10 +136,7 @@ object TikaRuntime {
         check(bytes.size <= options.limits.maxInputBytes) {
             "tika input '${name ?: "<bytes>"}' is ${bytes.size} bytes, above maxInputBytes=${options.limits.maxInputBytes}"
         }
-        check(GuestModules.isInstalled(module)) {
-            "guest module '$module' is not installed - install it: " +
-                "./gradlew -p utils/subvm install${gradleTaskName(module)}"
-        }
+        GuestModules.requireInstalled(module)
         val moduleEvidence = validateManagedModule(module)
         val loader = GuestModules.loaderFor(module)
             ?: throw IllegalStateException("guest module '$module' resolved no classpath to mount")
@@ -160,13 +157,13 @@ object TikaRuntime {
         } catch (t: ClassNotFoundException) {
             throw IllegalStateException(
                 "guest module '$module' is missing a Tika class: ${t.message}. " +
-                    "Re-resolve it: ./gradlew -p utils/subvm install${gradleTaskName(module)}",
+                    "Re-resolve it: ./gradlew -p utils/subvm ${GuestModules.installTask(module)}",
                 t,
             )
         } catch (t: NoSuchMethodException) {
             throw IllegalStateException(
                 "guest module '$module' has an incompatible Tika API: ${t.message}. " +
-                    "Re-resolve it: ./gradlew -p utils/subvm install${gradleTaskName(module)}",
+                    "Re-resolve it: ./gradlew -p utils/subvm ${GuestModules.installTask(module)}",
                 t,
             )
         }
@@ -568,7 +565,4 @@ object TikaRuntime {
             thread.contextClassLoader = previous
         }
     }
-
-    private fun gradleTaskName(module: String): String =
-        module.split('-').filter { it.isNotEmpty() }.joinToString("") { it.replaceFirstChar { c -> c.uppercase() } }
 }

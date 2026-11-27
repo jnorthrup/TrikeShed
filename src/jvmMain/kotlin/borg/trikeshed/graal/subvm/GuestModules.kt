@@ -11,6 +11,9 @@ import java.io.File
 import java.net.URLClassLoader
 import java.security.MessageDigest
 
+/** A guest module that was asked for and is not installed: a capability the host lacks, not a fault of the request. */
+class GuestModuleUnavailable(val module: String, message: String) : IllegalStateException(message)
+
 /**
  * The LAST MILE of a guest module: find the directory, read the bytes, build the classloader.
  *
@@ -124,6 +127,20 @@ object GuestModules {
     fun composedClasspath(module: String): List<File> = chain(module).flatMap { classpath(it) }
 
     fun isInstalled(module: String): Boolean = classpath(module).isNotEmpty()
+
+    /**
+     * [module] is installed, or [GuestModuleUnavailable] names it and the Gradle task that installs it. A caller that
+     * answers over HTTP can tell the missing capability (503) from a request that failed (4xx) or the server (500)
+     * by the type, not by the message.
+     */
+    fun requireInstalled(module: String) {
+        if (!isInstalled(module)) {
+            throw GuestModuleUnavailable(module, "guest module '$module' is not installed - install it: ./gradlew -p utils/subvm ${installTask(module)}")
+        }
+    }
+
+    /** The Gradle task of `utils/subvm` that installs [module]: `camel-mail` is `installCamelMail`. */
+    fun installTask(module: String): String = "install${gradleTaskName(module)}"
 
     /** Installed module names. */
     fun installed(): List<String> =
