@@ -62,6 +62,8 @@ class LitebikeListenerElement(
         val respond: (suspend (ByteArray) -> Unit)? = null,
         /** Completed by the consumer after it no longer retains the request. */
         val completion: CompletableDeferred<Unit>? = null,
+        /** The address of the machine that sent it, as the transport saw it (`127.0.0.1`, `203.0.113.9`, `::1`); null when it did not say. */
+        val peer: String? = null,
     ) {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
@@ -74,6 +76,7 @@ class LitebikeListenerElement(
             if (!payload.contentEquals(other.payload)) return false
             if (respond != other.respond) return false
             if (completion != other.completion) return false
+            if (peer != other.peer) return false
 
             return true
         }
@@ -84,6 +87,7 @@ class LitebikeListenerElement(
             result = 31 * result + payload.contentHashCode()
             result = 31 * result + (respond?.hashCode() ?: 0)
             result = 31 * result + (completion?.hashCode() ?: 0)
+            result = 31 * result + (peer?.hashCode() ?: 0)
             return result
         }
     }
@@ -262,16 +266,16 @@ class LitebikeListenerElement(
      * observe inbound protocol traffic.
      */
     suspend fun accept(protocolId: UByte, payload: ByteArray,
-                       respond: (suspend (ByteArray) -> Unit)? = null): Boolean =
-        acceptMessage(protocolId, payload, respond, null)
+                       respond: (suspend (ByteArray) -> Unit)? = null, peer: String? = null): Boolean =
+        acceptMessage(protocolId, payload, respond, null, peer)
 
     /** The supplied completion owns an admitted payload until its consumer finishes. */
     suspend fun accept(protocolId: UByte, payload: ByteArray, respond: (suspend (ByteArray) -> Unit)?,
-                       completion: CompletableDeferred<Unit>): Boolean =
-        withContext(NonCancellable) { acceptMessage(protocolId, payload, respond, completion) }
+                       completion: CompletableDeferred<Unit>, peer: String? = null): Boolean =
+        withContext(NonCancellable) { acceptMessage(protocolId, payload, respond, completion, peer) }
 
     private suspend fun acceptMessage(protocolId: UByte, payload: ByteArray, respond: (suspend (ByteArray) -> Unit)?,
-                                      completion: CompletableDeferred<Unit>?): Boolean {
+                                      completion: CompletableDeferred<Unit>?, peer: String?): Boolean {
         if (worker == null || fanoutChannel.isClosedForSend) {
             completion?.complete(Unit)
             error("LitebikeListenerElement must be open before accept()")
@@ -282,7 +286,7 @@ class LitebikeListenerElement(
             completion?.complete(Unit)
             throw failure
         }
-        val msg = ChannelMessage(protocolId, sequenceId, payload, respond, completion)
+        val msg = ChannelMessage(protocolId, sequenceId, payload, respond, completion, peer)
         try { slot.offer(msg) } catch (failure: Throwable) {
             completion?.complete(Unit)
             throw failure
@@ -305,12 +309,12 @@ class LitebikeListenerElement(
      * `Protocol` enum value. Same behavior.
      */
     suspend fun accept(protocol: Protocol, payload: ByteArray,
-                       respond: (suspend (ByteArray) -> Unit)? = null): Boolean =
-        accept(protocol.id, payload, respond)
+                       respond: (suspend (ByteArray) -> Unit)? = null, peer: String? = null): Boolean =
+        accept(protocol.id, payload, respond, peer)
 
     suspend fun accept(protocol: Protocol, payload: ByteArray, respond: (suspend (ByteArray) -> Unit)?,
-                       completion: CompletableDeferred<Unit>): Boolean =
-        accept(protocol.id, payload, respond, completion)
+                       completion: CompletableDeferred<Unit>, peer: String? = null): Boolean =
+        accept(protocol.id, payload, respond, completion, peer)
 
     /**
      * Notify every CCEK subscriber of [event]. Subscribers may implement

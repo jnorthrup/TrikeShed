@@ -100,11 +100,21 @@ class JvmKanbanServer(
      * KanbanModule takes /api/board away from the fossil parser). Null = no module system.
      */
     private val moduleRoutes: borg.trikeshed.module.ModuleRouteRegistry? = null,
+    /**
+     * The address [run] binds ([ListenAddress]): the machine's own loopback unless the operator named another. A server bound to
+     * any other address has been opened to other machines by its operator, and answers for the peers that reach it.
+     */
+    private val bind: String = ListenAddress.of(),
+    /** Origins besides the loopback names that may change state: comma-separated, `TRIKESHED_ALLOWED_ORIGINS` (see [httpOriginAllowed]). */
+    private val allowedOrigins: String? = System.getenv("TRIKESHED_ALLOWED_ORIGINS"),
 ) {
     /** SSE event stream path — retired with the flywheel; answers 410 Gone. SURFACE_TTL_MS bounds /api/jules/surface cache life. */
     private companion object {
         private const val SSE_PATH = "/api/jules/events"
         private const val SURFACE_TTL_MS = 10_000L
+
+        /** Routes that start a process or a terminal in the daemon: a peer off this machine is not served them unless the bind was opened. */
+        private val PROCESS_STARTING = setOf("/api/graal/capsule/spawn")
     }
 
     /** Detached scope for best-effort surface fetches: a timed-out fetch is abandoned, not awaited. */
@@ -278,7 +288,7 @@ class JvmKanbanServer(
                         val boundary = indexOfHeaderBoundary(payload, payload.size)
                         val head = if (boundary < 0) ByteArray(0) else payload.copyOf(boundary + 4)
                         fanout.dispatch(wireNuid, head)
-                        answer(msg, routeHttp(payload))
+                        answer(msg, routeHttp(payload, msg.peer))
                     }.invokeOnCompletion { completion.complete(Unit) }
                     continue
                 }
@@ -330,7 +340,7 @@ class JvmKanbanServer(
                 // reader; handling is forked per message.
                 httpScope.launch {
                     val resp = try {
-                        routeHttp(payload)
+                        routeHttp(payload, msg.peer)
                     } catch (c: kotlinx.coroutines.CancellationException) {
                         throw c
                     } catch (t: Throwable) {
@@ -349,7 +359,8 @@ class JvmKanbanServer(
         // stole every other HTTP request (GUI freeze: polls randomly unanswered).
         // Inbound-traffic observability is the LitebikeFanoutEvent stream.
 
-        System.err.println("trikeshed-kanban: listening on :$port  donor=${donorPath ?: "<none>"}")
+        System.err.println("trikeshed-kanban: listening on ${ListenAddress.socket(bind, port)}  donor=${donorPath ?: "<none>"}")
+        if (remoteReach) System.err.println("trikeshed-kanban: bound to $bind, not the loopback: other machines reach this board, which runs programs and starts terminals (${ListenAddress.ENV} unset keeps it on this machine)")
         System.err.println("Endpoints (CCEK): GET / (Forge PWA) /api/health /api/cap /api/board /api/metrics /api/jules/surface /api/jules/events POST /api/submit /api/donor /api/invoke")
         // Prewarm the shell memo off the request path: the first / must not eat the 45s seed parse.
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
@@ -360,7 +371,7 @@ class JvmKanbanServer(
         // Bind happens here — only place outside the worker scope that
         // opens a socket. The adapter resumes this coroutine on close.
         try {
-            JvmLitebikeBindAdapter.bindAndServe(listener, port = port, connections = connections)
+            JvmLitebikeBindAdapter.bindAndServe(listener, port = port, host = bind, connections = connections)
         } finally {
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
                 runCatching { listener.close() }
@@ -410,12 +421,34 @@ class JvmKanbanServer(
         }
     }
 
-    internal suspend fun routeHttp(payload: ByteArray): HttpResponse {
+    /** The bind was opened to other machines by the operator ([ListenAddress]); its peers are then the operator's to answer for. */
+    private val remoteReach = !ListenAddress.isLoopback(bind)
+
+    /**
+     * Why a request is refused before any route sees it, or null. A request that can change state and comes from a page of another
+     * site (its `Origin`, see [httpOriginAllowed]) is refused whatever the route: a cross-origin `text/plain` POST needs no preflight,
+     * and every reply says `Access-Control-Allow-Origin: *`. A route that starts a terminal is not served to a peer off this machine
+     * unless the operator opened the bind: with the loopback bind no such peer arrives, so this holds when a listener was bound wider.
+     * Reads are not asked, so a panel of another local port still reads the board.
+     */
+    private fun refusal(payload: ByteArray, method: String, path: String, peer: String?): HttpResponse? {
+        if (method != "GET" && method != "HEAD" && method != "OPTIONS") {
+            val end = indexOfHeaderBoundary(payload, payload.size)
+            if (!httpOriginAllowed(payload.decodeToString(0, if (end < 0) payload.size else end), allowedOrigins))
+                return HttpResponse(403, """{"error":"origin_not_allowed"}""")
+        }
+        if (peer != null && !remoteReach && path.substringBefore('?') in PROCESS_STARTING && !ListenAddress.isLoopback(peer))
+            return HttpResponse(403, """{"error":"loopback_only"}""")
+        return null
+    }
+
+    internal suspend fun routeHttp(payload: ByteArray, peer: String? = null): HttpResponse {
         val text by lazy { String(payload, StandardCharsets.UTF_8) }
         val firstLine = requestLine(payload)
         val parts = firstLine.split(' ')
         val method = parts.getOrNull(0) ?: "GET"
         val path = parts.getOrNull(1) ?: "/"
+        refusal(payload, method, path, peer)?.let { return it }
         // KG source identities must name the original body bytes, never UTF-8 replacement text.
         if (method == "POST" && path.substringBefore('?') == "/api/beliefs/kg") {
             val boundary = indexOfHeaderBoundary(payload, payload.size)

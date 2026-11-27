@@ -2,6 +2,7 @@
 # Launch OroborosDaemon straight on the JVM: no Gradle in the run path. Build first with
 #   ./gradlew -q --no-daemon jvmJar stageDaemonLib
 # Env passes through (TRIKESHED_BELIEF_BAG=1 turns on the belief bag the Curate page needs).
+# The board and the pg wire listen on 127.0.0.1 only; OROBOROS_BIND=0.0.0.0 (or one local address) opens them to other machines.
 # Class hotswap is ON by default (-javaagent:hotswap-agent.jar=build/live; publish with ./gradlew hotswapFeed).
 # Opt out with --no-hotswap or OROBOROS_HOTSWAP=0. A missing agent jar warns and starts without it.
 set -euo pipefail

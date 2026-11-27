@@ -25,6 +25,7 @@ import borg.trikeshed.lcnc.LcncProgramConfix
 import borg.trikeshed.lcnc.LcncTypeCheck
 import borg.trikeshed.lcnc.ccek.*
 import borg.trikeshed.litebike.JvmKanbanServer
+import borg.trikeshed.litebike.httpOriginAllowed
 import borg.trikeshed.module.ForgeModule
 import borg.trikeshed.module.ModuleContext
 import borg.trikeshed.module.ModuleHandle
@@ -615,7 +616,9 @@ class KanbanModule : ForgeModule {
         // GET is answered with the handshake a client would otherwise have to
         // POST for, so `curl /api/mcp` is a useful thing to type.
         claim(id, "/api/mcp") { method, _, text, _ ->
-            if (!mcpOriginAllowed(text)) JvmKanbanServer.HttpResponse(403, """{"error":"origin_not_allowed"}""") else
+            // MCP Streamable HTTP, Security Warning: "Servers MUST validate the Origin header on all incoming connections to prevent DNS rebinding
+            // attacks." The server already refuses a foreign Origin on every request that changes state; this route refuses it on a GET too.
+            if (!httpOriginAllowed(text, System.getenv("TRIKESHED_ALLOWED_ORIGINS"))) JvmKanbanServer.HttpResponse(403, """{"error":"origin_not_allowed"}""") else
             when (method) {
                 // Streamable HTTP lets a client GET this path to open a
                 // server-initiated SSE stream. We do not offer one — which is
@@ -1282,19 +1285,4 @@ class KanbanModule : ForgeModule {
         "\n\n" in text -> text.substringAfter("\n\n")
         else -> text
     }
-}
-
-/**
- * MCP Streamable HTTP, Security Warning: "Servers MUST validate the Origin header on all incoming connections to prevent DNS rebinding
- * attacks." A browser puts `Origin` on a cross-origin request; a command-line or SDK client sends none and is not asked. An origin is
- * accepted when its host is a loopback name, or it is one of the comma-separated origins in `TRIKESHED_ALLOWED_ORIGINS`. `Origin: null`
- * and every other site are refused.
- */
-internal fun mcpOriginAllowed(text: String, allowed: String? = System.getenv("TRIKESHED_ALLOWED_ORIGINS")): Boolean {
-    val origin = text.lineSequence().takeWhile { it.isNotBlank() }
-        .firstOrNull { it.startsWith("origin:", ignoreCase = true) }?.substringAfter(':')?.trim() ?: return true
-    if (allowed != null && allowed.split(',').any { it.isNotBlank() && it.trim().equals(origin, ignoreCase = true) }) return true
-    val authority = origin.substringAfter("://", "").substringBefore('/')
-    val host = if (authority.startsWith("[")) authority.substringBefore(']') + "]" else authority.substringBefore(':')
-    return host.equals("localhost", ignoreCase = true) || host == "127.0.0.1" || host == "[::1]"
 }

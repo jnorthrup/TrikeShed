@@ -17,6 +17,7 @@ import borg.trikeshed.htx.HtxElement
 import borg.trikeshed.htx.openHtxElement
 import borg.trikeshed.torrent.TorrentElement
 import borg.trikeshed.litebike.JvmKanbanServer
+import borg.trikeshed.litebike.ListenAddress
 import borg.trikeshed.lib.j
 import borg.trikeshed.transfer.wire
 import borg.trikeshed.lib.get
@@ -735,6 +736,7 @@ object OroborosDaemon {
         val maxSlots = config.maxSlots
         val kanbanPort = config.kanbanPort
         val pgPort = config.pgPort
+        val bindHost = ListenAddress.of()
         val positional = config.positional
 
         val home = HostSystem.getProperty("user.home")
@@ -2126,7 +2128,7 @@ object OroborosDaemon {
         }
         val kanbanJob = SupervisorJob(coroutineContext[kotlinx.coroutines.Job])
         // The pg wire: psql and the drivers read the same catalog PostgREST serves, on their own port over the userspace ring.
-        val pgServer = if (watch) borg.trikeshed.pgwire.PgServerElement(CoroutineScope(coroutineContext + kanbanJob), postgrestWire.surface, "0.0.0.0:$pgPort") else null
+        val pgServer = if (watch) borg.trikeshed.pgwire.PgServerElement(CoroutineScope(coroutineContext + kanbanJob), postgrestWire.surface, ListenAddress.socket(bindHost, pgPort)) else null
         if (watch) {
             launch(CoroutineScope(kanbanJob).coroutineContext + Dispatchers.Default) {
                 try {
@@ -2156,7 +2158,7 @@ object OroborosDaemon {
                     }
                 }
             }
-            HostSystem.err("[OROBOROS] Kanban HTTP server launching on :$kanbanPort (CCEK litebike) — Couch 1.6 surface at /$COUCH_DB_NAME, PWA hoisted at /")
+            HostSystem.err("[OROBOROS] Kanban HTTP server launching on ${ListenAddress.socket(bindHost, kanbanPort)} (CCEK litebike) — Couch 1.6 surface at /$COUCH_DB_NAME, PWA hoisted at /")
         } else {
             HostSystem.err("[OROBOROS] --once mode: Kanban server skipped")
         }
@@ -3166,6 +3168,10 @@ changing any of them means stopping and starting the daemon.
   env: JULES_API_KEY (required), TRIKESHED_AIRGAP (or JVM property trikeshed.airgap; the curator is
        airgapped unless it is set off with TRIKESHED_AIRGAP=off), TRIKESHED_CAS, TRIKESHED_COUCH_FORMAT,
        TRIKESHED_NO_KANBAN_MODULE, FLYWHEEL_CYCLE_INTERVAL, HERMES_PROFILE, HERMES_ARCHIVE_PROFILE
+       OROBOROS_BIND: the address the board and the pg wire listen on. Default 127.0.0.1, this machine only; 0.0.0.0 opens
+       them to every machine on the network. From another machine, ssh to this one instead (oroboros-launch --ssh HOST).
+       TRIKESHED_ALLOWED_ORIGINS: comma-separated origins (http://host:port) of other sites whose pages may post to the board;
+       a page served from localhost, 127.0.0.1 or [::1] on any port always may, and a client that sends no Origin is not asked.
 
 NEW CODE - a rebuilt jar only takes effect after a restart:
   ./gradlew -q --no-daemon jvmJar stageDaemonLib, then restart.

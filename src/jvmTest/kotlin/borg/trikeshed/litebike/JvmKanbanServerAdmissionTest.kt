@@ -1,0 +1,76 @@
+package borg.trikeshed.litebike
+
+import kotlinx.coroutines.runBlocking
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.test.*
+
+/**
+ * Who may ask the daemon to change anything. The daemon runs programs, starts terminals and writes the board, and answers every reply
+ * with `Access-Control-Allow-Origin: *`, so a page of any site open in the operator's browser could post to it: a cross-origin `text/plain`
+ * POST needs no preflight. The Origin of such a request names the site, and a client that is not a browser sends none.
+ */
+class JvmKanbanServerAdmissionTest {
+    @org.junit.jupiter.api.io.TempDir lateinit var directory: Path
+
+    private val plan = "6. Work packages\n\nA1 — First package\nDo the first thing.\n\n7. Next steps\n"
+
+    private fun server(bind: String = ListenAddress.LOOPBACK, allowedOrigins: String? = null) =
+        JvmKanbanServer(stateDir = directory.toFile(), bind = bind, allowedOrigins = allowedOrigins)
+
+    private fun request(method: String, path: String, origin: String? = null, body: String = ""): ByteArray =
+        ("$method $path HTTP/1.1\r\nHost: localhost:8888\r\n" + (origin?.let { "Origin: $it\r\n" } ?: "") +
+            "Content-Type: text/plain\r\nContent-Length: ${body.encodeToByteArray().size}\r\n\r\n$body").encodeToByteArray()
+
+    private fun send(method: String, path: String, origin: String? = null, body: String = "", server: JvmKanbanServer = server(), peer: String? = null) =
+        runBlocking { server.routeHttp(request(method, path, origin, body), peer) }
+
+    private val written get() = Files.exists(directory.resolve(".ingest").resolve("last-submit.md"))
+
+    @Test fun aPageOfAnotherSiteCannotChangeAnythingOnAnyRoute() {
+        val routes = listOf("/api/submit", "/api/donor", "/api/invoke", "/api/mcp", "/api/lcnc/run", "/api/graal/ingest",
+            "/api/graal/capsule/spawn", "/api/panels/x", "/trikeshed/_bulk_docs", "/_project/p/putDocumentBatch")
+        for (method in listOf("POST", "PUT", "PATCH", "DELETE")) for (route in routes) {
+            val response = send(method, route, origin = "http://evil.example", body = plan)
+            assertEquals(403, response.status, "$method $route: ${response.body.take(80)}")
+            assertEquals("""{"error":"origin_not_allowed"}""", response.body, "$method $route")
+        }
+        assertFalse(written, "a refused request wrote nothing")
+    }
+
+    @Test fun aDnsRebindingPageAndAnOpaqueOriginAreRefusedToo() {
+        for (origin in listOf("http://rebound.example:8888", "null", "http://localhost.evil.example", "http://127.0.0.1.evil.example:8888"))
+            assertEquals(403, send("POST", "/api/submit", origin, plan).status, origin)
+        assertFalse(written)
+    }
+
+    @Test fun aPanelOnAnyLoopbackPortAndAClientThatSendsNoOriginAreServed() {
+        for (origin in listOf("http://localhost:8891", "http://127.0.0.1:3000", "http://[::1]:8080", null)) {
+            val response = send("POST", "/api/submit", origin, plan, server = server())
+            assertEquals(201, response.status, "$origin: ${response.body}")
+        }
+    }
+
+    @Test fun anOperatorCanListAnOriginOfAnotherMachine() {
+        val listed = server(allowedOrigins = "http://tool.lan:5173")
+        assertEquals(201, send("POST", "/api/submit", "http://tool.lan:5173", plan, server = listed).status)
+        assertEquals(403, send("POST", "/api/submit", "http://tool.lan:5174", plan, server = listed).status)
+    }
+
+    @Test fun aReadIsNotRefusedWhateverSiteAsks() {
+        assertEquals(200, send("GET", "/api/health", origin = "http://evil.example").status)
+    }
+
+    @Test fun aTerminalIsNotStartedForAPeerOffTheMachine() {
+        val offMachine = send("POST", "/api/graal/capsule/spawn", body = "{}", peer = "203.0.113.9")
+        assertEquals(403, offMachine.status, offMachine.body)
+        assertEquals("""{"error":"loopback_only"}""", offMachine.body)
+        for (peer in listOf("127.0.0.1", "::1", null))
+            assertNotEquals(403, send("POST", "/api/graal/capsule/spawn", body = "{}", peer = peer).status, "peer $peer is the machine itself")
+    }
+
+    @Test fun anOperatorWhoOpenedTheBindHasAnsweredForItsPeers() {
+        val opened = server(bind = "0.0.0.0")
+        assertNotEquals(403, send("POST", "/api/graal/capsule/spawn", body = "{}", server = opened, peer = "203.0.113.9").status)
+    }
+}

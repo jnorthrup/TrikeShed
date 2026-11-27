@@ -101,6 +101,13 @@ Then open **http://localhost:8888** and poke it where it counts:
 | `POST /api/lcnc/run` | Run a stored LCNC program in the daemon — `{"program":"preset-scope"}` executes a concentric scope call (bind → run → gather) and returns its `scope.out` values. `GET /api/lcnc/contracts` is the palette. |
 | `/` | The board. Make cards, move them, kill the daemon mid-flight, restart it, and check that nothing you did was lost. (That's a promise we test; hold us to it.) |
 
+**Network.** The board (`:8888`) and the pg wire (`:5433`) listen on `127.0.0.1` only: the daemon runs programs and
+starts terminals, and `psql` needs no password. From another machine, `ssh` to the host (`utils/oroboros-launch --ssh HOST`
+runs the launcher there and attaches on its loopback), or start the daemon with `OROBOROS_BIND=0.0.0.0` (every interface) or one
+local address; it prints the address it bound at boot. A page of another site cannot post to the board: a request that changes
+state and carries an `Origin` other than `localhost`, `127.0.0.1` or `[::1]` (any port) is refused with 403, and
+`TRIKESHED_ALLOWED_ORIGINS` (comma-separated `http://host:port`) lists the others. Clients that send no `Origin` (curl, SDKs) are not asked.
+
 **When it breaks — and somewhere it will — that's the good part:**
 
 - 🐛 [It broke](https://github.com/jnorthrup/TrikeShed/issues/new?labels=quickstart-feedback,bug&title=%5Bquickstart%5D%20&body=**What%20I%20did:**%0A%0A**What%20happened:**%0A%0A**What%20I%20expected:**%0A%0A**Log%20tail%20(logs/oroboros-daemon.log):**%0A%60%60%60%0A%0A%60%60%60) — stack traces, log tails, and "it just sat there" reports are all equally welcome.

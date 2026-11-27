@@ -121,7 +121,8 @@ object JvmLitebikeBindAdapter {
     /**
      * Bind + accept-loop on [port] and pipe every accepted byte stream
      * into [element]'s fanout. The bind + accept loop suspends the
-     * current coroutine; cancel to stop.
+     * current coroutine; cancel to stop. [host] is the address to bind:
+     * the loopback unless the caller names another ([ListenAddress]).
      *
      * @param connections JVM-side connection registry; every accepted
      * channel is registered and stamped with its sequence id before
@@ -133,7 +134,7 @@ object JvmLitebikeBindAdapter {
     suspend fun bindAndServe(
         element: LitebikeListenerElement,
         port: Int,
-        host: String = "0.0.0.0",
+        host: String = ListenAddress.LOOPBACK,
         connections: ConnectionRegistry = ConnectionRegistry(),
         idleMs: Long = IDLE_READ_MS,
         maxBodyBytes: Int = MAX_BODY_BYTES,
@@ -149,6 +150,7 @@ object JvmLitebikeBindAdapter {
                 setOption(StandardSocketOptions.SO_REUSEADDR, true)
                 bind(InetSocketAddress(host, port))
             }
+        (server.localAddress as? InetSocketAddress)?.let { System.err.println("[BIND] listening on ${ListenAddress.socket(host, it.port)}") }
 
         // The accepted-channel reads use the listener as the worker:
         // each accepted connection is its own AsynchronousSocketChannel
@@ -219,10 +221,12 @@ object JvmLitebikeBindAdapter {
             // one, so the HTTP worker can route responses back
             // through the originating socket.
             val connId = connections.register(ch) { supervisor?.releaseIo() }
+            // Who sent it, once per connection: a route that must not serve another machine asks the message.
+            val peer = runCatching { (ch.remoteAddress as? InetSocketAddress)?.address?.hostAddress }.getOrNull()
             // Read all bytes from the channel asynchronously, then
             // forward to the listener with the detected protocol.
             CoroutineScope(element.supervisor).launch(start = CoroutineStart.UNDISPATCHED) {
-                drainOne(ch, element, connections, connId, documents, maxBodyBytes)
+                drainOne(ch, element, connections, connId, documents, maxBodyBytes, peer)
             }
         }
     }
@@ -234,6 +238,7 @@ object JvmLitebikeBindAdapter {
             connId: Long,
             documents: Semaphore,
             maxBodyBytes: Int,
+            peer: String?,
         ) {
             val buf = ByteBuffer.allocate(8 * 1024)
             // Reassembly buffer: grows by doubling, so a large body costs O(n), not O(n²).
@@ -273,7 +278,7 @@ object JvmLitebikeBindAdapter {
                                 val initial = pending.copyOf(pendingSize)
                                 connections.markBusy(connId) // the documents route has its own idle and lifetime deadlines
                                 CoroutineScope(element.supervisor).launch(start = CoroutineStart.UNDISPATCHED) {
-                                    try { documentOne(ch, element, connections, connId, documents, initial, done) }
+                                    try { documentOne(ch, element, connections, connId, documents, initial, done, peer) }
                                     catch (failure: Throwable) { done.complete(Unit); throw failure }
                                 }
                                 return
@@ -339,7 +344,7 @@ object JvmLitebikeBindAdapter {
                             // runBlocking is OK from a JDK CompletionHandler because
                             // those callbacks are pure Java threads, not coroutines.
                             connections.markBusy(connId)
-                            val ok = runBlocking { element.accept(proto, bytes, respond) }
+                            val ok = runBlocking { element.accept(proto, bytes, respond, peer) }
                             if (!ok) {
                                 connections.unregister(connId)
                                 runCatching { ch.close() }
@@ -458,6 +463,7 @@ object JvmLitebikeBindAdapter {
         documents: Semaphore,
         initial: ByteArray,
         done: CompletableDeferred<Unit>,
+        peer: String?,
     ) {
         suspend fun reject(status: Int) {
             val reason = when (status) { 400 -> "Bad Request"; 413 -> "Payload Too Large"; 431 -> "Request Header Fields Too Large"; else -> "Service Unavailable" }
@@ -474,7 +480,7 @@ object JvmLitebikeBindAdapter {
         val respond: suspend (ByteArray) -> Unit = { bytes -> connections.write(connId, bytes) }
         // Admission transfers completion to the channel; it may outlive this socket.
         withContext(NonCancellable) {
-            try { element.accept(Protocol.Http, payload, respond, completion) } catch (_: Throwable) { }
+            try { element.accept(Protocol.Http, payload, respond, completion, peer) } catch (_: Throwable) { }
         }
     }
 

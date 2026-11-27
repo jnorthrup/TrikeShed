@@ -95,6 +95,22 @@ fun httpExpectsContinue(bytes: ByteArray, size: Int = bytes.size): Boolean {
     }
 }
 
+/**
+ * True when the request whose head is [head] may change state. A browser puts `Origin` on a request that crosses sites, so a page of
+ * another site that makes the visitor's browser post here is told apart from a command-line or SDK client, which sends none and is
+ * not asked. An origin passes when its host is a loopback name on any port (a panel served from another local port), or it is one of
+ * the comma-separated origins in [allowed]. `Origin: null` and every other site are refused, a DNS-rebinding page too: it names its
+ * own host, which is not a loopback name.
+ */
+fun httpOriginAllowed(head: String, allowed: String?): Boolean {
+    val origin = head.lineSequence().takeWhile { it.isNotBlank() }
+        .firstOrNull { it.startsWith("origin:", ignoreCase = true) }?.substringAfter(':')?.trim() ?: return true
+    if (allowed != null && allowed.split(',').any { it.isNotBlank() && it.trim().equals(origin, ignoreCase = true) }) return true
+    val authority = origin.substringAfter("://", "").substringBefore('/')
+    val host = if (authority.startsWith("[")) authority.substringBefore(']') + "]" else authority.substringBefore(':')
+    return host.equals("localhost", ignoreCase = true) || host == "127.0.0.1" || host == "[::1]"
+}
+
 private fun isChunkedLine(line: String): Boolean =
     line.startsWith("Transfer-Encoding:", ignoreCase = true) && line.substringAfter(':').trim().equals("chunked", ignoreCase = true)
 
