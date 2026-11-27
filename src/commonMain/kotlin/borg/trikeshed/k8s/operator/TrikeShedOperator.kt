@@ -39,8 +39,10 @@ class TrikeShedOperator(private val scope: CoroutineScope) : BaseOperatorSdk<Tri
     }
 
     override suspend fun stop() {
-        resourceNode.stop()
+        // The collector first: an event that reaches a handler after the node stops would make sendSignal throw, and a
+        // reconciler that throws ends the collector inside the caller's scope.
         super.stop()
+        resourceNode.stop()
     }
 
     private suspend fun handleAdded(resource: TrikeShedResource) {
