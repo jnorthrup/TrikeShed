@@ -105,7 +105,10 @@ class Definitions:
             if f['rule'] == 'definition':
                 self._put(norm_term(f['term']), {'term': f['term'], 'genus': f['genus'], 'source': source_id,
                                                  'quote': f['quote'], 'rule': 'definition'})
+            # a predicate that a preposition or a subordinator introduces (“a thing which is within the intention of”, “because a
+            # lien is a right”) says where or why, not what the subject is: `predicateCase` names that word
             elif (f['rule'] == 'copular' and not f['negated'] and not f.get('modal') and f['predicate']['upos'] == 'NOUN'
+                  and not f.get('predicateCase')
                   and set(f['subject'].get('det', [])) & subject_dets and set(f['predicate'].get('det', [])) & {'a', 'an', 'the'}):
                 key = ' '.join(f['subject']['compound'] + f['subject'].get('tail', []))
                 self._put(key, {'term': key, 'genus': [f['predicate']], 'source': source_id, 'quote': f['quote'],
