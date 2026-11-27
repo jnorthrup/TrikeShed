@@ -98,8 +98,9 @@ class FormulaParser(val source: String) {
         advance() // skip quote
         val start = pos
         while (peek() != null && peek() != '"') advance()
+        require(peek() == '"') { "Unterminated string at position ${start - 1}" }
         val str = source.substring(start, pos)
-        if (peek() == '"') advance()
+        advance()
         return StringLiteral(str)
     }
 
