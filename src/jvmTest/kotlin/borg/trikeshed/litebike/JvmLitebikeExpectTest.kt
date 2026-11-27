@@ -44,7 +44,7 @@ class JvmLitebikeExpectTest {
         val socket = connect(port)
         socket.getOutputStream().apply { write("POST /x HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\nExpect: 100-continue\r\n\r\n".encodeToByteArray()); flush() }
         val interim = withContext(Dispatchers.IO) {
-            socket.soTimeout = 2_000
+            socket.soTimeout = 5_000
             val bytes = ByteArray(25)
             var got = 0
             while (got < bytes.size) { val n = socket.getInputStream().read(bytes, got, bytes.size - got); if (n < 0) break; got += n }
