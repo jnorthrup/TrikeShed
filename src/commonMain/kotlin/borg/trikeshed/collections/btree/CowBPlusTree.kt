@@ -179,7 +179,7 @@ object CowBPlusTreeCodec {
                 ))
             }
             BTreeNode.Leaf(keys, values)
-        } else {
+        } else if (marker == 0) {
             val keys = mutableListOf<BTreeKey>()
             for (i in 0 until keySize) {
                 keys.add(BTreeKey(
@@ -195,7 +195,7 @@ object CowBPlusTreeCodec {
                 children.add(ContentId(readString()))
             }
             BTreeNode.Internal(keys, children)
-        }
+        } else throw IllegalArgumentException("Unknown node marker $marker")
     }
 
     private fun encodeKey(key: BTreeKey, out: MutableList<Byte>) {
