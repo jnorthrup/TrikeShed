@@ -131,8 +131,12 @@ class SctpUdpPort(
     var lost = 0L
     /** The msg flags of a send: a unix peer's full queue must refuse at once; a UDP send waits in the ring for send space. */
     val sendFlags = if (unix != null) UringOp.MSG_DONTWAIT else 0
-    /** Peer addresses: the path index is the position; [lastPath] short-cuts a run of datagrams from one peer. */
-    val paths = ArrayList<ByteArray>()
+    /**
+     * Peer addresses: the path index is the position. Slot [SCRATCH] holds the source of the datagram in hand while no
+     * association owns it; every other slot belongs to a dial or an association. [lastPath] short-cuts a run of datagrams
+     * from one peer.
+     */
+    val paths = ArrayList<ByteArray>().also { it += ByteArray(UringOp.DATAGRAM_ADDRESS) }
     var lastPath = -1
     val kick = Channel<Unit>(Channel.CONFLATED)
     val origin = TimeSource.Monotonic.markNow()
@@ -184,18 +188,43 @@ class SctpUdpPort(
         }
     }
 
-    /** The path index of a peer's Linux sockaddr (as sockaddr.kt frames it): [Endpoint.sockaddr] for a dial. */
+    /** The path index of a peer's Linux sockaddr (as sockaddr.kt frames it): [Endpoint.sockaddr] for a dial. The address is kept. */
     fun pathOf(address: ByteArray, at: Int = 0): SctpPath {
-        val size = if (address[at].toInt() == 2) 16 else 28
-        val last = lastPath
-        if (last >= 0 && same(paths[last], address, at, size)) return last
-        for (i in paths.indices) if (same(paths[i], address, at, size)) { lastPath = i; return i }
+        val found = lookup(address, at)
+        if (found >= 0) return found
         val copy = ByteArray(UringOp.DATAGRAM_ADDRESS)
-        address.copyInto(copy, 0, at, at + size)
+        address.copyInto(copy, 0, at, at + addressSize(address, at))
         paths += copy
         lastPath = paths.size - 1
         return lastPath
     }
+
+    fun addressSize(address: ByteArray, at: Int): Int = if (address[at].toInt() == 2) 16 else 28
+
+    /** The index of a kept address, or -1. */
+    fun lookup(address: ByteArray, at: Int): SctpPath {
+        val size = addressSize(address, at)
+        val last = lastPath
+        if (last >= 0 && same(paths[last], address, at, size)) return last
+        for (i in SCRATCH + 1 until paths.size) if (same(paths[i], address, at, size)) { lastPath = i; return i }
+        return -1
+    }
+
+    /**
+     * The path of a datagram's source: its index when a dial or an association keeps the address, else [SCRATCH] holding
+     * it until the next datagram. A source that sends nothing the table accepts takes no slot, however many there are.
+     */
+    fun sourceOf(address: ByteArray, at: Int): SctpPath {
+        val found = lookup(address, at)
+        if (found >= 0) return found
+        val scratch = paths[SCRATCH]
+        scratch.fill(0)
+        address.copyInto(scratch, 0, at, at + addressSize(address, at))
+        return SCRATCH
+    }
+
+    /** [SctpSink.keep]: the scratch address becomes a slot of its own, once an association is bound to it. */
+    override fun keep(path: SctpPath): SctpPath = if (path == SCRATCH) pathOf(paths[SCRATCH]) else path
 
     fun same(p: ByteArray, address: ByteArray, at: Int, size: Int): Boolean {
         for (i in 0 until size) if (p[i] != address[at + i]) return false
@@ -290,7 +319,7 @@ class SctpUdpPort(
     fun receive(b: Int, res: Int, now: Long) {
         val w = windows[b]
         // A unix sender that never bound leaves its slot zero, family included: there is nowhere to answer it.
-        if (res > 0 && w[window - UringOp.DATAGRAM_ADDRESS].toInt() != 0) table.receive(w, res, pathOf(w, window - UringOp.DATAGRAM_ADDRESS), now)
+        if (res > 0 && w[window - UringOp.DATAGRAM_ADDRESS].toInt() != 0) table.receive(w, res, sourceOf(w, window - UringOp.DATAGRAM_ADDRESS), now)
         idle[idleCount++] = b
     }
 
@@ -408,6 +437,8 @@ class SctpUdpPort(
         const val NONBLOCK = 0x800
         /** The smallest fill. */
         const val FILL_MIN = 8
+        /** The path of a datagram whose source no association keeps: [paths] slot 0, overwritten by the next such datagram. */
+        const val SCRATCH = 0
         /** Linux errno values of a send a full peer queue refuses: EAGAIN, and ENOBUFS as macOS answers. */
         const val EAGAIN = 11
         const val ENOBUFS = 105
