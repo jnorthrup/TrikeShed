@@ -9,30 +9,47 @@ fun Series<Byte>.decodeUtf8(charArray: CharArray? = null): Series<Char> =
 
 fun Series<Byte>.decodeDirtyUtf8(charArray: CharArray = CharArray(size)): Series<Char> {
     //does not use StringBuilder, but is faster than String(bytes, Charsets.UTF_8)
+    // A byte is signed: it is masked to 0..255 before any test or shift. Malformed input (a stray continuation byte, a lead
+    // with its continuation missing, an overlong or surrogate or out of range sequence) is one U+FFFD per byte consumed as such.
     var y = 0
     var w = 0
     while (y < this.size && w < charArray.size) {
-        val c = this[y++].toInt()
-        /* 0xxxxxxx */
-        when (c shr 4) {
-            in 0..7 -> charArray[w++] = c.toChar() // 0xxxxxxx
-
-            /*12, 13*/ 0x0C, 0x0D -> {
-            // 110x xxxx   10xx xxxx
-            val c2 = this[y++].toInt()
-            charArray[w++] = ((c and 0x1F) shl 6 or (c2 and 0x3F)).toChar()
+        val c = this[y++].toInt() and 0xFF
+        if (c < 0x80) { charArray[w++] = c.toChar(); continue } // 0xxxxxxx
+        // The first continuation byte's range is narrowed after E0, ED, F0 and F4 (Unicode table 3-7).
+        val c2 = when (c) {
+            0xE0 -> utf8Continuation(y, 0xA0, 0xBF)
+            0xED -> utf8Continuation(y, 0x80, 0x9F)
+            0xF0 -> utf8Continuation(y, 0x90, 0xBF)
+            0xF4 -> utf8Continuation(y, 0x80, 0x8F)
+            else -> utf8Continuation(y, 0x80, 0xBF)
         }
-
-            /*14*/ 0x0E -> {
-            // 1110 xxxx  10xx xxxx  10xx xxxx
-            val c2 = this[y++].toInt()
-            val c3 = this[y++].toInt()
-            charArray[w++] = ((c and 0x0F) shl 12 or (c2 and 0x3F) shl 6 or (c3 and 0x3F)).toChar()
-        }
+        val c3 = if (c >= 0xE0) utf8Continuation(y + 1, 0x80, 0xBF) else 0
+        val c4 = if (c >= 0xF0) utf8Continuation(y + 2, 0x80, 0xBF) else 0
+        when {
+            c in 0xC2..0xDF && c2 >= 0 -> { // 110x xxxx   10xx xxxx
+                y += 1
+                charArray[w++] = ((((c and 0x1F) shl 6) or c2)).toChar()
+            }
+            c in 0xE0..0xEF && c2 >= 0 && c3 >= 0 -> { // 1110 xxxx  10xx xxxx  10xx xxxx
+                y += 2
+                charArray[w++] = ((((c and 0x0F) shl 12) or (c2 shl 6)) or c3).toChar()
+            }
+            c in 0xF0..0xF4 && c2 >= 0 && c3 >= 0 && c4 >= 0 && w + 1 < charArray.size -> { // 1111 0xxx  10xx xxxx  10xx xxxx  10xx xxxx
+                y += 3
+                val scalar = ((((c and 0x07) shl 18) or (c2 shl 12)) or (c3 shl 6)) or c4
+                charArray[w++] = (0xD800 + ((scalar - 0x10000) shr 10)).toChar()
+                charArray[w++] = (0xDC00 + ((scalar - 0x10000) and 0x3FF)).toChar()
+            }
+            else -> charArray[w++] = '\uFFFD'
         }
     }
     return w j charArray::get
 }
+
+/** The low six bits of the 10xx xxxx byte at [at] when it lies in [lo]..[hi], else -1 (also past the end). */
+fun Series<Byte>.utf8Continuation(at: Int, lo: Int, hi: Int): Int =
+    if (at < size && (this[at].toInt() and 0xFF) in lo..hi) this[at].toInt() and 0x3F else -1
 
 fun Series<Byte>.asString(): String = toArray().decodeToString()
 
@@ -311,23 +328,10 @@ class ByteSeries(
 }
 
 
+/** True when some byte is not ASCII: the bytes are then UTF-8 to decode, not one char each. */
 fun Series<Byte>.isDirtyUTF8(): Boolean {
-    var dirty = false
-    val bsz = this.size
-    //if thereis one more byte to test and the first byte is in the range of 110x xxxx
-    //what shr 4 proves: 110x xxxx
-    val barLen = bsz.dec()
-    for (b in 0 until barLen)
-        if ((this[b].toInt() shr 4) in 0x0C..0x0E) {
-            // what shr 4 proves: 1110 xxxx
-            val byte = this[b.inc()]
-            if ((byte.toInt() shr 6) == 0x02) {
-                dirty = true
-                break
-                //what shr 6 proves: 10xx xxxx
-            }
-        }
-    return dirty
+    for (b in 0 until size) if (this[b] < 0) return true
+    return false
 }
 
 
