@@ -535,25 +535,9 @@ class ViewServer(private val report: CouchReportReactorElement? = null) {
 
     /** Convert a CouchStore Document to a ConfixDoc for DSL evaluation. */
     private fun documentToConfixDoc(doc: Document): ConfixDoc {
-        // Build JSON string from Document
-        val fieldsJson = doc.fields.joinToString(",") { field ->
-            "\"${field.name}\":${valueToJson(field.value)}"
-        }
-        val json = "{\"_id\":\"${doc.id}\",$fieldsJson}"
-        return borg.trikeshed.parse.confix.confixDoc(json)
-    }
-
-    /** Convert a Kotlin value to JSON representation. */
-    private fun valueToJson(value: Any?): String {
-        return when {
-            value == null -> "null"
-            value is String -> "\"$value\""
-            value is Number -> value.toString()
-            value is Boolean -> value.toString()
-            value is List<*> -> "[${value.joinToString(",") { valueToJson(it) }}]"
-            value is Map<*, *> -> "{${value.entries.joinToString(",") { "\"${it.key}\":${valueToJson(it.value)}" }}}"
-            else -> "\"$value\""
-        }
+        val fields = linkedMapOf<String, Any?>("_id" to doc.id)
+        for (field in doc.fields) fields[field.name] = field.value
+        return borg.trikeshed.parse.confix.confixDoc(borg.trikeshed.parse.jsonOf(fields))
     }
 
     /** Execute a custom Confix DSL reducer. */
