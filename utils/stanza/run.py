@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from legalframes import frames as fr  # noqa: E402
 from legalframes.infer import Context, Definitions, Typer, aggregate, infer_frame  # noqa: E402
 from legalframes.parse import parse_source, parser_metadata, pipeline  # noqa: E402
-from legalframes.sumo import Lexicon, load_sumo  # noqa: E402
+from legalframes.sumo import Lexicon, load_sumo, pin_lines  # noqa: E402
 from legalframes.text import line_blocks, paragraph_blocks  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -125,7 +125,7 @@ def main():
     lex = Lexicon(maps, nltk_dir)
     meta = {'parser': meta_parser, 'sources': parse_stats,
             'sumo': {'root': sumo_root, 'files': len(sumo.files), 'terms': len(sumo.known),
-                     'pins': open(os.path.join(sumo_root, 'corpus.pins')).read().split('\n')[0:12] if os.path.isfile(os.path.join(sumo_root, 'corpus.pins')) else None},
+                     'pins': pin_lines(sumo_root)},
             'wordnet': lex.sources, 'generativeModels': 0}
     results = run_inference(sources_frames, sumo, lex)
     gaps, summary = write_outputs(a.out, '', results, meta)

@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 from legalframes import frames as fr  # noqa: E402
 from legalframes.infer import Context, Definitions, Typer, infer_frame  # noqa: E402
-from legalframes.sumo import Sumo, read_forms  # noqa: E402
+from legalframes.sumo import Sumo, pin_lines, read_forms  # noqa: E402
 from legalframes.text import line_blocks, paragraph_blocks, parse_view, utf16_offsets, view_to_source  # noqa: E402
 
 KIF = '''
@@ -291,3 +291,19 @@ class FrameAndInferenceTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PinRecordTests(unittest.TestCase):
+    """A summary names the SUMO selection it read; the pin record must hold every line, not its first twelve."""
+
+    def test_every_line_of_the_pin_file_is_recorded(self):
+        header = ['# ref = 25bb366fdffd8769e741d2e22f215c2785bddce1', '# files = 30', '# <sha256>  <path-in-repo>']
+        files = ['%064x  Dir%02d/File%02d.kif' % (i, i, i) for i in range(30)]
+        with tempfile.TemporaryDirectory() as root:
+            with open(os.path.join(root, 'corpus.pins'), 'w') as f:
+                f.write('\n'.join(header + files) + '\n')
+            self.assertEqual(pin_lines(root), header + files)
+
+    def test_a_root_without_pins_records_none(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.assertIsNone(pin_lines(root))

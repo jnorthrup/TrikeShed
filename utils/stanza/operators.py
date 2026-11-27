@@ -29,7 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from legalframes import frames as fr  # noqa: E402
 from legalframes import operators as ops  # noqa: E402
 from legalframes.infer import Context, Definitions, Typer, infer_frame  # noqa: E402
-from legalframes.sumo import Lexicon, load_sumo  # noqa: E402
+from legalframes.sumo import Lexicon, load_sumo, pin_lines  # noqa: E402
 from legalframes.text import utf16_offsets  # noqa: E402
 from run import default_paths, sha  # noqa: E402
 
@@ -115,12 +115,11 @@ def main():
         f.write('\n'.join(dump(r) for r in logic_rows) + '\n')
     with open(os.path.join(out, 'masks.jsonl'), 'w', encoding='utf-8') as f:
         f.write(''.join(dump(r) + '\n' for r in mask_rows))
-    pins = os.path.join(sumo_root, 'corpus.pins')
     summary = {'schema': SCHEMA, **ops.summarize(all_ops), 'sources': per_source, 'masks': len(mask_rows),
                'operatorsSha256': hashlib.sha256(body.encode('utf-8')).hexdigest(),
                'parser': loaded[0][2]['parser'] if loaded else None,
                'sumo': {'files': len(sumo.files), 'terms': len(sumo.known),
-                        'pins': open(pins).read().split('\n')[0:12] if os.path.isfile(pins) else None},
+                        'pins': pin_lines(sumo_root)},
                'wordnet': lex.sources, 'cueClasses': ops.CUE_CLASSES, 'generativeModels': 0, 'models': 0}
     with open(os.path.join(out, 'operators.summary.json'), 'w', encoding='utf-8') as f:
         json.dump(summary, f, ensure_ascii=False, indent=1, sort_keys=True, default=str)

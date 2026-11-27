@@ -193,6 +193,15 @@ class Sumo:
         return [(w, t) for w, t in self.commented if all(re.search(rf'\b{re.escape(x)}\b', t) for x in terms)]
 
 
+def pin_lines(root: str):
+    """Every line of the corpus pin file the run read, so a summary alone can verify the pin set; None when the root has none."""
+    path = os.path.join(root, 'corpus.pins')
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding='utf-8') as f:
+        return f.read().splitlines()
+
+
 def load_sumo(root: str, cache_dir: str) -> Sumo:
     files = sorted(set(glob.glob(os.path.join(root, '*.kif')) + glob.glob(os.path.join(root, '**', '*.kif'), recursive=True)))
     files = [f for f in files if '/Translations/' not in f]
