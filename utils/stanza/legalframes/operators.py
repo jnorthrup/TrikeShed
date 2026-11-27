@@ -515,8 +515,9 @@ class Extractor:
                     unresolved.append('modal-reading-not-selected')
                 elif base == AMBIGUOUS:
                     unresolved.append('modal-reading-by-rule:' + (inf.get('readingRule') or 'unselected'))
-                elif f['passive'] and not bearer and top['subjectExplicit']:
+                elif f['passive'] and not bearer:
                     # one reading, so no rule chose it and the tag above is not emitted: name the cause of the open bearer
+                    # (the missing agent; whether the patient subject is explicit or inherited does not change it)
                     unresolved.append('bearer-unexpressed:agentless-passive')
                 name = reading.upper() if reading else 'MODAL'
                 self.at[v]['modal'] = self.emit(

@@ -202,6 +202,13 @@ DEEMED_ROWS = [
     ('The', 'the', 'DET', 'DT', 2, 'det'), ('notice', 'notice', 'NOUN', 'NN', 4, 'nsubj:pass'), ('is', 'be', 'AUX', 'VBZ', 4, 'aux:pass'),
     ('deemed', 'deem', 'VERB', 'VBN', 0, 'root'), ('delivered', 'deliver', 'VERB', 'VBN', 4, 'xcomp'), ('.', '.', 'PUNCT', '.', 4, 'punct')]
 
+# a relative clause: the passive's subject is the relative pronoun, so the frame takes it from the head noun (not explicit in the clause)
+RESOLVED = 'Disputes which shall be resolved in court.'
+RESOLVED_ROWS = [
+    ('Disputes', 'dispute', 'NOUN', 'NNS', 0, 'root'), ('which', 'which', 'PRON', 'WDT', 5, 'nsubj:pass'), ('shall', 'shall', 'AUX', 'MD', 5, 'aux'),
+    ('be', 'be', 'AUX', 'VB', 5, 'aux:pass'), ('resolved', 'resolve', 'VERB', 'VBN', 1, 'acl:relcl'), ('in', 'in', 'ADP', 'IN', 7, 'case'),
+    ('court', 'court', 'NOUN', 'NN', 5, 'obl'), ('.', '.', 'PUNCT', '.', 5, 'punct')]
+
 # Stanza's own attachment of “for any losses resulting from or arising out of delays”: the first preposition is
 # stranded under the first participle, and the shared oblique hangs from that participle with the second's case.
 ARISING = 'Coinbase is not liable for losses resulting from or arising out of delays.'
@@ -404,6 +411,13 @@ class ConstructionTests(unittest.TestCase):
         by = modal_of(SUBMITTED_BY, SUBMITTED_BY_ROWS)                                # the agent is in the sentence
         self.assertEqual(by['weights']['deterministic']['unresolvedRoles'], [])
         self.assertFalse(any(u.startswith('bearer-unexpressed') for u in by['unresolved']))
+
+    def test_an_agentless_passive_says_why_its_bearer_is_open_whether_or_not_its_subject_is_explicit(self):
+        modal = modal_of(RESOLVED, RESOLVED_ROWS)                                     # the missing agent is the cause, not how the patient is named
+        self.assertFalse(modal['operands'][0]['subjectExplicit'])
+        self.assertIn('subject-inherited-from-head', modal['unresolved'])
+        self.assertEqual(modal['weights']['deterministic']['unresolvedRoles'], ['bearer'])
+        self.assertIn('bearer-unexpressed:agentless-passive', modal['unresolved'])
 
     def test_a_two_reading_cue_keeps_the_one_tag_the_reading_rule_gave_it(self):
         modal = modal_of(PROCESSED, PROCESSED_ROWS)
