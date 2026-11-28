@@ -10,7 +10,7 @@ class ConfixPatchEmitter {
         val change = Change.Insert(pos, content)
         val dependencies = lastPatchHash?.let { listOf(Dependency(it)) } ?: emptyList()
 
-        val hashContent = "Insert:\$pos:\$content".encodeToByteArray()
+        val hashContent = "Insert:$pos:$content".encodeToByteArray()
         val hash = Blake3Hash.hash(hashContent)
 
         val patch = Patch(hash, listOf(change), dependencies)
@@ -22,7 +22,7 @@ class ConfixPatchEmitter {
         val change = Change.Delete(pos, length)
         val dependencies = lastPatchHash?.let { listOf(Dependency(it)) } ?: emptyList()
 
-        val hashContent = "Delete:\$pos:\$length".encodeToByteArray()
+        val hashContent = "Delete:$pos:$length".encodeToByteArray()
         val hash = Blake3Hash.hash(hashContent)
 
         val patch = Patch(hash, listOf(change), dependencies)

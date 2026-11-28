@@ -13,7 +13,7 @@ class DefaultGradleProfilerIntegration : GradleProfilerIntegration {
     private val sessions = mutableMapOf<String, Long>()
 
     override fun startProfiling(): String {
-        val sessionId = "session-\${kotlin.random.Random.nextInt()}"
+        val sessionId = "session-${kotlin.random.Random.nextInt()}"
         sessions[sessionId] = 0L // Mocking start time
         return sessionId
     }
