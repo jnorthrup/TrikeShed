@@ -242,7 +242,7 @@ object SqlGraph {
             is ColumnRef -> node(COL, "name" to e.id.asString())
             is LitExpr -> when (val lit = e.lit) {
                 is StringLiteral -> node(LIT, "kind" to "string", "value" to lit.asString())
-                is NumericLiteral -> node(LIT, "kind" to if (isIntegral(lit.value)) "int" else "double", "value" to lit.value.toString())
+                is NumericLiteral -> node(LIT, "kind" to if (isIntegral(lit.value)) "int" else "double", "value" to (lit.text ?: lit.value.toString()))
                 else -> throw SqlGraphError("", "unsupported-in-ast", "literal ${lit::class.simpleName}")
             }
             is BinaryExpr -> binary(e)
@@ -590,7 +590,14 @@ object SqlGraph {
                     val v = value.trim().toLongOrNull() ?: throw SqlGraphError(n.id, "bad-param", "int literal '$value'")
                     LitExpr(NumericLiteral(if (v in Int.MIN_VALUE..Int.MAX_VALUE) v.toInt() else v))
                 }
-                "double" -> LitExpr(NumericLiteral(value.trim().toDoubleOrNull() ?: throw SqlGraphError(n.id, "bad-param", "double literal '$value'"), numberText(value.trim())))
+                "double" -> {
+                    val lexeme = value.trim()
+                    val text = numberText(lexeme)
+                    // A plain decimal is read the way SqlParser reads it, so a literal that was lifted lowers to the value it was parsed to.
+                    val number = (if (text != null) lexeme.toSeries().parseDoubleOrNull() else lexeme.toDoubleOrNull())
+                        ?: throw SqlGraphError(n.id, "bad-param", "double literal '$value'")
+                    LitExpr(NumericLiteral(number, text))
+                }
                 else -> throw SqlGraphError(n.id, "bad-param", "literal kind '$kind'")
             }
         }
