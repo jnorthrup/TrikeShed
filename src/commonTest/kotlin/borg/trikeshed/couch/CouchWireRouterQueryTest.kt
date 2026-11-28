@@ -55,6 +55,36 @@ class CouchWireRouterQueryTest {
         assertEquals(ids.take(1), idsOf(get("/db/_all_docs?endkey=" + pct("\"a\\\"b\""))))
     }
 
+    @Test fun aKeyIsTheOneRowOfThatId() = runTest {
+        assertEquals(listOf("caf\u00e9"), idsOf(get("/db/_all_docs?key=" + pct("\"caf\\u00e9\""))))
+        assertEquals(listOf("a\"b"), idsOf(get("/db/_all_docs?key=" + pct("\"a\\\"b\""))))
+        assertEquals(emptyList(), idsOf(get("/db/_all_docs?key=" + pct("\"nothing\""))))
+    }
+
+    @Test fun anEndKeyThatIsNotInclusiveLeavesItsOwnRowOut() = runTest {
+        assertEquals(ids.take(3), idsOf(get("/db/_all_docs?endkey=" + pct("\"b\""))))
+        assertEquals(ids.take(2), idsOf(get("/db/_all_docs?endkey=" + pct("\"b\"") + "&inclusive_end=false")))
+        assertEquals(ids.take(3), idsOf(get("/db/_all_docs?endkey=" + pct("\"b\"") + "&inclusive_end=true")))
+    }
+
+    private suspend fun post(router: CouchWireRouter, path: String, body: String): Map<String, Any?> =
+        reifyMap(checkNotNull(router.handle("POST", path, body.encodeToByteArray())).bytes.decodeToString())
+
+    @Test fun aKeyTheDatabaseDoesNotHoldIsARowThatSaysSo() = runTest {
+        val own = Couch("db", CouchStoreFactory.inMemory(), CasStore.inMemory())
+        own.put("a", mapOf("n" to 1), null)
+        val rev = own.put("gone", mapOf("n" to 2), null)["rev"] as String
+        val tomb = own.delete("gone", rev)["rev"]
+        val rows = post(CouchWireRouter(own, ""), "/db/_all_docs?include_docs=true", """{"keys":["a","nothing","gone"]}""")["rows"] as List<*>
+        assertEquals(listOf<Any?>("a", "nothing", "gone"), rows.map { (it as Map<*, *>)["key"] })
+        val a = rows[0] as Map<*, *>
+        assertEquals("a", a["id"]); assertNotNull((a["value"] as Map<*, *>)["rev"]); assertNotNull(a["doc"])
+        val nothing = rows[1] as Map<*, *>
+        assertEquals("not_found", nothing["error"]); assertNull(nothing["id"]); assertNull(nothing["value"]); assertNull(nothing["doc"])
+        val gone = rows[2] as Map<*, *>
+        assertEquals(true, (gone["value"] as Map<*, *>)["deleted"]); assertEquals(tomb, (gone["value"] as Map<*, *>)["rev"]); assertNull(gone["doc"])
+    }
+
     @Test fun aKeyThatIsNotValidJsonIsReadAsBefore() = runTest {
         // what the Futon page sent: the id between quotes, nothing escaped
         assertEquals(ids.drop(0), idsOf(get("/db/_all_docs?startkey=" + pct("\"a\"b\""))))

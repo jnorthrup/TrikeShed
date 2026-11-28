@@ -266,12 +266,23 @@ class LitebikeListenerElement(
      * observe inbound protocol traffic.
      */
     suspend fun accept(protocolId: UByte, payload: ByteArray,
-                       respond: (suspend (ByteArray) -> Unit)? = null, peer: String? = null): Boolean =
+                       respond: (suspend (ByteArray) -> Unit)? = null): Boolean =
+        acceptMessage(protocolId, payload, respond, null, null)
+
+    /**
+     * The same, naming the machine the bytes came from ([ChannelMessage.peer]). `respond` stays the last parameter of the overloads that
+     * have a default for it: a call that ends in a lambda (`accept(protocol, bytes) { reply -> … }`) binds the lambda to it.
+     */
+    suspend fun accept(protocolId: UByte, payload: ByteArray, respond: (suspend (ByteArray) -> Unit)?, peer: String?): Boolean =
         acceptMessage(protocolId, payload, respond, null, peer)
 
     /** The supplied completion owns an admitted payload until its consumer finishes. */
     suspend fun accept(protocolId: UByte, payload: ByteArray, respond: (suspend (ByteArray) -> Unit)?,
-                       completion: CompletableDeferred<Unit>, peer: String? = null): Boolean =
+                       completion: CompletableDeferred<Unit>): Boolean =
+        withContext(NonCancellable) { acceptMessage(protocolId, payload, respond, completion, null) }
+
+    suspend fun accept(protocolId: UByte, payload: ByteArray, respond: (suspend (ByteArray) -> Unit)?,
+                       completion: CompletableDeferred<Unit>, peer: String?): Boolean =
         withContext(NonCancellable) { acceptMessage(protocolId, payload, respond, completion, peer) }
 
     private suspend fun acceptMessage(protocolId: UByte, payload: ByteArray, respond: (suspend (ByteArray) -> Unit)?,
@@ -309,11 +320,18 @@ class LitebikeListenerElement(
      * `Protocol` enum value. Same behavior.
      */
     suspend fun accept(protocol: Protocol, payload: ByteArray,
-                       respond: (suspend (ByteArray) -> Unit)? = null, peer: String? = null): Boolean =
+                       respond: (suspend (ByteArray) -> Unit)? = null): Boolean =
+        accept(protocol.id, payload, respond)
+
+    suspend fun accept(protocol: Protocol, payload: ByteArray, respond: (suspend (ByteArray) -> Unit)?, peer: String?): Boolean =
         accept(protocol.id, payload, respond, peer)
 
     suspend fun accept(protocol: Protocol, payload: ByteArray, respond: (suspend (ByteArray) -> Unit)?,
-                       completion: CompletableDeferred<Unit>, peer: String? = null): Boolean =
+                       completion: CompletableDeferred<Unit>): Boolean =
+        accept(protocol.id, payload, respond, completion)
+
+    suspend fun accept(protocol: Protocol, payload: ByteArray, respond: (suspend (ByteArray) -> Unit)?,
+                       completion: CompletableDeferred<Unit>, peer: String?): Boolean =
         accept(protocol.id, payload, respond, completion, peer)
 
     /**

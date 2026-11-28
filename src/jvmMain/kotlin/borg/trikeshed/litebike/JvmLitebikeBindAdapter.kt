@@ -30,6 +30,12 @@ import java.nio.channels.CompletionHandler
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
+/**
+ * What a route's `respond` throws once its connection is gone (the peer left, or the connection was closed). A stream route ends on it, as its
+ * `catch` for "client went away" says it does; the stream branch of [JvmKanbanServer] reads it as the normal end of a stream.
+ */
+internal class ConnectionClosed(connectionId: Long) : java.io.IOException("connection $connectionId is closed")
+
 /** An acquired document slot is retained by both its sending job and its receiver. */
 internal class DocumentPermit(admission: Semaphore, sender: Job, done: CompletableDeferred<Unit>) {
     private val owner = Job()
@@ -334,12 +340,14 @@ object JvmLitebikeBindAdapter {
                             // socket; the registry write closes the connection
                             // (HTTP/1.1 Connection: close semantics).
                             val respond: suspend (ByteArray) -> Unit = { out ->
-                                // An SSE response header turns this connection into a stream: it stays open across
-                                // writes (VmWire /api/vm/events, BlackboardWire /blackboard/facts, Jules events).
-                                if (out.size > 12 && out[0] == 'H'.code.toByte() && String(out, 0, minOf(out.size, 256), Charsets.ISO_8859_1).contains("text/event-stream")) {
-                                    connections.markStreaming(connId)
+                                // A head that names no length (an event stream, a changes feed) turns this connection into a stream: it stays open
+                                // across writes (VmWire /api/vm/events, BlackboardWire /blackboard/facts, CouchWire _changes?feed=) until its route ends
+                                // it with an empty write or the peer goes away; a write that fails then throws, so the route learns its client left.
+                                if (out.isEmpty()) connections.unregister(connId)
+                                else {
+                                    if (httpOpensStream(out)) connections.markStreaming(connId)
+                                    if (!connections.write(connId, out)) throw ConnectionClosed(connId)
                                 }
-                                connections.write(connId, out)
                             }
                             // runBlocking is OK from a JDK CompletionHandler because
                             // those callbacks are pure Java threads, not coroutines.

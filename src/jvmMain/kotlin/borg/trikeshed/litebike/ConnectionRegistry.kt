@@ -25,11 +25,17 @@ import java.util.concurrent.atomic.AtomicLong
  * reader/writer concurrency. Writes are issued on the JVM NIO group
  * via [AsynchronousSocketChannel.write], so workers never block on I/O.
  */
-class ConnectionRegistry {
+class ConnectionRegistry(
+    /** A write that takes no byte for this long is a client that stopped reading: its connection is closed (the S59 bound; each partial write that takes some bytes starts the time again). */
+    private val writeIdleMs: Long = WRITE_IDLE_MS,
+) {
 
     companion object {
         /** How long [refuse] keeps reading what a refused peer still sends before it closes. */
         const val LINGER_MS: Long = 1_000L
+
+        /** How long a write may take no byte before its client is given up on. */
+        const val WRITE_IDLE_MS: Long = 30_000L
     }
 
     private val nextId = AtomicLong(0L)
@@ -115,11 +121,11 @@ class ConnectionRegistry {
             // One async write is a PARTIAL write: it returns once the kernel socket buffer took
             // what it could (~300 KiB on loopback). Re-arm until the buffer is drained, otherwise a
             // 3 MB `_all_docs` or a jar attachment arrives truncated under a truthful Content-Length.
-            channel.write(buf, null, object : CompletionHandler<Int, Any?> {
+            channel.write(buf, writeIdleMs, TimeUnit.MILLISECONDS, null, object : CompletionHandler<Int, Any?> {
                 override fun completed(written: Int, attached: Any?) {
                     if (written < 0) { done.complete(false); return }
                     if (buf.hasRemaining()) {
-                        try { channel.write(buf, null, this) } catch (t: Throwable) { done.complete(false) }
+                        try { channel.write(buf, writeIdleMs, TimeUnit.MILLISECONDS, null, this) } catch (t: Throwable) { done.complete(false) }
                     } else {
                         done.complete(true)
                     }
@@ -158,10 +164,10 @@ class ConnectionRegistry {
         val sent = CompletableDeferred<Boolean>()
         val out = ByteBuffer.wrap(bytes)
         try {
-            channel.write(out, null, object : CompletionHandler<Int, Any?> {
+            channel.write(out, writeIdleMs, TimeUnit.MILLISECONDS, null, object : CompletionHandler<Int, Any?> {
                 override fun completed(written: Int, attached: Any?) {
                     if (written < 0) sent.complete(false)
-                    else if (out.hasRemaining()) try { channel.write(out, null, this) } catch (_: Throwable) { sent.complete(false) }
+                    else if (out.hasRemaining()) try { channel.write(out, writeIdleMs, TimeUnit.MILLISECONDS, null, this) } catch (_: Throwable) { sent.complete(false) }
                     else sent.complete(true)
                 }
                 override fun failed(t: Throwable, attached: Any?) { sent.complete(false) }

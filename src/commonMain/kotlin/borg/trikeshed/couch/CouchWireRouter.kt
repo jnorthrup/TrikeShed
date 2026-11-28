@@ -208,20 +208,22 @@ class CouchWireRouter(
         val keys = if (m == "POST") Couch.asList(parseMap(body)?.get("keys"))?.map { it.toString() } else null
         if (m != "GET" && m != "POST") return WireReply.methodNotAllowed(m)
         negativeCount(query)?.let { return it }
-        return WireReply.json(
-            200,
-            db.allDocs(
-                startkey = query["startkey"]?.let(::jsonKey),
-                endkey = query["endkey"]?.let(::jsonKey),
-                limit = query["limit"]?.toIntOrNull() ?: Int.MAX_VALUE,
-                skip = query["skip"]?.toIntOrNull() ?: 0,
-                descending = query["descending"] == "true",
-                includeDocs = query["include_docs"] == "true",
-                keys = keys,
-                prefix = query["prefix"]?.let(::unquote),
-                delimiter = query["delimiter"]?.let(::unquote),
-            ),
+        // `key` is the one id both bounds name; `inclusive_end=false` leaves the end key's own row out, as CouchDB reads them.
+        val key = query["key"]?.let(::jsonKey)
+        val endkey = key ?: query["endkey"]?.let(::jsonKey)
+        val result = db.allDocs(
+            startkey = key ?: query["startkey"]?.let(::jsonKey),
+            endkey = endkey,
+            limit = query["limit"]?.toIntOrNull() ?: Int.MAX_VALUE,
+            skip = query["skip"]?.toIntOrNull() ?: 0,
+            descending = query["descending"] == "true",
+            includeDocs = query["include_docs"] == "true",
+            keys = keys,
+            prefix = query["prefix"]?.let(::unquote),
+            delimiter = query["delimiter"]?.let(::unquote),
         )
+        if (key != null || endkey == null || query["inclusive_end"] != "false") return WireReply.json(200, result)
+        return WireReply.json(200, result + ("rows" to (result["rows"] as List<*>).filter { (it as Map<*, *>)["id"] != endkey }))
     }
 
     private fun local(m: String, id: String, body: ByteArray): WireReply {

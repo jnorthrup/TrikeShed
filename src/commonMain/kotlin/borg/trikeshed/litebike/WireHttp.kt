@@ -111,6 +111,21 @@ fun httpOriginAllowed(head: String, allowed: String?): Boolean {
     return host.equals("localhost", ignoreCase = true) || host == "127.0.0.1" || host == "[::1]"
 }
 
+/**
+ * True when [bytes] open a response whose body ends only when its sender ends it: a status line and a head that name neither
+ * Content-Length nor Transfer-Encoding (an event stream, a changes feed). A complete reply, or a piece of a body, is not, and neither is
+ * an answer that never has a body: 1xx, 204 and 304 name no length.
+ */
+fun httpOpensStream(bytes: ByteArray): Boolean {
+    if (bytes.size < 12 || bytes[0] != 'H'.code.toByte() || bytes[1] != 'T'.code.toByte() || bytes[2] != 'T'.code.toByte() || bytes[3] != 'P'.code.toByte()) return false
+    val status = bytes.decodeToString(9, 12).toIntOrNull() ?: return false
+    if (status < 200 || status == 204 || status == 304) return false
+    val end = indexOfHeaderBoundary(bytes, bytes.size)
+    if (end < 0) return false
+    val head = bytes.decodeToString(0, end)
+    return !head.contains("\r\nContent-Length:", ignoreCase = true) && !head.contains("\r\nTransfer-Encoding:", ignoreCase = true)
+}
+
 private fun isChunkedLine(line: String): Boolean =
     line.startsWith("Transfer-Encoding:", ignoreCase = true) && line.substringAfter(':').trim().equals("chunked", ignoreCase = true)
 

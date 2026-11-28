@@ -145,7 +145,11 @@ class Couch(
             "offset" to skip.coerceAtMost(ids.size),
             "rows" to page.map { id ->
                 val rev = store.head.getRev(id)
-                val row = linkedMapOf<String, Any?>("id" to id, "key" to id, "value" to mapOf("rev" to rev))
+                // A key the database never held is a row that says so (CouchDB: {"key":…,"error":"not_found"}), not a row with a null revision;
+                // one it held and deleted names its tombstone and has no document.
+                if (keys != null && rev == null) return@map linkedMapOf<String, Any?>("key" to id, "error" to "not_found")
+                val value = if (keys != null && store.head.isDeleted(id)) mapOf("rev" to rev, "deleted" to true) else mapOf("rev" to rev)
+                val row = linkedMapOf<String, Any?>("id" to id, "key" to id, "value" to value)
                 if (includeDocs) row["doc"] = docJson(id)
                 row
             },
