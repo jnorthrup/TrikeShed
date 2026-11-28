@@ -125,6 +125,9 @@ class PijulCrdt {
                     val (startIdx, endIdx) = findRangeIndices(change.pos, change.length)
                     for (i in startIdx..endIdx) {
                         val v = aliveOrder[i]
+                        // The range names base vertices. A vertex another patch inserted between two of them has no base presence
+                        // and is not named: it is tombstoned or not by what the range covered, never by what had arrived.
+                        if (baseAnchored && !baseStart.containsKey(v)) continue
                         // idempotent: a tombstone stays a tombstone, and keeps
                         // its authored span so the coordinates stay stable
                         if (vertexContent[v].isNullOrEmpty()) continue
