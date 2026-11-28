@@ -2,8 +2,7 @@ package borg.trikeshed.reactor.xet
 
 /**
  * BLAKE3 (hash and keyed_hash modes, 32-byte output) in common Kotlin, including the chunk tree for inputs
- * longer than 1024 bytes. Xet needs keyed mode; `borg.trikeshed.patch.Blake3Hash` is a single-chain sketch
- * with no key and no tree, so it is not used here.
+ * longer than 1024 bytes. Xet needs keyed mode; `borg.trikeshed.patch.Blake3Hash.hash` is [hash].
  */
 internal object Blake3 {
     private const val BLOCK_LEN = 64
