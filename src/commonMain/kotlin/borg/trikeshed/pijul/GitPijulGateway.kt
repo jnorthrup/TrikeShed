@@ -114,12 +114,17 @@ object GitPijulGateway {
     /**
      * Parse a unified diff into hunks. Every maximal run of `-`/`+` lines
      * inside an `@@` block is one hunk; context lines end a run. Paths come
-     * from `+++ b/`, or `--- a/` for a deleted file.
+     * from `+++ b/`, or `--- a/` for a deleted file. The counts of an `@@ -a,b +c,d @@`
+     * line say how many old and new lines its body holds, and inside that body a line
+     * is content whatever it says: the deleted line `-- x` is written `--- x`, the
+     * inserted line `++ x` is written `+++ x`, and neither is a file header.
      */
     fun hunksOf(diffText: String): List<Hunk> {
         val out = ArrayList<Hunk>()
         var path: String? = null
         var oldLine = 1
+        var oldLeft = 0
+        var newLeft = 0
         var runDeleteStart = 0
         var runDeleteCount = 0
         val runInserts = ArrayList<String>()
@@ -139,25 +144,28 @@ object GitPijulGateway {
 
         for (line in diffText.lineSequence()) {
             when {
-                line.startsWith("diff --git") -> { flush(); path = null; recentContext.clear() }
-                line.startsWith("--- ") -> {
+                line.startsWith("diff --git") -> { flush(); path = null; recentContext.clear(); oldLeft = 0; newLeft = 0 }
+                line.startsWith("--- ") && oldLeft <= 0 -> {
                     flush()
                     val p = line.removePrefix("--- ").substringBefore('\t').trim()
                     if (p != "/dev/null") path = p.removePrefix("a/")
                 }
-                line.startsWith("+++ ") -> {
+                line.startsWith("+++ ") && newLeft <= 0 -> {
                     flush()
                     val p = line.removePrefix("+++ ").substringBefore('\t').trim()
                     if (p != "/dev/null") path = p.removePrefix("b/")
                 }
                 line.startsWith("@@") -> {
                     flush()
-                    val m = Regex("""@@\s+-(\d+)(?:,\d+)?\s+\+(\d+)(?:,\d+)?\s+@@""").find(line)
+                    val m = Regex("""@@\s+-(\d+)(?:,(\d+))?\s+\+(\d+)(?:,(\d+))?\s+@@""").find(line)
                     oldLine = m?.groupValues?.get(1)?.toInt() ?: 1
+                    oldLeft = m?.let { it.groupValues[2].ifEmpty { "1" }.toInt() } ?: 0
+                    newLeft = m?.let { it.groupValues[4].ifEmpty { "1" }.toInt() } ?: 0
                     recentContext.clear()
                 }
                 line.startsWith("\\") -> Unit // "\ No newline at end of file"
                 line.startsWith("-") -> {
+                    oldLeft--
                     if (!inRun) { inRun = true; runDeleteStart = oldLine; runContext = recentContext.toList() }
                     else if (runDeleteCount == 0) runDeleteStart = oldLine
                     runDeleteCount++
@@ -165,10 +173,12 @@ object GitPijulGateway {
                     oldLine++
                 }
                 line.startsWith("+") -> {
+                    newLeft--
                     if (!inRun) { inRun = true; runContext = recentContext.toList() }
                     runInserts.add(line.substring(1))
                 }
                 else -> { // context (" …") or blank
+                    oldLeft--; newLeft--
                     flush()
                     recentContext.addLast(if (line.startsWith(" ")) line.substring(1) else line)
                     while (recentContext.size > 3) recentContext.removeFirst()
