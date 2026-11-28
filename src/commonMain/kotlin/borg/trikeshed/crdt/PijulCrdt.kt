@@ -22,7 +22,8 @@ import borg.trikeshed.pijul.*
 class PijulCrdt {
     private val dag = DependencyDag()
 
-    data class VertexId(val patch: Blake3Hash, val offset: Int)
+    /** [seq] numbers the inserts of one patch that name the same [offset], in the order the patch lists them: 0 for a patch's only insert there. */
+    data class VertexId(val patch: Blake3Hash, val offset: Int, val seq: Int = 0)
 
     private val root = VertexId(Blake3Hash(ByteArray(32)), 0)
 
@@ -72,11 +73,14 @@ class PijulCrdt {
 
     fun apply(patch: Patch) {
         dag.add(patch)
+        val insertsAt = mutableMapOf<Int, Int>()
 
         for (change in patch.changes) {
             when (change) {
                 is Change.Insert -> {
-                    val newVertex = VertexId(patch.id, change.pos)
+                    val seq = insertsAt.getOrElse(change.pos) { 0 }
+                    insertsAt[change.pos] = seq + 1
+                    val newVertex = VertexId(patch.id, change.pos, seq)
                     // Applying the same patch twice must be a no-op. With
                     // content-addressed patch ids, two branches that made the
                     // byte-identical edit ARE one patch, and the swarm collapses
@@ -108,7 +112,7 @@ class PijulCrdt {
                         if (baseStart.containsKey(next)) break
                         val nextAnchor = insertAnchor[next] ?: break
                         if (nextAnchor != attachVertex) break
-                        if (compareKey(insertPatchId[next], next.offset) < compareKey(patch.id, newVertex.offset)) insertIdx++ else break
+                        if (compareKey(insertPatchId[next], next.offset, next.seq) < compareKey(patch.id, newVertex.offset, newVertex.seq)) insertIdx++ else break
                     }
                     insertAnchor[newVertex] = attachVertex
                     insertPatchId[newVertex] = patch.id
@@ -180,10 +184,10 @@ class PijulCrdt {
     }
 
 
-    /** Deterministic ordering key for same-anchor concurrent inserts. */
-    private fun compareKey(id: Blake3Hash?, offset: Int): Key = Key(id?.bytes ?: ByteArray(32), offset)
+    /** Deterministic ordering key for same-anchor concurrent inserts: patch id, authored offset, then the order one patch lists them. */
+    private fun compareKey(id: Blake3Hash?, offset: Int, seq: Int): Key = Key(id?.bytes ?: ByteArray(32), offset, seq)
 
-    private data class Key(val bytes: ByteArray, val offset: Int) : Comparable<Key> {
+    private data class Key(val bytes: ByteArray, val offset: Int, val seq: Int) : Comparable<Key> {
         override fun compareTo(other: Key): Int {
             val n = minOf(bytes.size, other.bytes.size)
             for (i in 0 until n) {
@@ -191,7 +195,8 @@ class PijulCrdt {
                 if (c != 0) return c
             }
             (bytes.size - other.bytes.size).let { if (it != 0) return it }
-            return offset.compareTo(other.offset)
+            offset.compareTo(other.offset).let { if (it != 0) return it }
+            return seq.compareTo(other.seq)
         }
     }
 
