@@ -50,7 +50,7 @@ object FutonPage {
         val within = folder + p
         var url = FutonPaths.db(DB) + "/_all_docs?limit=" + (LIMIT + 1) + "&delimiter=" + encodeUri("/")
         if (within.isNotEmpty()) url += "&prefix=" + encodeUri(within)
-        if (!startkey.isNullOrEmpty()) url += "&startkey=" + encodeUri("\"" + startkey + "\"")
+        if (!startkey.isNullOrEmpty()) url += "&startkey=" + encodeUri(JSON.stringify(startkey))
         val d: dynamic = fetchResponse(url).jsonValue()
         val rows = if (truthy(d.rows)) jsArray(d.rows) else emptyArray()
         val folders = if (startkey == null && truthy(d.prefixes)) jsArray(d.prefixes).map { str(it) } else emptyList()

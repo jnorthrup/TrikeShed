@@ -133,7 +133,7 @@ class CouchWireRouter(
                 else envelope(body)
             }
             "_all_docs" -> allDocs(m, query, body)
-            "_changes" -> if (m != "GET") WireReply.methodNotAllowed(m) else WireReply.json(
+            "_changes" -> if (m != "GET") WireReply.methodNotAllowed(m) else negativeCount(query) ?: WireReply.json(
                 200,
                 db.changes(
                     since = query["since"]?.toLongOrNull() ?: 0L,
@@ -207,11 +207,12 @@ class CouchWireRouter(
     private fun allDocs(m: String, query: Map<String, String>, body: ByteArray): WireReply {
         val keys = if (m == "POST") Couch.asList(parseMap(body)?.get("keys"))?.map { it.toString() } else null
         if (m != "GET" && m != "POST") return WireReply.methodNotAllowed(m)
+        negativeCount(query)?.let { return it }
         return WireReply.json(
             200,
             db.allDocs(
-                startkey = query["startkey"]?.let(::unquote),
-                endkey = query["endkey"]?.let(::unquote),
+                startkey = query["startkey"]?.let(::jsonKey),
+                endkey = query["endkey"]?.let(::jsonKey),
                 limit = query["limit"]?.toIntOrNull() ?: Int.MAX_VALUE,
                 skip = query["skip"]?.toIntOrNull() ?: 0,
                 descending = query["descending"] == "true",
@@ -461,6 +462,13 @@ class CouchWireRouter(
         runCatching { reify(body) as? Map<String, Any?> }.getOrNull()
 
     private fun unquote(s: String): String = if (s.length >= 2 && s.startsWith("\"") && s.endsWith("\"")) s.substring(1, s.length - 1) else s
+
+    /** A `startkey` or `endkey`: JSON, as CouchDB reads it (`"caf\u00e9"` is café). A value that is not a JSON string is read as before, its outer quotes stripped. */
+    private fun jsonKey(s: String): String = runCatching { reifyStrict(s) as? String }.getOrNull() ?: unquote(s)
+
+    /** The 400 for a `limit` or `skip` below zero (CouchDB: query_parse_error): it threw out of the router and the client was never answered. Null when neither is. */
+    private fun negativeCount(query: Map<String, String>): WireReply? =
+        if (listOf("limit", "skip").any { (query[it]?.toIntOrNull() ?: 0) < 0 }) WireReply.badRequest("limit and skip must not be negative") else null
 }
 
 /**

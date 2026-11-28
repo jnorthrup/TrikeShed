@@ -339,16 +339,7 @@ class JvmKanbanServer(
                 // client behind it. The single-consumer slot stays the only
                 // reader; handling is forked per message.
                 httpScope.launch {
-                    val resp = try {
-                        routeHttp(payload, msg.peer)
-                    } catch (c: kotlinx.coroutines.CancellationException) {
-                        throw c
-                    } catch (t: Throwable) {
-                        // A class file crashed (bad hotswap generation, removed class, failed initializer):
-                        // answer with the guru and the responsible class loader instead of leaving the client hanging.
-                        if (borg.trikeshed.daemon.GuruMeditation.isClassFileCrash(t)) guruResponse(t, payload) else throw t
-                    }
-                    answer(msg, resp)
+                    answer(msg, routeHttp(payload, msg.peer))
                 }
             }
         }
@@ -442,7 +433,26 @@ class JvmKanbanServer(
         return null
     }
 
-    internal suspend fun routeHttp(payload: ByteArray, peer: String? = null): HttpResponse {
+    /**
+     * The answer to one request. A route that throws is answered 500 and says nothing of why (the stack trace goes to stderr, where the
+     * dispatcher's uncaught-exception handler printed it): the exception ended the handler's coroutine with no reply written, and the client
+     * waited on a connection marked busy, which the idle sweep leaves alone and which holds an I/O permit until the client gives up.
+     * A class file that crashed (bad hotswap generation, removed class, failed initializer) is answered with the guru and the responsible class loader.
+     */
+    internal suspend fun routeHttp(payload: ByteArray, peer: String? = null): HttpResponse = try {
+        route(payload, peer)
+    } catch (c: kotlinx.coroutines.CancellationException) {
+        throw c
+    } catch (t: Throwable) {
+        if (borg.trikeshed.daemon.GuruMeditation.isClassFileCrash(t)) guruResponse(t, payload)
+        else {
+            System.err.println("[ROUTE] ${requestLine(payload)} failed: $t")
+            t.printStackTrace()
+            HttpResponse(500, """{"error":"internal_error"}""")
+        }
+    }
+
+    private suspend fun route(payload: ByteArray, peer: String?): HttpResponse {
         val text by lazy { String(payload, StandardCharsets.UTF_8) }
         val firstLine = requestLine(payload)
         val parts = firstLine.split(' ')

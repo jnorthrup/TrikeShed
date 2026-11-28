@@ -6,6 +6,7 @@ import kotlinx.coroutines.*
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
@@ -19,17 +20,21 @@ import kotlin.test.*
 class JvmLitebikeBindAddressTest {
     private fun freePort(): Int = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
 
-    /** An address of this machine that is not the loopback, if it has one (a CI box with no network has none). */
-    private fun otherAddress(): InetAddress? = NetworkInterface.getNetworkInterfaces().asSequence()
-        .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
-        .flatMap { it.inetAddresses.asSequence() }
-        .firstOrNull { it is Inet4Address && !it.isLoopbackAddress && !it.isLinkLocalAddress }
+    /** An address of this machine, not the loopback, that a listener on every interface answers on (a CI box with no network has none; a virtual bridge may not answer). */
+    private fun otherAddress(): InetAddress? = ServerSocket(0).use { wide ->
+        NetworkInterface.getNetworkInterfaces().asSequence()
+            .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
+            .flatMap { it.inetAddresses.asSequence() }
+            .filter { it is Inet4Address && !it.isLoopbackAddress && !it.isLinkLocalAddress }
+            .firstOrNull { address -> runCatching { Socket().use { it.connect(InetSocketAddress(address, wide.localPort), 1_000) } }.isSuccess }
+    }
 
-    private suspend fun connect(host: String, port: Int): Socket? = withTimeout(10_000) {
-        var socket: Socket? = null
-        repeat(300) {
-            socket = runCatching { Socket(host, port) }.getOrNull()
-            if (socket != null) return@withTimeout socket
+    private suspend fun connect(host: String, port: Int): Socket? = withContext(Dispatchers.IO) {
+        val deadline = System.nanoTime() + 30_000_000_000L
+        while (System.nanoTime() < deadline) {
+            val socket = Socket()
+            try { socket.connect(InetSocketAddress(host, port), 2_000); return@withContext socket }
+            catch (_: java.io.IOException) { socket.close() }
             delay(10)
         }
         null
@@ -56,7 +61,7 @@ class JvmLitebikeBindAddressTest {
         assumeTrue(other != null, "this machine has no address but its loopback")
         serving { port, _ ->
             assertNotNull(connect("127.0.0.1", port), "the machine itself reaches it").close()
-            val reached = runCatching { Socket(other!!, port) }
+            val reached = runCatching { Socket().apply { connect(InetSocketAddress(other!!, port), 2_000) } }
             reached.getOrNull()?.close()
             assertTrue(reached.isFailure, "${other!!.hostAddress}:$port answered: a listener nobody opened is on every interface")
         }
