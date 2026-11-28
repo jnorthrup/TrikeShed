@@ -126,7 +126,7 @@ class PijulCrdt {
                     dirty = true
                 }
                 is Change.Delete -> {
-                    val (startIdx, endIdx) = findRangeIndices(change.pos, change.length)
+                    val (startIdx, endIdx) = findRangeIndices(change.pos, change.length) ?: continue
                     for (i in startIdx..endIdx) {
                         val v = aliveOrder[i]
                         // The range names base vertices. A vertex another patch inserted between two of them has no base presence
@@ -218,9 +218,13 @@ class PijulCrdt {
 
     /**
      * Base-space range [start, start+length) → alive-order index range of the
-     * base vertices it covers. Resolves identically in any apply order.
+     * base vertices it covers, or null when it covers none: a range of no
+     * characters (length 0 or less) or one past the end of the document names
+     * nothing, and a delete of it deletes nothing. Resolves identically in any
+     * apply order.
      */
-    private fun findRangeIndices(start: Int, length: Int): Pair<Int, Int> {
+    private fun findRangeIndices(start: Int, length: Int): Pair<Int, Int>? {
+        if (length <= 0) return null
         if (!baseAnchored) {
             ensureCumulative()
             val end = start + length
@@ -232,6 +236,8 @@ class PijulCrdt {
                 if (vEnd <= start) lo = mid + 1 else hi = mid
             }
             val startIdx = lo
+            // Past the end the search stops at the last vertex, which the range does not touch.
+            if (!(cumulativeLen[startIdx] < end && start < cumulativeLen[startIdx] + contentLen(startIdx))) return null
             hi = aliveOrder.lastIndex
             while (lo < hi) {
                 val mid = (lo + hi + 1) ushr 1
@@ -250,11 +256,7 @@ class PijulCrdt {
                 last = idx
             }
         }
-        if (first == -1) {
-            // Range matches no base vertex (empty or past-end): anchor at the nearest base vertex.
-            val anchor = baseAnchorIndex(start)
-            return anchor to anchor
-        }
+        if (first == -1) return null
         return first to last
     }
 
