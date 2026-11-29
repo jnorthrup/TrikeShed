@@ -122,11 +122,12 @@ interface ChannelOperations : CoroutineContext.Element {
 
 /** Encoded AF_UNIX sockaddr (sun_path, linux shape: family u16 + 108 bytes) or null when too long. */
 fun sockaddrUnix(path: String): ByteArray? {
-    if (path.length > 107) return null
+    val name = path.encodeToByteArray()
+    if (name.size > 107) return null
     val bytes = ByteArray(110)
     bytes[0] = 1
     bytes[1] = 0
-    path.encodeToByteArray().copyInto(bytes, 2)
+    name.copyInto(bytes, 2)
     return bytes
 }
 

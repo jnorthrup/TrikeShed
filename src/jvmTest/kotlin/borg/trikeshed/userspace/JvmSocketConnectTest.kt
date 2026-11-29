@@ -10,12 +10,15 @@ import java.nio.channels.ServerSocketChannel
 import java.nio.channels.SocketChannel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -24,6 +27,30 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class JvmSocketConnectTest {
+    /**
+     * Three tests hold a CONNECT pending against a full listen queue. Linux drops the SYN of a connection the queue cannot
+     * take, so the client waits; a BSD kernel completes the client side at SYN-ACK, so the CONNECT settles at once.
+     */
+    private fun fullListenQueueKeepsConnectPending(): Boolean {
+        val occupied = mutableListOf<SocketChannel>()
+        try {
+            ServerSocketChannel.open().use { server ->
+                server.bind(InetSocketAddress("127.0.0.1", 0), 1)
+                repeat(32) {
+                    val client = SocketChannel.open()
+                    occupied.add(client)
+                    client.configureBlocking(false)
+                    client.connect(server.localAddress)
+                }
+                val probe = SocketChannel.open()
+                occupied.add(probe)
+                probe.configureBlocking(false)
+                if (probe.connect(server.localAddress)) return false
+                Thread.sleep(200)
+                return runCatching { !probe.finishConnect() }.getOrDefault(false)
+            }
+        } finally { occupied.forEach { it.close() } }
+    }
     private fun UserspaceChannelBackend.socket(): Int = submitBatch(listOf(
         UringSubmission(UringOp.SOCKET, 2, 0, 0, 1),
     )).single().res.also { assertTrue(it >= 0) }
@@ -41,7 +68,8 @@ class JvmSocketConnectTest {
                 server.bind(InetSocketAddress("127.0.0.1", 0))
                 val fd = backend.socket()
                 val submission = connect(fd, (server.localAddress as InetSocketAddress).port, 37)
-                val completion = withTimeout(5_000) { backend.batchEnqueue(1 j { _: Int -> submission })[0] }
+                // Real time: inside runTest a bare withTimeout is virtual, and the scheduler jumps to it while the connect is still settling on an IO thread.
+                val completion = withContext(Dispatchers.Default) { withTimeout(5_000) { backend.batchEnqueue(1 j { _: Int -> submission })[0] } }
                 assertEquals(UringCompletion(37, 0, 0), completion)
                 assertEquals(0, submission.buffer!!.position())
                 assertTrue(backend.reapCompletions(0).isEmpty(), "CONNECT settles only once")
@@ -62,6 +90,7 @@ class JvmSocketConnectTest {
 
     @Test
     fun ownerCancellationSettlesConnectWithoutDiscardingCallerSocket() = runTest {
+        assumeTrue(fullListenQueueKeepsConnectPending(), "this host settles a CONNECT against a full listen queue (BSD); the test needs one that stays pending")
         val backend = JvmUserspaceChannelBackend()
         val occupied = mutableListOf<SocketChannel>()
         var fd = -1
@@ -104,6 +133,7 @@ class JvmSocketConnectTest {
 
     @Test
     fun targetedCancellationSettlesConnectAndHeldIoWithoutAbortingTheRing() = runTest {
+        assumeTrue(fullListenQueueKeepsConnectPending(), "this host settles a CONNECT against a full listen queue (BSD); the test needs one that stays pending")
         val backend = JvmUserspaceChannelBackend()
         val occupied = mutableListOf<SocketChannel>()
         val descriptors = mutableListOf<Int>()
@@ -166,6 +196,7 @@ class JvmSocketConnectTest {
 
     @Test
     fun cancellingConnectObservationPreservesTheDescriptorUntilClose() = runTest {
+        assumeTrue(fullListenQueueKeepsConnectPending(), "this host settles a CONNECT against a full listen queue (BSD); the test needs one that stays pending")
         val backend = JvmUserspaceChannelBackend()
         val occupied = mutableListOf<SocketChannel>()
         try {

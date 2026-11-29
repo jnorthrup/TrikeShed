@@ -121,7 +121,7 @@ class CharSeries(
     fun lim(i: Int): CharSeries = apply { limit = i }
 
     /** skip whitespace */
-    val skipWs: CharSeries get() = apply { while (hasRemaining && mk.get.isWhitespace()); res }
+    val skipWs: CharSeries get() = apply { while (hasRemaining && get(pos).isWhitespace()) pos++ }
 
     val rtrim: CharSeries get() = apply { while (rem > 0 && get(limit - 1).isWhitespace()) limit-- }
 
@@ -280,17 +280,13 @@ class CharSeries(
     }
 
     fun seekTo(lit: Series<Char>): Boolean {
-        val anchor = pos
-        var i = 0
-        while (hasRemaining) {
-            if (get == lit[i]) {
-                i++
-                if (i == lit.size) return true
-            } else {
-                i = 0
-            }
+        var start = pos
+        while (start + lit.size <= limit) {
+            var i = 0
+            while (i < lit.size && get(start + i) == lit[i]) i++
+            if (i == lit.size) { pos = start + lit.size; return true }
+            start++
         }
-        pos = anchor
         return false
     }
 

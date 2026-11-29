@@ -64,7 +64,7 @@ enum class IOMemento(override val networkSize: Int? = null, val fromChars: (Seri
         override fun createEncoder(i: Int): (Any?) -> ByteArray = writeUInt as (Any?) -> ByteArray
         override fun createDecoder(size: Int): (ByteArray) -> Any? = readUInt
     },
-    IoULong(8, { it.parseLong().toULong() }) {
+    IoULong(8, { it.asString().toULong() }) {
         override fun createEncoder(i: Int): (Any?) -> ByteArray = writeULong as (Any?) -> ByteArray
         override fun createDecoder(size: Int): (ByteArray) -> Any? = readULong
     },
@@ -78,7 +78,7 @@ enum class IOMemento(override val networkSize: Int? = null, val fromChars: (Seri
 
         override fun createDecoder(size: Int): (ByteArray) -> Any? = currentPlatformCodec.readDouble
     },
-    IoLocalDate(8, { it.parseIsoDateTime() }) {
+    IoLocalDate(8, { it.parseIsoDate() }) {
         override fun createEncoder(i: Int): (Any?) -> ByteArray = {
             //try a cast elvis first with Instant then with LocalDate
             val date = (it as? Instant)?.toLocalDateTime(TimeZone.UTC)?.date ?: it as LocalDate
@@ -95,7 +95,7 @@ enum class IOMemento(override val networkSize: Int? = null, val fromChars: (Seri
      * 12 bytes of storage, first epoch seconds Long , then nanos Int
      */
     IoInstant(12,
-        { Instant.parse(it.toString()) }) {
+        { Instant.parse(it.asString()) }) {
         override fun createEncoder(i: Int): (Any?) -> ByteArray = { inst: Any? ->
             val instant = inst as Instant
             val epochSeconds = instant.epochSeconds
@@ -164,6 +164,6 @@ enum class IOMemento(override val networkSize: Int? = null, val fromChars: (Seri
         val writeByte: (Any?) -> ByteArray = { value: Any? -> ByteArray(1).apply { this[0] = value as Byte } }
         val readUByte: (ByteArray) -> UByte = { value: ByteArray -> value[0].toUByte() }
         val writeUByte: (Any?) -> ByteArray =
-            { value: Any? -> ByteArray(1).apply { this[0] = (value as Byte) } }//take it on faith here
+            { value: Any? -> ByteArray(1).apply { this[0] = (value as? UByte)?.toByte() ?: (value as Byte) } } // the decoder and fromChars give a UByte; a raw Byte is still taken
     }
 }

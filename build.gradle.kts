@@ -258,6 +258,8 @@ kotlin {
 
     val mlirNixDir = providers.gradleProperty("mlirNix.dir").orNull ?: "${rootDir}/../mlir-nix"
     val mlirNixLib = file("${mlirNixDir}/build/lib/libmlnix-c.dylib")
+    // A goal worktree has no ../mlir-nix beside it; without the library the macos target quietly loses the cinterop, src/mlirMain and the executable.
+    if (isMac && !mlirNixLib.exists()) logger.lifecycle("macos: mlnixC cinterop, src/mlirMain and the mlirMain executable are out of this build: $mlirNixLib is absent. Pass -PmlirNix.dir=<mlir-nix checkout> to include them.")
 
     if (isMac) {
         macosArm64("macos") {
@@ -1657,11 +1659,14 @@ tasks.register<Exec>("buildJvmUring") {
 // to the Kotlin kernels. Built where a C compiler exists; elsewhere KotlinColumnOperations answers.
 val kernelsLibrary = layout.buildDirectory.file("native/jvm/libtrikeshed_kernels.so")
 val hasCCompiler = (System.getenv("PATH") ?: "").split(File.pathSeparator).any { File(it, "cc").canExecute() }
+// macOS: /usr/bin/cc is the xcode-select shim, which supplies the SDK. A bare Command Line Tools or Homebrew cc earlier on
+// PATH has no sysroot, cannot find <math.h>, and its failure stopped jvmTest, which depends on this task.
+val kernelCompiler = File("/usr/bin/cc").takeIf { it.canExecute() && System.getProperty("os.name").lowercase().contains("mac") }?.path ?: "cc"
 val buildJvmKernels = tasks.register<Exec>("buildJvmKernels") {
     inputs.files("src/nativeInterop/c/trikeshed_kernels.c", "src/nativeInterop/c/trikeshed_kernels.h")
     outputs.file(kernelsLibrary)
     val library = kernelsLibrary.get().asFile
-    commandLine("cc", "-O3", "-ffp-contract=off", "-shared", "-fPIC", "-Wall", "-Wextra",
+    commandLine(kernelCompiler, "-O3", "-ffp-contract=off", "-shared", "-fPIC", "-Wall", "-Wextra",
         project.file("src/nativeInterop/c/trikeshed_kernels.c").absolutePath, "-o", library.absolutePath, "-lm")
     doFirst { library.parentFile.mkdirs() }
 }

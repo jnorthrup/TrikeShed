@@ -22,7 +22,8 @@ import borg.trikeshed.pijul.*
 class PijulCrdt {
     private val dag = DependencyDag()
 
-    data class VertexId(val patch: Blake3Hash, val offset: Int)
+    /** [seq] numbers the inserts of one patch that name the same [offset], in the order the patch lists them: 0 for a patch's only insert there. */
+    data class VertexId(val patch: Blake3Hash, val offset: Int, val seq: Int = 0)
 
     private val root = VertexId(Blake3Hash(ByteArray(32)), 0)
 
@@ -72,11 +73,14 @@ class PijulCrdt {
 
     fun apply(patch: Patch) {
         dag.add(patch)
+        val insertsAt = mutableMapOf<Int, Int>()
 
         for (change in patch.changes) {
             when (change) {
                 is Change.Insert -> {
-                    val newVertex = VertexId(patch.id, change.pos)
+                    val seq = insertsAt.getOrElse(change.pos) { 0 }
+                    insertsAt[change.pos] = seq + 1
+                    val newVertex = VertexId(patch.id, change.pos, seq)
                     // Applying the same patch twice must be a no-op. With
                     // content-addressed patch ids, two branches that made the
                     // byte-identical edit ARE one patch, and the swarm collapses
@@ -108,7 +112,7 @@ class PijulCrdt {
                         if (baseStart.containsKey(next)) break
                         val nextAnchor = insertAnchor[next] ?: break
                         if (nextAnchor != attachVertex) break
-                        if (compareKey(insertPatchId[next], next.offset) < compareKey(patch.id, newVertex.offset)) insertIdx++ else break
+                        if (compareKey(insertPatchId[next], next.offset, next.seq) < compareKey(patch.id, newVertex.offset, newVertex.seq)) insertIdx++ else break
                     }
                     insertAnchor[newVertex] = attachVertex
                     insertPatchId[newVertex] = patch.id
@@ -122,9 +126,12 @@ class PijulCrdt {
                     dirty = true
                 }
                 is Change.Delete -> {
-                    val (startIdx, endIdx) = findRangeIndices(change.pos, change.length)
+                    val (startIdx, endIdx) = findRangeIndices(change.pos, change.length) ?: continue
                     for (i in startIdx..endIdx) {
                         val v = aliveOrder[i]
+                        // The range names base vertices. A vertex another patch inserted between two of them has no base presence
+                        // and is not named: it is tombstoned or not by what the range covered, never by what had arrived.
+                        if (baseAnchored && !baseStart.containsKey(v)) continue
                         // idempotent: a tombstone stays a tombstone, and keeps
                         // its authored span so the coordinates stay stable
                         if (vertexContent[v].isNullOrEmpty()) continue
@@ -177,10 +184,10 @@ class PijulCrdt {
     }
 
 
-    /** Deterministic ordering key for same-anchor concurrent inserts. */
-    private fun compareKey(id: Blake3Hash?, offset: Int): Key = Key(id?.bytes ?: ByteArray(32), offset)
+    /** Deterministic ordering key for same-anchor concurrent inserts: patch id, authored offset, then the order one patch lists them. */
+    private fun compareKey(id: Blake3Hash?, offset: Int, seq: Int): Key = Key(id?.bytes ?: ByteArray(32), offset, seq)
 
-    private data class Key(val bytes: ByteArray, val offset: Int) : Comparable<Key> {
+    private data class Key(val bytes: ByteArray, val offset: Int, val seq: Int) : Comparable<Key> {
         override fun compareTo(other: Key): Int {
             val n = minOf(bytes.size, other.bytes.size)
             for (i in 0 until n) {
@@ -188,7 +195,8 @@ class PijulCrdt {
                 if (c != 0) return c
             }
             (bytes.size - other.bytes.size).let { if (it != 0) return it }
-            return offset.compareTo(other.offset)
+            offset.compareTo(other.offset).let { if (it != 0) return it }
+            return seq.compareTo(other.seq)
         }
     }
 
@@ -210,9 +218,13 @@ class PijulCrdt {
 
     /**
      * Base-space range [start, start+length) → alive-order index range of the
-     * base vertices it covers. Resolves identically in any apply order.
+     * base vertices it covers, or null when it covers none: a range of no
+     * characters (length 0 or less) or one past the end of the document names
+     * nothing, and a delete of it deletes nothing. Resolves identically in any
+     * apply order.
      */
-    private fun findRangeIndices(start: Int, length: Int): Pair<Int, Int> {
+    private fun findRangeIndices(start: Int, length: Int): Pair<Int, Int>? {
+        if (length <= 0) return null
         if (!baseAnchored) {
             ensureCumulative()
             val end = start + length
@@ -224,6 +236,8 @@ class PijulCrdt {
                 if (vEnd <= start) lo = mid + 1 else hi = mid
             }
             val startIdx = lo
+            // Past the end the search stops at the last vertex, which the range does not touch.
+            if (!(cumulativeLen[startIdx] < end && start < cumulativeLen[startIdx] + contentLen(startIdx))) return null
             hi = aliveOrder.lastIndex
             while (lo < hi) {
                 val mid = (lo + hi + 1) ushr 1
@@ -242,11 +256,7 @@ class PijulCrdt {
                 last = idx
             }
         }
-        if (first == -1) {
-            // Range matches no base vertex (empty or past-end): anchor at the nearest base vertex.
-            val anchor = baseAnchorIndex(start)
-            return anchor to anchor
-        }
+        if (first == -1) return null
         return first to last
     }
 

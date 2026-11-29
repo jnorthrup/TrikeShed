@@ -17,9 +17,9 @@ class DefaultPerfAnalyzer : PerfAnalyzer {
         val hotspots = mutableListOf<CompilationHotspot>()
         for ((taskId, duration) in tasks) {
             if (duration > 5000L) {
-                hotspots.add(CompilationHotspot(taskId, duration, "Consider enabling task caching for \$taskId or splitting the module."))
+                hotspots.add(CompilationHotspot(taskId, duration, "Consider enabling task caching for $taskId or splitting the module."))
             } else if (duration > 2000L && !scan.isCacheHit) {
-                hotspots.add(CompilationHotspot(taskId, duration, "Ensure caching is configured properly for \$taskId."))
+                hotspots.add(CompilationHotspot(taskId, duration, "Ensure caching is configured properly for $taskId."))
             }
         }
         return hotspots.sortedByDescending { it.durationMs }

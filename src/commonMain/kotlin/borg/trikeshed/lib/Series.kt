@@ -7,9 +7,9 @@ import borg.trikeshed.collections.SeriesBuffer
 import borg.trikeshed.isam.meta.IOMemento
 import kotlin.jvm.JvmInline
 import kotlin.jvm.JvmName
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
 
 
 /** this is an alpha conversion however the type erasure forces inlining here for Arrays as a holdover from java
@@ -143,7 +143,7 @@ operator fun <T> Series<T>.minus(killbag: Series<Int>): Series<T> {
  * @param index the index to test and get
  * @return the element at the index or null if the index is out of bounds
  */
-fun <T> Series<T>.getOrNull(i: Int): T? = if (i < size) this[i] else null
+fun <T> Series<T>.getOrNull(i: Int): T? = if (i >= 0 && i < size) this[i] else null
 
 
  /** Infixed element access. Equivalent to `get(index)`.
@@ -187,16 +187,24 @@ typealias RowReducer = (Any?, Any?) -> Any?
 fun <A, B> Series<A>.runningfold(initial: B, f: (acc: B, A, Int) -> B): Series<B> = this.view.runningfold(initial, f)
 
 /**
- * Binary Search for Series<Comparable>
- *     contract: if the value is in the Series then the index of the value is returned
- *          if the value is not in the Series then the index of the first value greater than the value is returned
- *          if the value is greater than all values in the Series then the size of the Series is returned
- *          if the value is less than all values in the Series then 0 is returned
- *          if the Series is empty then 0 is returned
- *          if the Series is null then 0 is returned
- *          if the value is null then 0 is returned
+ * Binary Search for a sorted Series<Int>, with the convention of [IntArray.binarySearch] and every other binarySearch here:
+ * the index of the value when it is in the Series, else -(insertion point) - 1, the insertion point being the index of the
+ * first greater value (the size when none is; 0 for an empty Series).
  */
-fun Series<Int>.binarySearch(t: Int): Int = this.view.binarySearch(t)
+fun Series<Int>.binarySearch(t: Int): Int {
+    var low = 0
+    var high = size - 1
+    while (low <= high) {
+        val mid = (low + high) ushr 1
+        val cmp = this[mid].compareTo(t)
+        when {
+            cmp < 0 -> low = mid + 1
+            cmp > 0 -> high = mid - 1
+            else -> return mid // key found
+        }
+    }
+    return -(low + 1)
+}
 
 /**splits a range into multiple parts for upstream reindexing utility
  * 0..11 / 3 produces [0..3, 4..7, 8..11].toSeries()
@@ -206,14 +214,14 @@ fun Series<Int>.binarySearch(t: Int): Int = this.view.binarySearch(t)
  *
  *  the order to access these is the r[..743][..347][..437]
  */
-infix operator fun IntRange.div(denominator: Int): Series<IntRange> =
-    (this j (last - first + (1 - first)) / denominator).let { (_: IntRange, subSize: Int): Join<IntRange, Int> ->
-        denominator j { x: Int ->
-            (subSize * x).let { lower ->
-                lower..last.coerceAtMost(lower + subSize - 1)
-            }
-        }
+infix operator fun IntRange.div(denominator: Int): Series<IntRange> {
+    val subSize = (last - first + 1) / denominator
+    return denominator j { x: Int ->
+        val lower = first + subSize * x
+        // the last part takes the remainder, as Series.div does
+        lower..(if (x == denominator - 1) last else lower + subSize - 1)
     }
+}
 
 operator fun <T> Series<T>.div(d: Int): Series<Series<T>> { //split into d parts
     val subSize = size / d
@@ -426,20 +434,31 @@ object EmptySeries : Series<Nothing> by 0 j { _ -> throw NoSuchElementException(
 
 inline fun<reified T>  emptySeries(): Series< T> = EmptySeries as Series<T>
 
+/**
+ * Parse an optionally signed decimal Long, as [String.toLong] does: at least one digit, nothing but digits, and a value
+ * that fits (Long.MIN_VALUE included); a [NumberFormatException] otherwise.
+ */
 fun Series<Char>.parseLong(): Long {
-//handles +-
-    var sign = 1L
     var x = 0
-    when (this.first()) {
-        '-' -> { sign = -1L; x++ }
+    var negative = false
+    if (size > 0) when (this[0]) {
+        '-' -> { negative = true; x++ }
         '+' -> x++
     }
+    if (x == size) throw NumberFormatException("No digits to parse as a Long")
+    // accumulate toward the sign, so that Long.MIN_VALUE has no positive twin to overflow
+    val limit = if (negative) Long.MIN_VALUE else -Long.MAX_VALUE
     var r = 0L
     while (x < size) {
-        r = r * 10 + (this[x] - '0')
+        val digit = this[x] - '0'
+        if (digit < 0 || digit > 9) throw NumberFormatException("Invalid character '${this[x]}' in a Long")
+        if (r < limit / 10) throw NumberFormatException("Long out of range")
+        r *= 10
+        if (r < limit + digit) throw NumberFormatException("Long out of range")
+        r -= digit
         x++
     }
-    return r * sign
+    return if (negative) r else -r
 }
 
 
@@ -513,20 +532,34 @@ fun Series<Char>.asString(upto: Int = Int.MAX_VALUE): String {
     }
 }
 
+/** The powers of ten a Double holds exactly (10^0 to 10^22): a table, not `pow`, whose last bit a platform's libm decides. */
+val EXACT_POWERS_OF_TEN = doubleArrayOf(
+    1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11,
+    1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22,
+)
+
 /** parse a double or throw an exception
+ *
+ * The text is an optional sign, digits with at most one point, and an optional exponent with its own optional sign and at
+ * least one digit; at least one digit comes before any exponent. A mantissa below 2^53 with a decimal scale within 10^22
+ * is one exactly rounded multiplication or division of two exact doubles; any other text is handed, once checked, to
+ * [String.toDouble], which rounds correctly. "-0" is 0.0, as it always was here.
  *
  * @return Double
  */
 fun Series<Char>.parseDouble(): Double {
     var x = 0
     var isNegative = false
-    var result = 0.0
+    var mantissa = 0.0
+    var exact = true
+    var digits = 0
     var hasDecimal = false
     var exponentSign = 1
     var exponentValue = 0
+    var exponentDigits = 0
     var digitsAfterDecimal = 0
 
-    when (this[x]) {
+    if (size > 0) when (this[0]) {
         '-' -> { isNegative = true; x++ }
         '+' -> x++
     }
@@ -536,19 +569,20 @@ fun Series<Char>.parseDouble(): Double {
         when (val c = this[x]) {
             'E', 'e' -> {
                 require(!afterE) { "Invalid second exponent" }
+                require(digits > 0) { "No digits before the exponent" }
                 afterE = true
                 x++
-                when (this[x]) {
-                    '-' -> {
-                        exponentSign = -1; x++
-                    }
-
+                if (x < size) when (this[x]) {
+                    '-' -> { exponentSign = -1; x++ }
                     '+' -> x++
                 }
                 while (x < size && this[x] in '0'..'9') {
-                    exponentValue = exponentValue * 10 + (this[x] - '0')
+                    // far past any Double's range: stop counting, the value stays far past it
+                    if (exponentValue < 1_000_000) exponentValue = exponentValue * 10 + (this[x] - '0')
+                    exponentDigits++
                     x++
                 }
+                require(exponentDigits > 0) { "No digits in the exponent" }
             }
 
             '.' -> {
@@ -559,7 +593,11 @@ fun Series<Char>.parseDouble(): Double {
             }
 
             in '0'..'9' -> {
-                result = result * 10 + (c - '0')
+                digits++
+                if (exact) {
+                    val next = mantissa * 10 + (c - '0')
+                    if (next < 9007199254740992.0) mantissa = next else exact = false
+                }
                 if (hasDecimal) digitsAfterDecimal++
                 x++
             }
@@ -567,17 +605,13 @@ fun Series<Char>.parseDouble(): Double {
             else -> throw NumberFormatException("Invalid character at '$c'")
         }
     }
-    val signMultiplier = if (isNegative && result != 0.0) -1.0 else 1.0
-    // DIVIDE for a negative scale; do not multiply by a negative power of ten.
-    // 10.0.pow(-1.0) is the double just above 0.1, so "0.7" came back as
-    // 7.0 * 0.1 = 0.7000000000000001 while 7.0 / 10.0 is exact. The error is
-    // small and everywhere: every decimal in every document this parses —
-    // coordinates, zoom, priorities, temperatures — drifted by one ulp and any
-    // byte-stable round-trip gate caught it as a mismatch it could not explain.
+    require(digits > 0) { "No digits to parse as a Double" }
     val scale = exponentSign * exponentValue - digitsAfterDecimal
-    val magnitude = if (scale < 0) result / 10.0.pow(-scale.toDouble())
-                    else result * 10.0.pow(scale.toDouble())
-    return signMultiplier * magnitude
+    val magnitude = when {
+        exact && scale in -22..22 -> if (scale < 0) mantissa / EXACT_POWERS_OF_TEN[-scale] else mantissa * EXACT_POWERS_OF_TEN[scale]
+        else -> abs(asString().toDouble())
+    }
+    return if (isNegative && magnitude != 0.0) -magnitude else magnitude
 }
 
 /** parse a double or return null if not a valid double.

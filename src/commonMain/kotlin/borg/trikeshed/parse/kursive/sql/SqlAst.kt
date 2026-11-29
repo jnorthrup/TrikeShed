@@ -299,13 +299,12 @@ class SqlParser(private val cs: CharSeries) {
         }
         val slice: Series<Char> = cs[start until cs.pos]
 
-        val num = if (fraction) slice.parseDoubleOrNull() ?: return null.also { cs.pos = start } else slice.parseLong()
-        val value = when (num) {
-            is Long -> if (num in Int.MIN_VALUE..Int.MAX_VALUE) num.toInt() else num
-            is Double -> num
-            else -> num
-        }
-        return NumericLiteral(value as Number, if (fraction) numberText(slice) else null)
+        // An integer that fits a Long stays one; a fraction, or an integer past a Long, is a Double with its canonical lexeme in
+        // the text (as PostgreSQL reads the latter as a numeric): it is never wrapped.
+        val whole = if (fraction) null else slice.parseLongOrNull()
+        val num: Number = whole ?: slice.parseDoubleOrNull() ?: return null.also { cs.pos = start }
+        val value = if (num is Long && num in Int.MIN_VALUE..Int.MAX_VALUE) num.toInt() else num
+        return NumericLiteral(value, if (num is Double) numberText(slice) else null)
     }
 
     fun parseTerm(): Expr? {

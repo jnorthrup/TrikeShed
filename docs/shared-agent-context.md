@@ -280,7 +280,12 @@ Not verified, or not done:
   `BreadcrumbReelServiceContextTest`. The daemon was not booted.
 - The browser apps were not bundled or run. Only the `pages` app, which contains the edited `MuxPage.kt`, was compiled
   (`compilePagesKotlinJs`); the other apps' sources, the webpack bundles and in-browser behaviour were not exercised.
-- The UTF-8 exactness tests were written together with the fix and were not observed failing without it.
+- The UTF-8 exactness tests (`aDocumentThatIsNotExactUtf8TextCannotBePinned` and `aPeerCannotSmuggleNonTextIntoASnapshot`
+  among the 21 of `BreadcrumbContextManifestTest` and `SharedContextAcquireTest`) were written together with the fix and
+  were not observed failing without it. They were deleted in `75eda0bad` (2026-11-02); the guards stand (`NOT_TEXT` in
+  `SharedContext.acquire`, the check in `ManifestDocument.of`). The replacement `SharedContextTextTest` was observed failing
+  with each guard removed in turn, by gaps-nal on 2026-11-27 (`docs/gaps/nal.md` N28 on `goal/gaps-nal-20261127`): a
+  mutation run, since no commit before the guard exists.
 - Zenith is the mission subset (`zenith_status`, `zenith_plan_validate`, the gated run tools). The upstream coordinator,
   controller and server are not ported.
 - No remote model inference was run, and no mission was resumed from saved state.
