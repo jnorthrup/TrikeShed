@@ -4,6 +4,7 @@ import borg.trikeshed.job.ContentId
 import borg.trikeshed.pijul.FileChanges
 import borg.trikeshed.pijul.PijulChannel
 
+// docs/gaps/serve.md S64 (open): no caller as of 2fe32c893 (grep over src and utils); record() names the patch by its message, so a second record of one (home, author, message) is dropped by the channel (gaps (core) C51).
 /**
  * The version gateway with no process behind it.
  *
