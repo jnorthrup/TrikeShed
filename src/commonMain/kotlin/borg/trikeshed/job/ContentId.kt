@@ -36,5 +36,5 @@ private const val LOWER_HEX = "0123456789abcdef"
 private const val SHA256_PREFIX = "sha256:"
 private const val SHA256_TEXT_LENGTH = 71
 
-/** SHA-256: java.security on JVM, Sha256Pure on JS, Native and Wasm. */
-expect fun sha256(bytes: ByteArray): ByteArray
+/** SHA-256 of [bytes], [Sha256Pure] on every target. */
+fun sha256(bytes: ByteArray): ByteArray = Sha256Pure.digest(bytes)

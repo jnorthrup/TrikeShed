@@ -3,13 +3,13 @@ package borg.trikeshed.forge.server
 import borg.trikeshed.agent.modelmux.*
 import borg.trikeshed.agent.modelmux.acp.*
 import borg.trikeshed.job.ContentId
+import borg.trikeshed.job.constantTimeEquals
 import borg.trikeshed.lib.*
 import borg.trikeshed.litebike.JvmKanbanServer
 import borg.trikeshed.parse.*
 import borg.trikeshed.pi.PiModelPort
 import borg.trikeshed.pi.PiWorkspace
 import java.net.URI
-import java.security.MessageDigest
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.*
@@ -236,7 +236,7 @@ class PiWire(
         val value = values.single().substringAfter(':').trim()
         if (!value.startsWith("Bearer ") || value.length !in 24..2048) return false
         val actual = ContentId.of(value.removePrefix("Bearer ").encodeToByteArray()).hex
-        return MessageDigest.isEqual(actual.encodeToByteArray(), requireNotNull(tokenSha256).encodeToByteArray())
+        return constantTimeEquals(actual.encodeToByteArray(), requireNotNull(tokenSha256).encodeToByteArray())
     }
     private fun sameOrigin(text: String): Boolean = runCatching {
         val fields = headers(text)

@@ -1,6 +1,6 @@
 package borg.trikeshed.graal.subvm
 
-import org.bouncycastle.crypto.digests.Blake2bDigest
+import borg.trikeshed.job.Blake2b
 import java.security.MessageDigestSpi
 import java.security.Provider
 
@@ -17,12 +17,12 @@ object PythonBlake2Provider : Provider("TrikeShedGraalPyBlake2", "1.0", "GraalPy
     }
 
     class Digest(bytes: Int) : MessageDigestSpi(), Cloneable {
-        private var digest = Blake2bDigest(bytes * 8)
-        override fun engineGetDigestLength(): Int = digest.digestSize
-        override fun engineUpdate(input: Byte) = digest.update(input)
-        override fun engineUpdate(input: ByteArray, offset: Int, len: Int) = digest.update(input, offset, len)
-        override fun engineDigest(): ByteArray = ByteArray(digest.digestSize).also { digest.doFinal(it, 0) }
+        private var digest = Blake2b(bytes)
+        override fun engineGetDigestLength(): Int = digest.size
+        override fun engineUpdate(input: Byte) { digest.update(byteArrayOf(input)) }
+        override fun engineUpdate(input: ByteArray, offset: Int, len: Int) { digest.update(input, offset, len) }
+        override fun engineDigest(): ByteArray = digest.digest().also { digest.reset() }
         override fun engineReset() = digest.reset()
-        public override fun clone(): Any = (super<MessageDigestSpi>.clone() as Digest).also { it.digest = Blake2bDigest(digest) }
+        public override fun clone(): Any = (super<MessageDigestSpi>.clone() as Digest).also { it.digest = digest.copy() }
     }
 }

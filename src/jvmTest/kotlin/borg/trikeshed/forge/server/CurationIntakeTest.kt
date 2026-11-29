@@ -244,7 +244,86 @@ class CurationIntakeTest {
     }
 
     @Test
-    fun blockedCurationBoundsExtractedDocumentsAndDrainFinishesEachAdmission(): Unit = runBlocking {
+    fun extractionProceedsForEveryDocumentWhileOneReadingBlocks(): Unit = runBlocking {
+        val corpus = Corpus()
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val joined = mutableListOf<String>()
+        val runners = mapOf(
+            ConstellationNodes.CURATE to LcncNodeRunner { _, inputs ->
+                started.complete(Unit)
+                release.await()
+                mapOf("book" to (inputs.getValue("doc") as Map<*, *>)["id"], "statements" to 1, "sections" to 1)
+            },
+            ConstellationNodes.JOIN to LcncNodeRunner { _, inputs -> joined.add(inputs.getValue("book") as String); emptyMap() },
+        )
+        val intake = CurationIntake(corpus, { runners }, { null }, this)
+        val ids = List(CurationIntake.DOCUMENTS * 3) { "book-$it.pdf" }
+        try {
+            for (id in ids) intake.offer("project", id)
+            withTimeout(5_000) { started.await() }
+            withTimeoutOrNull(2_000) { while (corpus.extracted.size < ids.size) yield() }
+            assertEquals(ids.sorted(), corpus.extracted.sorted(), "a document waited for another's reading before it was extracted")
+            release.complete(Unit)
+            withTimeout(5_000) { intake.drain() }
+            assertEquals(ids.sorted(), joined.sorted())
+            val status = intake.status().getValue("project") as Map<*, *>
+            assertEquals(ids.size, status["curated"])
+            assertEquals(0, status["failed"])
+        } finally { release.complete(Unit); intake.drain() }
+    }
+
+    @Test
+    fun extractionDoesNotQueueBehindTheJevaWorkersInference(): Unit = runBlocking {
+        val directory = Files.createTempDirectory("intake-jeva-worker")
+        val hold = directory.resolve("hold")
+        val init = """{"available":true,"loaded":true,"model_identity":"fixture","runtime":"kotlin","device":"mlx"}"""
+        val worker = directory.resolve("worker.sh").also {
+            Files.writeString(it, """#!/bin/sh
+                IFS= read -r init || exit 1
+                printf '%s\n' '$init'
+                while IFS= read -r request; do
+                    case "${'$'}request" in
+                        *'"op":"status"'*) printf '%s\n' '$init' ;;
+                        *) while [ ! -e "${'$'}TRIKESHED_HOLD" ]; do sleep 0.05; done
+                           printf '%s\n' '{"model":"fixture","answers":{"q":{"kind":"noul","candidate_probabilities":[0.25,0.75],"null_probability":0,"noul":0.75}},"usage":{}}' ;;
+                    esac
+                done
+            """.trimIndent())
+            check(it.toFile().setExecutable(true))
+        }
+        val lane = borg.trikeshed.narsese.JevaElement(CoroutineScope(coroutineContext + borg.trikeshed.userspace.nio.channels.spi.JvmProcessOperations()),
+            borg.trikeshed.narsese.JevaConfig(model = "fixture", device = "mlx", worker = worker.toString(), timeoutMs = 60_000,
+                env = mapOf("TRIKESHED_HOLD" to hold.toString())))
+        val home = Files.createTempDirectory("intake-jeva-nodes").toFile()
+        val nodes = ConstellationNodes(home, ConfixBlackboard(), scope = CoroutineScope(coroutineContext + lane))
+        // The text is read, then the document fails: nothing here reaches curation, only the order of extraction and provider access is observed.
+        val corpus = object : Corpus() {
+            override suspend fun extract(project: String, id: String, maxChars: Int): ProjectText { extracted.add(id); error("read") }
+        }
+        val intake = CurationIntake(corpus, { emptyMap() }, { nodes }, this, { _, _ -> DecisionProvider.JEVA }, settled = {})
+        val ids = List(CurationIntake.DOCUMENTS * 2) { "book-$it.pdf" }
+        try {
+            assertEquals(true, lane.availability()["available"])
+            val inference = async(Dispatchers.Default) {
+                lane.ask("state", _m["q" j _m["type" j "noul", "instructions" j "Decide"]])
+            }
+            // The worker holds this request until the file appears.
+            withTimeout(5_000) { while (lane.process == null) yield() }
+            for (id in ids) intake.offer("project", id, DecisionProvider.JEVA)
+            withTimeoutOrNull(3_000) { while (corpus.extracted.size < ids.size) yield() }
+            assertEquals(ids.sorted(), corpus.extracted.sorted(), "a document waited on the Jeva worker before its text was read")
+            Files.writeString(hold, "")
+            withTimeout(10_000) { inference.await() }
+        } finally {
+            Files.writeString(hold, "")
+            withTimeout(10_000) { intake.drain() }
+            nodes.drain(); lane.drain(); home.deleteRecursively(); directory.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun blockedCurationLeavesExtractionRunningAndDrainFinishesEachAdmission(): Unit = runBlocking {
         val corpus = Corpus()
         val started = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
@@ -273,10 +352,9 @@ class CurationIntakeTest {
                 // All runnable admissions may advance; only the parser's deferred remains blocked.
                 repeat(ids.size * 3) { yield() }
             }
-            assertTrue(corpus.extracted.size <= CurationIntake.DOCUMENTS,
-                "${corpus.extracted.size} decoded documents accumulated behind one blocked parser")
-            assertEquals(CurationIntake.DOCUMENTS, corpus.extracted.size,
-                "a startup backlog must wake each bounded extraction consumer")
+            withTimeoutOrNull(2_000) { while (corpus.extracted.size < ids.size) yield() }
+            assertEquals(ids.sorted(), corpus.extracted.sorted(),
+                "extraction must not wait behind one blocked parser")
             val draining = async { intake.drain() }
             yield()
             assertFalse(draining.isCompleted, "drain must join the admitted parse")
@@ -756,8 +834,9 @@ class CurationIntakeTest {
             withTimeout(5_000) { intake.drain() }
             val status = intake.status().getValue("project") as Map<*, *>
             assertEquals(CurationIntake.DOCUMENTS + 1, status["queued"])
-            assertEquals(CurationIntake.DOCUMENTS, status["curated"])
-            assertEquals(1, status["failed"])
+            // The fourth document curates or is cancelled depending on when the owner ends: counted once either way.
+            assertEquals(CurationIntake.DOCUMENTS + 1, (status["curated"] as Int) + (status["failed"] as Int))
+            assertTrue((status["curated"] as Int) >= CurationIntake.DOCUMENTS)
             assertEquals(0, status["pending"])
         } finally { owner.cancelAndJoin() }
     }

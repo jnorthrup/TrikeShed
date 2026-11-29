@@ -1,0 +1,15 @@
+# Case: a custodian holds a customer's funds after the customer demanded them back; nobody disputes the holding.
+# Common-law and equity authorities (Riggs, Beatty, Great-West, Liu, Cal. Civ. 2223/2224, eBay) supply the rules.
++ event wrongful-detention coinbase funds
++ event particular-fund user coinbase
++ event in-possession coinbase user
++ event irreparable-injury user coinbase
++ event inadequate-at-law user coinbase
++ event hardship-balance-favors user coinbase
++ event public-interest-ok user coinbase
+
+? event constructive-trust coinbase funds
+? deon coinbase hold-for-beneficiary
+? event equitable-relief user coinbase
+? event injunction-available user coinbase
+? event entitled user coinbase

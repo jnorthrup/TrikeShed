@@ -4,7 +4,7 @@ import borg.trikeshed.vm.*
 import java.io.ByteArrayInputStream
 import java.nio.file.Files
 import java.nio.file.Path
-import java.security.MessageDigest
+import borg.trikeshed.job.sha256
 import java.util.zip.ZipInputStream
 
 /** Verified pure wheel bytes, later copied into the guest's Btrfs workspace, never host sys.path. */
@@ -40,8 +40,7 @@ data class PythonWheels(
             }
             // Verify precisely the bytes that will be decoded; a concurrent replacement cannot change the mount.
             val verification = verifyGuestModule(manifest, archives.map { (name, bytes) ->
-                GuestModuleEntry(name, bytes.size.toLong(), MessageDigest.getInstance("SHA-256")
-                    .digest(bytes).joinToString("") { "%02x".format(it) })
+                GuestModuleEntry(name, bytes.size.toLong(), sha256(bytes).joinToString("") { "%02x".format(it) })
             })
             require(verification.ok) { "Python wheel verification failed: ${verification.problems.joinToString()}" }
             val sources = linkedMapOf<String, Pair<String, String>>()

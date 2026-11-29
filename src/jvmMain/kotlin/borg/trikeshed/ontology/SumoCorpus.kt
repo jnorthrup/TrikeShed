@@ -4,7 +4,7 @@ import borg.trikeshed.collections.associative.FunnelHashIndex
 import borg.trikeshed.lib.*
 import borg.trikeshed.collections.SeriesBuffer
 import borg.trikeshed.kif.KifExpr
-import java.security.MessageDigest
+import borg.trikeshed.job.sha256
 
 /**
  * The pinned SUMO corpus as a classifier. `fetchSumoCorpus` (build.gradle.kts)
@@ -286,7 +286,7 @@ object SumoCorpus {
             val bytes = checkNotNull(classLoader.getResourceAsStream(resource)) {
                 "Full SUMO corpus is incomplete: $resource"
             }.use { it.readBytes() }
-            val actual = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+            val actual = sha256(bytes).joinToString("") { "%02x".format(it) }
             check(actual == sha256) { "Full SUMO checksum mismatch: $resource (expected $sha256, actual $actual)" }
             val forms = try {
                 KifExpr.parseAll(bytes.decodeToString(throwOnInvalidSequence = true), strict = true)

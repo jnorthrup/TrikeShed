@@ -17,6 +17,14 @@ fun hmac(hash: (ByteArray) -> ByteArray, blockSize: Int, key: ByteArray, text: B
     return hash(outer + hash(inner))
 }
 
+/** Equal bytes, compared without an early exit on the first difference. */
+fun constantTimeEquals(a: ByteArray, b: ByteArray): Boolean {
+    if (a.size != b.size) return false
+    var difference = 0
+    for (i in a.indices) difference = difference or (a[i].toInt() xor b[i].toInt())
+    return difference == 0
+}
+
 /** RFC 4231 HMAC-SHA-256. */
 fun hmacSha256(key: ByteArray, text: ByteArray): ByteArray = hmac(Sha256Pure::digest, 64, key, text)
 

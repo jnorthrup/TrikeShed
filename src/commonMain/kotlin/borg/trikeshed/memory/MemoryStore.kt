@@ -74,14 +74,24 @@ class MemoryStore(
         cas.put(file.content)
 
         // Ring 1 — per-line agglomerate: each line CAS-put, spine built with
-        // neighbor stamps, ingested into the inverted index.
+        // neighbor stamps, ingested into the inverted index. A spine the index already holds is neither ingested
+        // nor appended to the cursor again: re-putting a file is not new lines.
         val text = file.content.decodeToString()
         val spine = LineCas.spineInto(cas, text)
-        val spineCid = lineIndex.ingestSpine(spine)
-        // R2: the new spine's rows append to the index cursor as it is absorbed, so boot never pays a cold re-derive.
-        onIndexIngest?.invoke(spine)
+        val spineCid = LineCas.spineCid(spine)
+        if (lineIndex.spineOf(spineCid) == null) {
+            lineIndex.ingestSpine(spine)
+            // R2: the new spine's rows append to the index cursor as it is absorbed, so boot never pays a cold re-derive.
+            onIndexIngest?.invoke(spine)
+        }
 
-        // Ring 2 — metadata document.
+        // Ring 2 — metadata document. The same file under the same metadata is already filed: no new revision.
+        // A changed file takes the document's current revision, which Couch requires of an update; without it
+        // the put is a conflict and the document keeps its first content.
+        val current = couch.get(file.path)?.fields
+        fun currentValue(name: String) = current?.find { it.name == name }?.value
+        if (currentValue("contentId") == cid.value && currentValue("description") == file.description &&
+            currentValue("agentId") == agentId && currentValue("kind") == kind) return cid
         val doc = Document(
             id = file.path,
             fields = listOf(
@@ -93,7 +103,7 @@ class MemoryStore(
                 Field("sequence", nextSequence().toString()),
             )
         )
-        couch.put(doc)
+        couch.put(doc, couch.head.getRev(file.path))
         return cid
     }
 

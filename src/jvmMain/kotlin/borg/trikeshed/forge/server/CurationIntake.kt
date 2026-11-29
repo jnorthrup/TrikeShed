@@ -150,7 +150,12 @@ class CurationIntake(
                             if (pending.isNotEmpty()) queue.trySend(Unit)
                             next
                         } ?: break
-                        read(d)
+                        // The reading waits its turn beside this consumer; the consumer is free once the text is read.
+                        val extracted = CompletableDeferred<Unit>()
+                        child(currentCoroutineContext(), cancellable = false) {
+                            try { read(d) { extracted.complete(Unit) } } finally { extracted.complete(Unit) }
+                        }
+                        extracted.await()
                     }
                 }
             }
@@ -401,14 +406,13 @@ class CurationIntake(
         }
     }
 
-    private suspend fun read(d: Doc) {
+    private suspend fun read(d: Doc, extracted: () -> Unit) {
         val t = tallies.getValue(d.project)
         val providerTally = d.decisionProvider?.let { providerTallies.getValue(d.project to it) }
         val constellation = d.project
         var r = emptyMap<String, LcncNodeRunner>()
         val params = mapOf("constellation" to constellation) +
             (d.decisionProvider?.let { mapOf("decisionProvider" to it.id) } ?: emptyMap())
-        var permit: Semaphore? = null
         suspend fun selectedCurrent() {
             d.expected?.let { expected ->
                 val current = requireNotNull(corpus.document(d.project, d.id)) { "Selected document is unavailable" }
@@ -435,12 +439,6 @@ class CurationIntake(
             }
             if (d.mode is Mode.Blocked) error("Intake policy blocked: ${d.mode.reason}")
             selectedCurrent()
-            if (d.decisionProvider != null) {
-                grabCapacity.acquire()
-                permit = grabCapacity
-            }
-            // A cancelled grab can release capacity before cancellation reaches this consumer.
-            // The owning scope must still admit work; finally already owns any acquired permit.
             scope.coroutineContext.ensureActive()
             val root = constellations()
             // A removal observed before a later stage stops that stage.
@@ -479,14 +477,18 @@ class CurationIntake(
                 if (d in removed) throw RemovedDuringJoin()
                 return result
             }
-            val nodes = d.decisionProvider?.let { root?.ingestAccess(it) } ?: root
-            r = if (d.decisionProvider != null && nodes != null)
-                LinkedHashMap<String, LcncNodeRunner>().also { nodes.register(it) } else runners()
+            // The provider is asked once the text is read: its availability check queues behind the worker's inference.
+            suspend fun access(): ConstellationNodes? = (d.decisionProvider?.let { root?.ingestAccess(it) } ?: root).also { nodes ->
+                r = if (d.decisionProvider != null && nodes != null)
+                    LinkedHashMap<String, LcncNodeRunner>().also { nodes.register(it) } else runners()
+            }
             fun runner(type: String) = r[type] ?: error("no runner '$type'")
             if (d.mode is Mode.ReviewRequired) {
+                extracted()
                 val sourceReader = requireNotNull(retainedSource) { "Review-required intake needs a retained source" }
                 val source = sourceReader(d.project, d.id)
                 selectedSource(source)
+                val nodes = access()
                 // Names include the project, document, source revision, and complete ontology identity.
                 val identity = borg.trikeshed.job.ContentId.of(borg.trikeshed.job.CanonicalCbor.encodeMap(mapOf(
                     "project" to d.project, "document" to d.id, "originalCid" to source.originalCid.value,
@@ -531,6 +533,8 @@ class CurationIntake(
             selectedSource(source)
             val text = source?.text ?: corpus.extract(d.project, d.id, Int.MAX_VALUE / 4)?.text
                 ?: error("no text read from ${d.id}")
+            extracted()
+            val nodes = access()
             // Held only when curated from this very text: a re-read source curates again by itself.
             if (nodes != null && nodes.holds(constellation, d.id, borg.trikeshed.job.ContentId.of(text.encodeToByteArray()).value)) {
                 d.decisionProvider?.let { provider -> reading.withLock {
@@ -543,8 +547,7 @@ class CurationIntake(
                 } }
                 if (!completed(d.decisionProvider != null)) return
                 if (d.decisionProvider != null) {
-                    grabbing(d, requireNotNull(permit))
-                    permit = null
+                    grabbing(d)
                 }
                 return
             }
@@ -582,8 +585,7 @@ class CurationIntake(
             System.err.println("[INTAKE] ${d.project}/${d.id}: ${curated["statements"]} statements from ${curated["sections"]} sections")
             }
             if (d.decisionProvider != null) {
-                grabbing(d, requireNotNull(permit))
-                permit = null
+                grabbing(d)
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             val ownerCancelled = !kotlinx.coroutines.currentCoroutineContext().isActive || !scope.coroutineContext.isActive
@@ -625,7 +627,6 @@ class CurationIntake(
                 }
             }
         } finally {
-            permit?.release()
             finish(d)
         }
         if (d.mode is Mode.Legacy && t.pending == 0) runCatching {
@@ -636,8 +637,10 @@ class CurationIntake(
     }
 
     /** A scored document's links are fetched beside the reading lane, never holding it. */
-    private suspend fun grabbing(d: Doc, permit: Semaphore) {
-        child(currentCoroutineContext(), onEnd = { permit.release() }) {
+    private suspend fun grabbing(d: Doc) {
+        var permit = false
+        child(currentCoroutineContext(), onEnd = { if (permit) grabCapacity.release() }) {
+            grabCapacity.acquire(); permit = true
             try { grab(d) }
             catch (cancelled: kotlinx.coroutines.CancellationException) {
                 if (!currentCoroutineContext().isActive) throw cancelled
@@ -659,14 +662,15 @@ class CurationIntake(
         }
     }
 
-    private fun child(context: kotlin.coroutines.CoroutineContext, onEnd: () -> Unit = {}, block: suspend () -> Unit) {
+    private fun child(context: kotlin.coroutines.CoroutineContext, onEnd: () -> Unit = {}, cancellable: Boolean = true, block: suspend () -> Unit) {
         val admitted = CompletableDeferred<Unit>()
         val child = CoroutineScope(context).launch(start = CoroutineStart.UNDISPATCHED) {
             val job = requireNotNull(currentCoroutineContext()[Job])
             try {
                 // Even a cancelled parent waits here until the child is registered.
                 kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { admitted.await() }
-                currentCoroutineContext().ensureActive()
+                // A reading always starts: its own finally settles the admission, however the owner ended.
+                if (cancellable) currentCoroutineContext().ensureActive()
                 block()
             }
             finally {

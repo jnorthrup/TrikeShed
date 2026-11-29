@@ -8,6 +8,7 @@ import borg.trikeshed.narsese.GroupCoherenceEnactment
 import borg.trikeshed.narsese.CuratorImpulse
 import borg.trikeshed.narsese.ReplayScenario
 import borg.trikeshed.narsese.ScenarioTranscripts
+import borg.trikeshed.narsese.TranscriptSegments
 import borg.trikeshed.lib.Join
 import borg.trikeshed.lib.Series
 import borg.trikeshed.lib.emptySeriesOf
@@ -164,10 +165,10 @@ class CuratorImpulseFeeder(
                     }
                 }
                 val safe = scenario.scenarioId.replace(Regex("[^A-Za-z0-9._-]"), "_")
-                // Versioned path: transcript snapshots are append-only CAS citizens. Reusing one
-                // Couch id would leave the old head in stores that require explicit revisions.
-                val path = "/corpus/hermes/transcripts/$safe/${changed[i].rowId}.md"
-                written.add(path j store.put(memoryFile(path, "Hermes transcript ${scenario.scenarioId} through row ${changed[i].rowId}", body), "hermes-follower", "transcript"))
+                // Segments: a pass stores only the bytes past what the session already holds (TranscriptSegments).
+                TranscriptSegments.put(store, safe, scenario.scenarioId, changed[i].rowId, body)?.let {
+                    written.add("${TranscriptSegments.PREFIX}$safe/${changed[i].rowId}.md" j it)
+                }
             }
             val frozen = written.toList()
             frozen.size j { i: Int -> frozen[i] }

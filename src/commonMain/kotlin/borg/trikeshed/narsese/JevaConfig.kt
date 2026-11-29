@@ -9,6 +9,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 enum class JevaRuntime { KOTLIN, PYTHON }
 
+/** The operator's Kali switch: the sha256 of the GGUF the llama-server on Kali serves. Its address and bearer key come from keymux. */
+data class KaliSwitch(val sha256: String) {
+    companion object { const val URL = "KALI_LLAMA_URL"; const val KEY = "KALI_LLAMA_KEY" }
+}
+
 /** Local-only inference; no constructor or status check downloads checkpoints.
  * Kotlin model directories contain config.yaml, tokenizer/tokenizer.json, backbone_full
  * safetensors (indexed shards or model.safetensors)/config and flattened head.safetensors. Python is explicit compatibility mode.
@@ -100,6 +105,16 @@ data class JevaConfig(
             }
             settings["refusal"]?.let { return configured(property, environment).copy(refusal = "Jeva model schema $definition: $it") }
             return configured(property) { name -> environment(name)?.takeIf { it.isNotBlank() } ?: settings[name] }
+        }
+
+        /**
+         * The Kali switch, off unless `TRIKESHED_JEVA_KALI` (or `trikeshed.jeva.kali`) is set: the GGUF's sha256.
+         * A malformed value refuses; it never turns the switch off.
+         */
+        fun kali(property: (String) -> String?, environment: (String) -> String?): KaliSwitch? {
+            val sha256 = value(property, environment, "kali") ?: return null
+            require(sha256.length == 64 && sha256.all { it in '0'..'9' || it in 'a'..'f' }) { "Invalid Jeva kali gguf sha256" }
+            return KaliSwitch(sha256)
         }
 
         fun configured(property: (String) -> String?, environment: (String) -> String?): JevaConfig {

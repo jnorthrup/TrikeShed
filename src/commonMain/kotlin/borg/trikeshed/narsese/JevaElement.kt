@@ -16,10 +16,14 @@ import borg.trikeshed.userspace.nio.file.spi.fileIoContext
 import borg.trikeshed.userspace.nio.platform.spi.MatrixOperations
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlin.coroutines.CoroutineContext
 
 /** One bounded inference lane owns the mapped Kotlin model or explicit Python compatibility runtime. */
-class JevaElement(parent: CoroutineScope, val config: JevaConfig = JevaConfig(), capacity: Int = 4) : CoroutineContext.Element {
+class JevaElement(parent: CoroutineScope, val config: JevaConfig = JevaConfig(), capacity: Int = 4,
+                  /** The operator's Kali lane; null leaves every ask to the worker below. */
+                  val kali: JevaKali? = null) : CoroutineContext.Element {
+    private val kaliTurns = Semaphore(JevaKali.ASKS)
     init {
         require(config.mlxMaxFootprintBytes == null || (config.worker != null && config.device == "mlx")) {
             "MLX physical footprint limit requires an isolated MLX worker"
@@ -358,7 +362,16 @@ class JevaElement(parent: CoroutineScope, val config: JevaConfig = JevaConfig(),
 
     suspend fun ask(state: Any, questions: Map<String, Map<String, Any?>>): Map<String, Any?> {
         val prepared = Jeva.questions(questions)
-        return submit(Jeva.body(state, prepared), prepared)
+        val request = Jeva.body(state, prepared)
+        val lane = kali
+        val context = currentCoroutineContext()
+        if (lane != null && context[KaliLane] != null) {
+            // Kali is not the MLX worker's: its asks neither queue behind it nor mark it unavailable when they fail.
+            check(admission.isActive && supervisor.isActive || nested(context[CurationElement])) { "Jeva inference is draining" }
+            val text = requireNotNull(reifyMap(request)["state"] as? String) { "Jeva request has no state" }
+            return kaliTurns.withPermit { withContext(Dispatchers.Default + fileIoContext) { lane.infer(text, prepared) } }
+        }
+        return submit(request, prepared)
     }
 
     fun closeAdmission() { admission.complete() }

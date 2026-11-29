@@ -57,7 +57,19 @@ object JevaHead {
                 ((archive[at + 2].toInt() and 255) shl 16) or ((archive[at + 3].toInt() and 255) shl 24)
             Float.fromBits(bits).also { value -> require(value.isFinite()) { "Non-finite head value" } }
         }
-        return tensorOf(IntArray(shape.size) { shape[it] }.toSeries(), values)
+        return ArrayWeight(IntArray(shape.size) { shape[it] }.toSeries(), values)
+    }
+
+    /** A head tensor held whole: its bulk read is a copy, not one closure call per element, which every linear layer repeats on every ask. */
+    private class ArrayWeight(override val a: Tensor, private val values: FloatArray) : JevaWeight {
+        override val b: (Tensor) -> Float = { index -> values[tensorOffset(a, index)] }
+        override val size: Int get() = values.size
+        override fun read(offset: Int, dst: FloatArray, start: Int, length: Int, check: () -> Unit) {
+            require(offset >= 0 && length >= 0 && length <= values.size - offset) { "Jeva weight range exceeds tensor" }
+            require(start >= 0 && length <= dst.size - start) { "Jeva weight range exceeds destination" }
+            check()
+            values.copyInto(dst, start, offset, offset + length)
+        }
     }
 
     private fun u16(b: ByteArray, at: Int) = (b[at].toInt() and 255) or ((b[at + 1].toInt() and 255) shl 8)

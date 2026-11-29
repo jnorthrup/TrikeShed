@@ -9,7 +9,7 @@ import borg.trikeshed.vm.GuestModuleVerification
 import borg.trikeshed.vm.verifyGuestModule
 import java.io.File
 import java.net.URLClassLoader
-import java.security.MessageDigest
+import borg.trikeshed.job.sha256
 
 /**
  * The LAST MILE of a guest module: find the directory, read the bytes, build the classloader.
@@ -199,7 +199,7 @@ object GuestModules {
         GuestModuleEntry(
             f.name,
             f.length(),
-            MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { b -> "%02x".format(b) },
+            sha256(f.readBytes()).joinToString("") { b -> "%02x".format(b) },
         )
     }
 

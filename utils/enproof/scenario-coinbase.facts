@@ -1,0 +1,22 @@
+# Scenario facts for the Coinbase User Agreement corpus. These are INPUTS a person states; the prover does not
+# decide whether they are true. Edit them to the facts of the matter being tested.
+# Format: + event PRED SUBJECT OBJECT | - event ... | + nom PHRASE | ? query ; @c sets confidence (default 0.9)
+
+# Scenario A: a processing delay and a loss.
++ nom delays in processing transactions @0.95
+? nom any losses
+? event liable coinbase losses
+
+# Scenario B: no prior written approval was obtained. The agreement's rule is "unless approval, you will use the
+# account only for yourself"; the prover derives that rule's consequent (it cannot test "only for yourself").
+- event obtain user approval
+? event use user account
+# Scenario B2: the same question with the approval given: no proof, and the missing fact is named.
+
+
+# Scenario C: the user did not register.
+- event register user _
+? event breach user register
+
+# Scenario D: a query nothing in the corpus can conclude from these facts.
+? event retain coinbase _

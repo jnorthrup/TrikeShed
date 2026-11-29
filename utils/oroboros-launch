@@ -36,7 +36,6 @@ changing any of them means stopping and starting it (and a new jar needs a rebui
       --kanban-port N      board/Couch HTTP port (default 8888; also sets the default --url)
       --pg-port N          pg wire (default 5433; 0 = ephemeral)
       --agents LIST        --project P   --module M   --mux-pool SPEC   (repeatable where noted by the daemon)
-      --belief-bag         enable the belief bag
       --no-hotswap         start without the hotswap agent (also OROBOROS_HOTSWAP=0)
       --hermes-console     boot the GraalPy Hermes VM panel at startup (otherwise opened on demand)
       --hermes-native-worker  --hermes-root PATH  --hermes-sleeve PATH

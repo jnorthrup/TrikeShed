@@ -9,7 +9,6 @@ import borg.trikeshed.userspace.nio.process.ProcessCaptureChannel
 import kotlinx.coroutines.*
 import borg.trikeshed.userspace.nio.file.spi.*
 import java.nio.file.Path
-import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
 
 /** Trusted bootstrap capability, never deserialized from a request. Libraries remain operator trusted. */
@@ -73,7 +72,7 @@ class NativeHornProfile(
             }
         }
         internal fun sha256(files: FileOperations, path: String, limit: Int): String =
-            MessageDigest.getInstance("SHA-256").digest(boundedRead(files, path, limit)).joinToString("") { "%02x".format(it) }
+            borg.trikeshed.job.sha256(boundedRead(files, path, limit)).joinToString("") { "%02x".format(it) }
 
     }
 }

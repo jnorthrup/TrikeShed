@@ -63,7 +63,7 @@ class DocumentCurationWire private constructor(
         suspend fun open(ctx: ModuleContext, brain: BrainClient, panels: PatchWire): DocumentCurationWire? =
             withContext(ctx.muxContext + fileIoContext) {
                 val bag = ctx.beliefBag ?: return@withContext unavailable(ctx,
-                    "Document curation requires the daemon belief bag. Start with --belief-bag or TRIKESHED_BELIEF_BAG=1; this does not submit documents to a model.")
+                    "Document curation requires the daemon belief bag, and this context has none; this does not submit documents to a model.")
                 val mux = brain.modelMux()
                 val model = mux.defaultModel ?: brain.lastModel() ?: brain.endpointSummaries().firstOrNull()?.model
                     ?: return@withContext unavailable(ctx,

@@ -94,6 +94,30 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
         }
     }
 
+    /**
+     * A book with a committed selection keeps its identity: Kali being available does not rescore it. A selection Kali itself
+     * made does not hold the run on the MLX worker: it is the identity the run would rise to, and a run that mixed such books
+     * with unscored ones used to go to the MLX worker, which Kali scoring never starts, and wait out its deadline on every question.
+     */
+    fun unscored(names: List<String>): Boolean {
+        val held = kali?.identity
+        return names.none { name ->
+            val selection = File(books, "${safe(name)}.decision.json").takeIf { it.isFile } ?: return@none false
+            held == null || reifyMap(selection.readText())["model"] != held
+        }
+    }
+
+    /** The operator's Kali lane, when the switch is on, and the identity it answers under. */
+    private val kali: JevaKali? get() = scope.coroutineContext[JevaElement]?.kali
+
+    /** The Kali node (its own namespace and model identity) when Kali is admitted now and this ask may rise to it or is held by it. */
+    private suspend fun kaliNodes(provider: DecisionProvider, rising: Boolean): ConstellationNodes? {
+        val lane = kali?.takeIf { provider == DecisionProvider.JEVA } ?: return null
+        if (!(rising || decisionModel == lane.identity) || !lane.admitted()) return null
+        val element = requireNotNull(scope.coroutineContext[JevaElement])
+        return providerNodes(provider, provider.namespace + "-" + cid(element.config.identity + "\u0000" + lane.identity), lane.identity)
+    }
+
     /** Reading an ingested book uses its committed judgments, even when the provider is now offline. */
     fun forBook(name: String): ConstellationNodes {
         val selection = File(books, "${safe(name)}.decision.json").takeIf { it.isFile }
@@ -143,8 +167,10 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
     }
 
     /** Validate the selected provider before an explicitly selected ingest starts extracting. */
-    suspend fun ingestAccess(provider: DecisionProvider = decisionProvider): ConstellationNodes =
+    suspend fun ingestAccess(provider: DecisionProvider = decisionProvider, rising: Boolean = true): ConstellationNodes =
         kotlinx.coroutines.withContext(scope.coroutineContext.minusKey(kotlinx.coroutines.Job)) {
+        // Kali's identity has its own namespace and judgments; a node already held by MLX does not rise to it mid-book (rising = false).
+        kaliNodes(provider, rising)?.let { return@withContext it.also { node -> node.decisionKey() } }
         if (provider == DecisionProvider.JEVA) {
             val local = requireNotNull(kotlinx.coroutines.currentCoroutineContext()[JevaElement]) { "Jeva runtime is unavailable" }
             val status = local.availability()
@@ -200,7 +226,11 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
                             ?.let(::lineage).orEmpty())
                         remove("by"); remove("read")
                     }
-                    put("bert", mapOf("model" to read.model, "status" to answer.status.name, "error" to read.error,
+                    // A reading no model made (no model, no error, no sense, no neighbors) is the absence of a BERT block, not a
+                    // block saying so: 74,139 of 74,139 sampled blocks of the live forge were this one placeholder, 66% of its readings.
+                    val none = read.model == null && read.error == null && answer.sense == null &&
+                        answer.status == BertSenseStatus.InsufficientEvidence && answer.neighbors.size == 0
+                    if (!none) put("bert", mapOf("model" to read.model, "status" to answer.status.name, "error" to read.error,
                         "scopeBooks" to evidenceBooks, "sense" to answer.sense,
                         "neighbors" to answer.neighbors.view.map { neighbor -> mapOf(
                             "source" to neighbor.evidence.source, "table" to neighbor.evidence.table,
@@ -625,12 +655,14 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
      */
     suspend fun asked(key: String, state: Map<String, Any?>, questions: Map<String, Map<String, Any?>>): Map<String, Any?> {
         if (decisionProvider == DecisionProvider.JEVA) {
-            val selected = ingestAccess()
+            val selected = ingestAccess(rising = false)
             if (selected !== this) return selected.asked(key, state, questions)
         }
         val stateId = "${decisionNamespace}/${cid(jsonOf(state))}"
         val requestId = "$stateId/${cid(jsonOf(questions.toSortedMap()))}"
-        return curation.answer(requestId, stateId, ::admitting) { askedNow(key, state, questions) }
+        // Kali could not answer: the MLX root asks, and its answers stand under the MLX identity and store, not this one's.
+        return try { curation.answer(requestId, stateId, ::admitting) { askedNow(key, state, questions) } }
+        catch (down: KaliUnavailable) { (owner ?: this).asked(key, state, questions) }
     }
 
     private suspend fun askedNow(key: String, state: Map<String, Any?>, questions: Map<String, Map<String, Any?>>): Map<String, Any?> {
@@ -648,7 +680,8 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
             runCatching { Jev.answerOf(mapOf(id to had[ids.getValue(id)]), id, q) }.isFailure
         }
         val reply = if (missing.isEmpty()) emptyMap() else if (decisionProvider == DecisionProvider.JEVA)
-            kotlinx.coroutines.withContext(scope.coroutineContext.minusKey(kotlinx.coroutines.Job)) {
+            kotlinx.coroutines.withContext(scope.coroutineContext.minusKey(kotlinx.coroutines.Job) +
+                (if (decisionModel == kali?.identity) KaliLane else kotlin.coroutines.EmptyCoroutineContext)) {
                 decisionProvider.ask(key, state, missing)
             } else decisionProvider.ask(key, state, missing)
         if (missing.isNotEmpty()) {
@@ -888,7 +921,7 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
     suspend fun score(key: String, names: List<String>) {
         check(admitting()) { "Curation is draining" }
         if (decisionProvider == DecisionProvider.JEVA) {
-            val selected = ingestAccess()
+            val selected = ingestAccess(rising = unscored(names))
             if (selected !== this) return selected.score(key, names)
         }
         curation.submit(admissible = ::admitting) { scoreNow(key, names) }.await().getOrThrow()
@@ -896,7 +929,7 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
 
     suspend fun admitScore(key: String, names: List<String>, context: kotlin.coroutines.CoroutineContext): kotlinx.coroutines.Deferred<Result<Unit>> {
         check(admitting()) { "Curation is draining" }
-        val selected = if (decisionProvider == DecisionProvider.JEVA) ingestAccess() else this
+        val selected = if (decisionProvider == DecisionProvider.JEVA) ingestAccess(rising = unscored(names)) else this
         return selected.curation.submit(context, { System.err.println("[JEV] scoring failed: $it") }, selected::admitting) { selected.scoreNow(key, names) }
     }
 
@@ -904,6 +937,7 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
         requireDecisionAccess()
         val m = memory()
         synchronized(m) { m.tick() }
+        var failed: Exception? = null
         for (name in names.sortedBy { File(books, "${safe(it)}.sections.jsonl").length() }) {
             val b = load(name) ?: continue
             val sectionFile = File(books, "${safe(name)}.sections.jsonl")
@@ -913,11 +947,13 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
             // Where the book was crafted, and the classes NARS posits for the words its lexicon cannot type.
             val at = located(name).at
             val posited = c?.let(::posits).orEmpty()
-            val tokens = java.util.concurrent.atomic.AtomicLong(); val done = java.util.concurrent.atomic.AtomicInteger()
+            val tokens = java.util.concurrent.atomic.AtomicLong()
             val requests = java.util.concurrent.atomic.AtomicInteger(); val questions = java.util.concurrent.atomic.AtomicInteger()
             val began = System.currentTimeMillis()
+            // Sections staged so far, the ones a standing stage already held (resumed) among them.
+            val staged = java.util.concurrent.atomic.AtomicInteger(); var resumed = 0
             fun progress(tabled: Int) = mapOf("provider" to decisionProvider.id, "model" to decisionModel,
-                "book" to name, "tabled" to tabled, "of" to count, "requests" to requests.get(),
+                "book" to name, "tabled" to tabled, "resumed" to resumed, "of" to count, "requests" to requests.get(),
                 "questions" to questions.get(), "tokens" to tokens.get(), "open" to open.size)
             scored[name] = progress(0)
             // One statement index per book: built per section, every section of a dictionary held its own copy at once.
@@ -926,9 +962,21 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
             val links = constellationOf(name)?.let { File(root.parentFile, "files/$it/$name${borg.trikeshed.lcnc.ProjectNodes.LINKS_SUFFIX}") }
                 ?.takeIf { it.isFile }?.let { MarkupStreams.linksOf(it.readText()) }.orEmpty()
             // Stage on disk: bounded parsing/model queues never retain a whole book's texts, readings or replies.
-            // Nothing replaces standing tables until every section of the book has succeeded.
-            val stage = File(root, ".${safe(name)}.${decisionNamespace}.${java.util.UUID.randomUUID()}")
+            // Nothing replaces standing tables until every section of the book has succeeded. The stage is named for what
+            // its tables were asked over: the book, the model's namespace, its sections file, and the state every section's
+            // questions read (the open premises, the posited classes, where the book was crafted). It outlives a failure,
+            // cancellation or restart: a section staged there is not asked again. A stage of another signature is stale.
+            val kept = ".${safe(name)}.${decisionNamespace}."
+            val stage = File(root, kept + cid(listOf(sectionFile.length(), sectionFile.lastModified(), open.map { it.first }.sorted(),
+                posited.toSortedMap().toString(), at.toString()).joinToString("\u0000")))
+            for (old in root.listFiles { f -> f.isDirectory && f.name.startsWith(kept) && f.name != stage.name }.orEmpty())
+                files.deleteRecursively(old.absolutePath)
             files.mkdirs(stage.absolutePath)
+            // A write cut short leaves a temp file, never a half table; only whole `k.json` tables count.
+            fun stagedAt() = files.listDir(stage.absolutePath).filter { it.endsWith(".json") }.mapNotNull { it.substringAfterLast('/').removeSuffix(".json").toIntOrNull() }.filter { it < count }.toSet()
+            val standing = stagedAt()
+            resumed = standing.size; staged.set(resumed)
+            scored[name] = progress(resumed)
             data class Section(val ordinal: Int, val body: String)
             data class Reading(val section: Section, val read: List<Map<*, *>>)
             try {
@@ -937,7 +985,8 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
                         if (files.isFile(sectionFile.absolutePath)) {
                             var k = 0
                             for (line in files.streamLines(sectionFile.absolutePath)) {
-                                send(Section(k++, (reify(line.b.decodeToString()) as? String).orEmpty()))
+                                val ordinal = k++
+                                if (ordinal !in standing) send(Section(ordinal, (reify(line.b.decodeToString()) as? String).orEmpty()))
                             }
                         }
                     },
@@ -955,20 +1004,26 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
                     collect = { (k, t) ->
                         files.writeAtomically(File(stage, "$k.json").absolutePath, jsonOf(t).encodeToByteArray())
                         tokens.addAndGet(t["tokens"] as Long); requests.addAndGet(t["requests"] as Int); questions.addAndGet(t["asked"] as Int)
+                        scored[name] = progress(staged.incrementAndGet())
                     },
                 )
-                check(files.listDir(stage.absolutePath).size == count) { "Book section count changed while scoring" }
+                check(stagedAt().size == count) { "Book section count changed while scoring" }
                 requireDecisionAccess()
                 for (k in 0 until count) {
                     val f = tableFile(name, k)
                     files.mkdirs(f.parentFile.absolutePath)
                     files.writeAtomically(f.absolutePath, files.readAllBytes(File(stage, "$k.json").absolutePath))
-                    scored[name] = progress(done.incrementAndGet())
                 }
+                files.deleteRecursively(stage.absolutePath)
             } catch (failure: Exception) {
-                scored[name] = progress(0) + ("error" to (failure.message ?: failure.toString()))
-                throw failure
-            } finally { files.deleteRecursively(stage.absolutePath) }
+                // The stage stays: the next score of this book resumes from it.
+                scored[name] = progress(staged.get()) + ("error" to (failure.message ?: failure.toString()))
+                if (failure is kotlinx.coroutines.CancellationException) throw failure
+                // A book that failed does not end the run: the books after it are still scored, and the first failure is raised once they were tried.
+                System.err.println("[JEV] $name failed, the run goes on: ${failure.message}")
+                failed = failed ?: failure
+                continue
+            }
             // The book's tables as they stand are its judgments: its rows are read again from them, so a section judged
             // again replaces its earlier judgment rather than counting the same text twice.
             val tabled = tablesOf(name)
@@ -987,6 +1042,7 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
                     "model" to decisionModel)).encodeToByteArray())
             invalidateFamilyViews()
         }
+        failed?.let { throw it }
     }
 
     private fun constellation(name: String): Constellation = live.getOrPut(name) {
@@ -2361,9 +2417,16 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
             }
             val modelScope = kotlinx.coroutines.CoroutineScope(ctx.scope.coroutineContext + decisionContext)
             // java.lang.System by name: under the lib wildcard, System.getProperty is lib.System's, which reads the environment.
-            val jeva = JevaElement(modelScope, JevaConfig.host(java.lang.System::getProperty, System::getenv,
+            val jevaConfig = JevaConfig.host(java.lang.System::getProperty, System::getenv,
                 ctx.scope.coroutineContext[borg.trikeshed.userspace.nio.channels.spi.ProcessOperations]
-                    ?: borg.trikeshed.userspace.nio.channels.spi.JvmProcessOperations()))
+                    ?: borg.trikeshed.userspace.nio.channels.spi.JvmProcessOperations())
+            // Off unless the operator sets TRIKESHED_JEVA_KALI (the GGUF sha256); its url and key come from keymux. A malformed or unset value refuses the boot.
+            val kali = JevaConfig.kali(java.lang.System::getProperty, System::getenv)?.let { switch ->
+                val mux = requireNotNull(ctx.muxContext[borg.trikeshed.userspace.reactor.MuxReactorElement]?.keyMux()) { "Jeva kali needs keymux" }
+                JevaKali.open(switch, jevaConfig, requireNotNull(mux.get(KaliSwitch.URL)?.takeIf { it.isNotBlank() }) { "${KaliSwitch.URL} is not set" },
+                    requireNotNull(mux.get(KaliSwitch.KEY)?.takeIf { it.isNotBlank() }) { "${KaliSwitch.KEY} is not set" })
+            }
+            val jeva = JevaElement(modelScope, jevaConfig, kali = kali)
             val jev = decisionContext + jeva
             val decisionScope = kotlinx.coroutines.CoroutineScope(ctx.scope.coroutineContext + jev)
             val nodes = ConstellationNodes(ctx.stateDir, ctx.blackboard, bank, liveRete, bert,

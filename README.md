@@ -373,11 +373,11 @@ does not turn substring matches into KIF holdings, party roles or legal truth;
 classifications. Historical KIF and prior rulings remain available to evidence
 queries. This does not establish transactional full-Council sink durability.
 
-Document curation startup requires the daemon's opt-in belief bag
-(`--belief-bag` or `TRIKESHED_BELIEF_BAG=1`), a configured ModelMux chat model
-and the installed CoreNLP guest module. Opening the document curator does not
-submit a document; curation remains an explicit Run/Curate action. If the belief
-bag or model is absent, `/api/documents` reports the prerequisite, document
+Document curation startup requires the daemon's belief bag (always on), a
+configured ModelMux chat model and the installed CoreNLP guest module. Opening the
+document curator does not submit a document; curation remains an explicit
+Run/Curate action. If the model is absent, `/api/documents` reports the
+prerequisite, document
 runners remain unbound, and curation/receipt requests return 503 without retaining
 submitted source. An unavailable record store is not reported as an empty one.
 Missing CoreNLP is also reported by the readiness surface without hiding retained

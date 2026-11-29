@@ -1,0 +1,24 @@
+# Palsgraf: a guard's push dislodges a package; it explodes far down the platform. Carlill: an offer to all, performed.
++ event careless railroad package
+- event foreseeable-risk railroad plaintiff
++ event negligent railroad plaintiff @0.8
+? event negligent railroad plaintiff
+? event actionable railroad plaintiff
+
+# MacPherson: a maker of a car with a defective wheel, known to be sold on
++ event make buick car
++ event dangerous car _
++ event known-use-by-others buick car
+? deon buick make-carefully
+
+# Carlill
++ event offer-to-all smokeball reward
++ event performs carlill reward
+? event contract smokeball carlill
+? deon smokeball perform-promise
+
+# Riggs: the heir who killed the testator claims the legacy
++ event wrong elmer legacy
++ event claim elmer legacy
+? event barred elmer legacy
+? event entitled elmer legacy

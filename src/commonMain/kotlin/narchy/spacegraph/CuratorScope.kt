@@ -1106,10 +1106,10 @@ class CuratorScope(var viewport: Viewport = Viewport(1, 1)) {
             return Vec3(p.x, p.y, rad[i] * f / p.z)
         }
         /** The relations counted in [n] between circles [a] and [b], as lines from rim to rim, a lane for each kind. One relation alone takes [tone]. */
-        fun tie(id: String, a: Int, b: Int, n: IntArray, tone: Rgba?, alpha: Double, out: MutableList<DrawItem>) {
-            val p = spot(a) ?: return; val q = spot(b) ?: return
+        fun tie(id: String, a: Int, b: Int, n: IntArray, tone: Rgba?, alpha: Double, out: MutableList<DrawItem>): Boolean {
+            val p = spot(a) ?: return false; val q = spot(b) ?: return false
             val dx = q.x - p.x; val dy = q.y - p.y; val d = hypot(dx, dy)
-            if (d <= p.z + q.z) return
+            if (d <= p.z + q.z) return false
             val ux = dx / d; val uy = dy / d
             var lane = (1 - (0 until 4).count { n[it] > 0 }) / 2.0
             for (k in 0 until 4) {
@@ -1119,6 +1119,7 @@ class CuratorScope(var viewport: Viewport = Viewport(1, 1)) {
                 out.add(DrawItem.Path("$id-$k", s_[PathPart.Move(Vec3(p.x + ux * p.z + sx, p.y + uy * p.z + sy)), PathPart.Line(Vec3(q.x - ux * q.z + sx, q.y - uy * q.z + sy))],
                     stroke = Rgba(c.red, c.green, c.blue, alpha), width = (.6 + .25 * ln(1.0 + n[k])).coerceAtMost(2.2)))
             }
+            return true
         }
         // The layout's own links, under the circles: what each circle hangs from, the rings round each hub; the force layout shows every edge.
         mapping?.let { m ->
@@ -1130,18 +1131,27 @@ class CuratorScope(var viewport: Viewport = Viewport(1, 1)) {
                         stroke = Rgba(120, 132, 150, .25), width = 1.0))
                 }
             }
-            for (e in 0 until edges.size) if (layout == Layout.FORCE || m.link[e]) tie("e$e", tops[m.a[e]], tops[m.b[e]], edges[e], null, .4, under)
+            // Tree and radial: position carries the relation, so the tree's links stand. Force: only the links of the circle in hand's top circle.
+            val held = (if (hovered >= 0) hovered else selected).let { if (it in topOf.indices && topOf[it] >= 0) tops.indexOf(topOf[it]) else -1 }
+            for (e in 0 until edges.size) if (if (layout == Layout.FORCE) held >= 0 && (m.a[e] == held || m.b[e] == held) else m.link[e]) tie("e$e", tops[m.a[e]], tops[m.b[e]], edges[e], null, .4, under)
         }
         // The relations of the circle in hand, over the circles: each a line from it (from the circle that carries it) to the circle that carries the other end.
+        // The [LINES] far circles with the most relations are drawn; the far circles not drawn are one count under the circle in hand.
         val hand = if (hovered >= 0) hovered else selected
         if (hand in topOf.indices && topOf[hand] >= 0) {
             gather(hand)
             val near = carrier(hand)
-            for (j in 0 until lineTo.n) {
+            val strongest = (0 until lineTo.n).sortedByDescending { j -> lineN[j].let { it[0] + it[1] + it[2] + it[3] } }
+            var drawnLines = 0
+            for (j in strongest) {
+                if (drawnLines == LINES) break
                 val n = lineN[j]
                 // A statement's one reading keeps the colour of what it says: its subject, or the force of its predicate.
                 val said = if (n[READS] == 1 && n[CITES] + n[CONFLICT] + n[SHARED] == 0) linkLabel[n[4]] else null
-                tie("r$j", near, lineTo[j], n, said?.let { if (it == "subject") Rgba(120, 190, 240) else forceColor(it.substringBefore(' ')) }, .55, over)
+                if (tie("r$j", near, lineTo[j], n, said?.let { if (it == "subject") Rgba(120, 190, 240) else forceColor(it.substringBefore(' ')) }, .55, over)) drawnLines++
+            }
+            if (strongest.size > drawnLines) spot(near)?.let { p ->
+                labels.add(DrawItem.Text("r-more", "+${strongest.size - drawnLines}", Vec3(p.x - 14, p.y + p.z + 16, 0.0), Rgba(226, 230, 236, .9), 14.0))
             }
         }
         // The trail: the followed run's path between the circles that stand for its steps, older segments fading.
@@ -1327,7 +1337,7 @@ class CuratorScope(var viewport: Viewport = Viewport(1, 1)) {
             return (k shl ORDINAL_BITS) or (ordinal.toLong() and ORDINAL)
         }
         /** Between two circles, the lines of two kinds of relation run this far apart; points around a ring of the radial layout. */
-        const val LANE = 3.0; const val RING_POINTS = 64
+        const val LINES = 5; const val LANE = 3.0; const val RING_POINTS = 64
         /** Clear space between two top circles placed by relation, as a share of the median book's radius. */
         const val CLEAR = .5
         /** The force layout's temperature: [WARM] when its circles or edges change, cooled by [COOLING] a step, at rest under [COLD];

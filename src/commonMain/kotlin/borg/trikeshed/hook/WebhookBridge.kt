@@ -22,7 +22,7 @@ data class HookDeadLetter(val subscription: String, val delivery: HookDelivery, 
 /** WAL/idempotency seam: true exactly once for a delivery NUID. */
 fun interface HookDeliveryLedger { suspend fun acceptOnce(nuid: String): Boolean }
 
-/** HMAC seam; JVM production uses HmacSHA256, common tests can use the same deterministic contract. */
+/** HMAC seam; production signs with [borg.trikeshed.job.hmacSha256], a test may substitute a deterministic contract. */
 fun interface HookSigner { fun sign(secret: String, body: String): String }
 
 /** Outbound transport seam. Production is HTX/userspace.nio; never a platform HTTP client. */

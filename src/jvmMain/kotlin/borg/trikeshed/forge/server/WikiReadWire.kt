@@ -7,7 +7,7 @@ import borg.trikeshed.wiki.*
 import java.io.File
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
+import borg.trikeshed.job.sha256
 
 /**
  * Read-only HTTP surface onto the curation plane at `<forgeHome>/wiki`.
@@ -46,7 +46,7 @@ class WikiReadWire(
         private const val MAX_LIST_ENTRIES = 5000
 
         internal fun cidOf(bytes: ByteArray): String =
-            "sha256:" + MessageDigest.getInstance("SHA-256").digest(bytes)
+            "sha256:" + sha256(bytes)
                 .joinToString("") { b -> "%02x".format(b) }
 
         private fun jsonString(s: String): String = buildString {

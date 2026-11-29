@@ -3,6 +3,7 @@
 package borg.trikeshed.userspace.nio.platform.spi
 
 import borg.trikeshed.job.ContentId
+import borg.trikeshed.job.sha256
 import borg.trikeshed.lib.*
 import borg.trikeshed.parse.jsonOf
 import borg.trikeshed.parse.reifyStrict
@@ -12,20 +13,15 @@ import borg.trikeshed.userspace.nio.file.StandardOpenOption
 import borg.trikeshed.util.toLowerHex
 import kotlinx.cinterop.*
 import mlxc.*
-import platform.CoreCrypto.CC_SHA256
 import platform.posix.*
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.jvm.JvmInline
 
-/** Native SHA-256 for a bounded reader block. */
+/** SHA-256 for a bounded reader block. */
 fun mlxBlockDigest(bytes: ByteArray): String {
     require(bytes.isNotEmpty())
-    val digest = ByteArray(32)
-    bytes.usePinned { source -> digest.usePinned { result ->
-        checkNotNull(CC_SHA256(source.addressOf(0), bytes.size.toUInt(), result.addressOf(0).reinterpret()))
-    } }
-    return digest.toLowerHex()
+    return sha256(bytes).toLowerHex()
 }
 
 /** The digest describes the exact blocks admitted to the lazy MLX reader. */

@@ -27,7 +27,7 @@ enum class DecisionProvider(val id: String, val model: String, val base: String,
         const val ENVIRONMENT = "TRIKESHED_CURATION_PROVIDER"
 
         fun of(value: String?): DecisionProvider = when (val id = value?.trim()?.lowercase()) {
-            null -> JEV
+            null -> JEVA
             "openai" -> OPENAI
             else -> entries.firstOrNull { it.id == id }
                 ?: error("Curation provider must be jeva, jev or openai-decision: $value")

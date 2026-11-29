@@ -1,6 +1,7 @@
 package borg.trikeshed.hook
 
 import borg.trikeshed.htx.htxHeaders
+import borg.trikeshed.job.constantTimeEquals
 import borg.trikeshed.job.hmacSha256
 import borg.trikeshed.htx.TrikeHtxHttpClient
 import borg.trikeshed.lib.j
@@ -16,7 +17,7 @@ object JvmHookSigner : HookSigner {
 
     fun verifies(secret: String, body: String, signature: String): Boolean {
         val expected = sign(secret, body).encodeToByteArray()
-        return java.security.MessageDigest.isEqual(expected, signature.lowercase().encodeToByteArray())
+        return constantTimeEquals(expected, signature.lowercase().encodeToByteArray())
     }
 }
 

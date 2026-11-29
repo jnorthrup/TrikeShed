@@ -10,7 +10,8 @@ import kotlin.math.*
  * sentences of the sections' readings and the statements read from them (3), and their concepts by lemma and SUMO
  * class (4). A leaf is found when every query word (lowercase, at least [WORD] characters) begins one of its words; its
  * score sums, over those words, the share of its words each begins (tf) times the word's idf over the leaves read, so
- * the narrowest leaf stating the query stands first. Readings open best section first, at most [READINGS] of them and
+ * the narrowest leaf stating the query stands first. Where the leaves that state every word do not fill the limit, the
+ * leaves that state at least half of the words (two at least, for a query of three words or more) stand after them. Readings open best section first, at most [READINGS] of them and
  * until [CANDIDATES] leaves are found in them; nothing is parsed. Each row carries the ring key the curator page goes
  * to: a book's first section's, a leaf's section's, a concept's own where the ring holds it.
  *
@@ -69,12 +70,17 @@ class CurationFind(val nodes: ConstellationNodes) {
         }
         val df = IntArray(words.size); var read = 0
         val found = ArrayList<Leaf>(); val deeper = ArrayList<Leaf>()
+        // A question is rarely stated whole by one leaf: leaves that state at least half its words (two at least) stand
+        // below the leaves that state them all, and only fill what those leave of [limit]. One or two words ask for all.
+        val need = if (words.size < 3) words.size else (words.size + 1) / 2
+        val near = ArrayList<Leaf>()
         fun leaf(kind: String, b: String, k: Int, heading: String?, text: String, ring: String, concept: String? = null): Leaf {
             val tf = IntArray(words.size + 1)
             val l = Leaf(kind, b, k, heading, text, ring, concept, tf, begins(text, words, tf))
             read++
             for (w in words.indices) if (tf[w] > 0) df[w]++
-            if (words.indices.all { tf[it] > 0 }) found.add(l)
+            val stated = words.indices.count { tf[it] > 0 }
+            if (stated == words.size) found.add(l) else if (stated >= need && stated > 0) near.add(l)
             return l
         }
         fun idf() = DoubleArray(words.size) { 1 + ln(read.toDouble() / maxOf(1, df[it])) }
@@ -118,13 +124,15 @@ class CurationFind(val nodes: ConstellationNodes) {
             }
         }
         val idf = idf()
-        val rows = found.map { it to score(it, idf) }.sortedByDescending { it.second }.take(limit).map { (l, weight) ->
+        val ranked = found.map { it to score(it, idf) }.sortedByDescending { it.second } +
+            if (found.size < limit) near.map { it to score(it, idf) }.sortedByDescending { it.second }.take(limit - found.size) else emptyList()
+        val rows = ranked.take(limit).map { (l, weight) ->
             linkedMapOf("kind" to l.kind, "book" to l.book, "section" to l.section.takeIf { it >= 0 }, "heading" to l.heading,
                 "text" to snippet(l.text, l.at), "ring" to (l.concept?.takeIf { LcncTrail.live.known(it) } ?: l.ring),
-                "score" to (weight * 1000).roundToLong() / 1000.0)
+                "score" to (weight * 1000).roundToLong() / 1000.0, "matched" to words.indices.count { l.tf[it] > 0 })
         }
         return linkedMapOf("q" to q, "words" to words, "depth" to depth, "books" to names.size, "read" to read,
-            "found" to found.size, "readings" to opened, "rows" to rows)
+            "found" to found.size, "near" to near.size, "readings" to opened, "rows" to rows)
     }
 
     /**

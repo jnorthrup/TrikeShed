@@ -241,7 +241,8 @@ object OroborosDaemon {
             ForgeCliArgs.Flag(name = "--once") { _, i -> watch = false; i + 1 },
             ForgeCliArgs.Flag(name = "--watch") { _, i -> watch = true; i + 1 },
             ForgeCliArgs.Flag(name = "--airgap") { _, i -> airgap = true; i + 1 },
-            // Consumed by mainImpl via the raw args (P2 belief-bag wiring); registered so the parser accepts it.
+            // The belief bag is always on. Accepted and ignored: a flag the parser does not know is read as the forgeHome positional,
+            // so a launch line that still carries --belief-bag must not boot the daemon on a forge home of that name.
             ForgeCliArgs.Flag(name = "--belief-bag") { _, i -> i + 1 },
             ForgeCliArgs.Flag(name = "--project", withValue = true) { a, i -> projects.add(a[i]); i + 1 },
             ForgeCliArgs.Flag(name = "--module", withValue = true) { a, i -> modules.add(a[i]); i + 1 },
@@ -1159,11 +1160,9 @@ object OroborosDaemon {
         )
 
         // ── BeliefBagElement: the daemon-owned NarseseBag (AIKR belief bound) ──
-        // Flagged (--belief-bag / TRIKESHED_BELIEF_BAG=1) while phases P3..P8 land.
         // Evidence spills to the SAME forge-home CAS the store uses; the WAL rides
         // .oroboros (a ForgeHome-reserved prefix). DecayTick = daily curation pulse.
-        val beliefBagEnabled = "--belief-bag" in args || HostSystem.getenv("TRIKESHED_BELIEF_BAG") == "1"
-        val beliefBag: borg.trikeshed.narsese.BeliefBagElement? = if (beliefBagEnabled) {
+        val beliefBag: borg.trikeshed.narsese.BeliefBagElement = run {
             val walDir = File(Files.resolvePath(forgeHome, ".oroboros")).apply { mkdirs() }
             val bag = borg.trikeshed.narsese.BeliefBagElement(
                 capacity = 4096,
@@ -1182,7 +1181,7 @@ object OroborosDaemon {
             }
             HostSystem.err("[OROBOROS] BeliefBag open — ${bag.size} beliefs (capacity 4096, WAL ${walDir}/belief.wal)")
             bag
-        } else null
+        }
 
         // The NARS curation loop, closed: review (induction) + render (bounded MEMORY
         // file, forge-homed — the ~/.hermes swap stays an explicit later step) + the
@@ -1265,7 +1264,7 @@ object OroborosDaemon {
         // ── CausalityReteElement + CuratorImpulseElement: the LIVE rete over the
         // bag (eternal truths at discounted support, minimum-understanding floor)
         // and the curator-impulse teaching recipient (hindsight replay → SUMO/KIF
-        // banked knowledge → bag signals). Both ride the belief-bag flag; rules
+        // banked knowledge → bag signals). Both ride the belief bag; rules
         // and impulses are fed by callers (forge routes / curation pulses).
         val causalityRete: borg.trikeshed.narsese.CausalityReteElement? = beliefBag?.let { bag ->
             val r = borg.trikeshed.narsese.CausalityReteElement(
@@ -2597,22 +2596,6 @@ object OroborosDaemon {
             )
             moduleContext.lcncRunners["nal.rules.fromKg"] = borg.trikeshed.narsese.RuleNodes.rulesFromKgRunner(liveRete)
         }
-        // Bag-off honesty: these contracts ship unconditionally, so with the
-        // bag flagged off the canvas still gets a value naming the flag — not
-        // a 404. KanbanModule's own bag-gated pair is stubbed here too (its
-        // attach only registers them when ctx.beliefBag is live).
-        if (beliefBag == null) {
-            val bagGated = listOf(
-                "read.construct", "nal.mint", "nal.decay", "nal.recall", "skill.decay",
-                "nal.attend", "nal.reinforce", "nal.rule.admit", "nal.rules.fromKg",
-                "beliefs.introspect", "beliefs.resonate", "beliefs.review", "nars.seat",
-                "state.freeze", "state.thaw", "kanban.attention", "kanban.drift", "kanban.review",
-            )
-            val bagOff = borg.trikeshed.lcnc.LcncNodeRunner { _, _ ->
-                mapOf("error" to "belief bag disabled (--belief-bag)")
-            }
-            for (type in bagGated) moduleContext.lcncRunners[type] = bagOff
-        }
         // ── Legal domain nodes: legal.ingest, legal.evidence ────────────
         moduleContext.lcncRunners["legal.ingest"] = borg.trikeshed.narsese.LegalNodes.ingestRunner(
             curate = { moduleContext.lcncRunners[borg.trikeshed.lcnc.DocumentCurationLegos.CURATE] },
@@ -3157,7 +3140,6 @@ changing any of them means stopping and starting the daemon.
   --module M               repeatable
   --mux-pool SPEC          repeatable: pool=capacity:key:<id> or pool=capacity:endpoint:<URL without trailing slash>
                            bindings with the same pool share its concurrency cap in this daemon
-  --belief-bag             enable the belief bag the Curate page needs (or TRIKESHED_BELIEF_BAG=1)
   --no-hotswap             launcher flag: start without the hotswap agent (also OROBOROS_HOTSWAP=0)
   --hermes-console         boot the GraalPy Hermes VM panel (xterm-256color) at startup instead of on demand
   --hermes-native-worker   OWN-trust native Hermes worker (not a sandbox; incompatible with --airgap)

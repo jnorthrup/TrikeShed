@@ -1,0 +1,16 @@
+# Causality scenario, Coinbase User Agreement. Inputs a person states; the prover decides none of them is true.
+# t= is a time (days); `>` is an ALLEGED causal link (the claim under test); `? why` tests it.
++ nom delays in processing transactions @0.95 t=2
++ nom any losses @0.9 t=3
+- event register user _
++ event retain coinbase _ t=1
+> event retain coinbase _ => nom customer exposure to fraud @0.7
+
+? why nom any losses
+? liable coinbase nom any losses
+? deon user register
+? deon coinbase provide
+? deon coinbase liable
+
+# breach by the user, and what it is derived from
+? event breach user register

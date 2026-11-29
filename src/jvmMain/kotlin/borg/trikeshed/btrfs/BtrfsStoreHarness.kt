@@ -9,7 +9,7 @@ import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
-import java.security.MessageDigest
+import borg.trikeshed.job.sha256
 import java.util.Random
 import kotlin.system.exitProcess
 
@@ -85,7 +85,7 @@ object JvmFilesystemTypeProbe : FilesystemTypeProbe {
 }
 
 private fun sha256Hex(bytes: ByteArray): String =
-    MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    sha256(bytes).joinToString("") { "%02x".format(it) }
 
 private var step = 0
 private fun say(msg: String) {

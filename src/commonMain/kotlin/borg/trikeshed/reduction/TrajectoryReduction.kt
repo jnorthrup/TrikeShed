@@ -4,7 +4,7 @@ import borg.trikeshed.job.JobSnapshot
 import borg.trikeshed.kanban.SessionCause
 import borg.trikeshed.lib.Series
 import borg.trikeshed.lib.emptySeriesOf
-import borg.trikeshed.ws.Sha1Common
+import borg.trikeshed.torrent.Sha1
 import borg.trikeshed.lib.j
 import borg.trikeshed.lib.α
 import borg.trikeshed.lib.size
@@ -75,7 +75,7 @@ class TrajectoryReduction : LcncReduction<String, SessionCause, TrajectoryOutcom
         override val extractor = KeyExtractor<Any, String> { input ->
             val payload = (input as TrajectoryCarrier).payload
             val text = payload.title + payload.headSha
-            val hashBytes = Sha1Common.hash(text.encodeToByteArray())
+            val hashBytes = Sha1.digest(text.encodeToByteArray())
             hashBytes.joinToString("") { it.toUByte().toString(16).padStart(2, '0') }.take(12)
         }
         override val hierarchy = object : KeyHierarchy<String> {

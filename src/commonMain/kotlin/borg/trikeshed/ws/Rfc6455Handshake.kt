@@ -1,6 +1,7 @@
 package borg.trikeshed.ws
 
 import borg.trikeshed.lib.*
+import borg.trikeshed.torrent.Sha1
 
 /**
  * RFC 6455 WebSocket opening handshake — commonMain.
@@ -47,7 +48,7 @@ object Rfc6455Handshake {
      *
      * `accept = base64(SHA-1(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"))`
      *
-     * The SHA-1 hashing is delegated to the platform via [sha1].
+     * The SHA-1 hashing is [sha1].
      */
     fun computeAccept(key: String): String {
         val input = (key + MAGIC_GUID).encodeToByteArray()
@@ -55,14 +56,8 @@ object Rfc6455Handshake {
         return hash.encodeBase64()
     }
 
-    /**
-     * SHA-1 hash — expect/actual for platform crypto.
-     */
-    fun sha1(input: ByteArray): ByteArray {
-        // Simple SHA-1 implementation in commonMain (RFC 3174).
-        // For production, override with platform-native (JCE, Web Crypto, OpenSSL).
-        return Sha1Common.hash(input)
-    }
+    /** SHA-1 of [input], the one [Sha1] of every target. */
+    fun sha1(input: ByteArray): ByteArray = Sha1.digest(input)
 
     /**
      * Build a client WebSocket upgrade HTTP request string.
@@ -219,83 +214,4 @@ private fun String.decodeBase64(): ByteArray? {
         i += 4
     }
     return result.toByteArray()
-}
-
-// ── SHA-1 (RFC 3174) commonMain reference implementation ─────────
-
-/**
- * Pure-Kotlin SHA-1 hash — commonMain compatible, no platform dependencies.
- *
- * For production use on JVM, swap with `java.security.MessageDigest`.
- * For JS/WASM, swap with `crypto.subtle.digest("SHA-1", ...)`.
- * This reference implementation guarantees the TDD contract is testable
- * on all platforms without require-external-crypto flags.
- */
-internal object Sha1Common {
-    fun hash(input: ByteArray): ByteArray {
-        // Padding
-        val msgLen = input.size.toLong() * 8
-        val remainder = (input.size + 1) % 64
-        val padLen = if (remainder <= 56) 56 - remainder else 120 - remainder
-        val padded = ByteArray(input.size + 1 + padLen + 8)
-        input.copyInto(padded, 0, 0, input.size)
-        padded[input.size] = 0x80.toByte()
-
-        // Append message length in bits (big-endian)
-        for (i in 0..7) {
-            padded[padded.size - 1 - i] = ((msgLen ushr (i * 8)) and 0xFF).toByte()
-        }
-
-        // Initialize hash values
-        var h0 = 0x67452301
-        var h1 = 0xEFCDAB89.toInt()
-        var h2 = 0x98BADCFE.toInt()
-        var h3 = 0x10325476
-        var h4 = 0xC3D2E1F0.toInt()
-
-        // Process each 512-bit chunk
-        val w = IntArray(80)
-        var chunk = 0
-        while (chunk < padded.size) {
-            // Fill w[0..15] from chunk
-            for (j in 0..15) {
-                val offset = chunk + (j * 4)
-                w[j] = ((padded[offset].toInt() and 0xFF) shl 24) or
-                    ((padded[offset + 1].toInt() and 0xFF) shl 16) or
-                    ((padded[offset + 2].toInt() and 0xFF) shl 8) or
-                    (padded[offset + 3].toInt() and 0xFF)
-            }
-            // Extend w[16..79]
-            for (j in 16..79) {
-                val t = w[j - 3] xor w[j - 8] xor w[j - 14] xor w[j - 16]
-                w[j] = (t shl 1) or (t ushr 31)
-            }
-
-            var a = h0; var b = h1; var c = h2; var d = h3; var e = h4
-
-            for (j in 0..79) {
-                val f: Int; val k: Int
-                when (j) {
-                    in 0..19 -> { f = (b and c) or (b.inv() and d); k = 0x5A827999 }
-                    in 20..39 -> { f = b xor c xor d; k = 0x6ED9EBA1 }
-                    in 40..59 -> { f = (b and c) or (b and d) or (c and d); k = 0x8F1BBCDC.toInt() }
-                    else -> { f = b xor c xor d; k = 0xCA62C1D6.toInt() }
-                }
-                val temp = ((a shl 5) or (a ushr 27)) + f + e + k + w[j]
-                e = d; d = c; c = (b shl 30) or (b ushr 2); b = a; a = temp
-            }
-
-            h0 += a; h1 += b; h2 += c; h3 += d; h4 += e
-            chunk += 64
-        }
-
-        // Output as big-endian bytes
-        return byteArrayOf(
-            (h0 ushr 24).toByte(), (h0 ushr 16).toByte(), (h0 ushr 8).toByte(), h0.toByte(),
-            (h1 ushr 24).toByte(), (h1 ushr 16).toByte(), (h1 ushr 8).toByte(), h1.toByte(),
-            (h2 ushr 24).toByte(), (h2 ushr 16).toByte(), (h2 ushr 8).toByte(), h2.toByte(),
-            (h3 ushr 24).toByte(), (h3 ushr 16).toByte(), (h3 ushr 8).toByte(), h3.toByte(),
-            (h4 ushr 24).toByte(), (h4 ushr 16).toByte(), (h4 ushr 8).toByte(), h4.toByte(),
-        )
-    }
 }

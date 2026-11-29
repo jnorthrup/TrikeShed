@@ -3,7 +3,7 @@ package borg.trikeshed.btrfs
 import borg.trikeshed.userspace.nio.file.spi.FileOperations
 import borg.trikeshed.userspace.nio.file.spi.fileIoContext
 import borg.trikeshed.userspace.nio.spi.NioSupervisor
-import java.security.SecureRandom
+import borg.trikeshed.userspace.nio.platform.spi.platformGetRandom
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.runBlocking
@@ -28,7 +28,7 @@ object BtrfsCli {
                             println(BtrfsTool.run(this, files, arguments.toList()) { fs, path, library ->
                                 BtrfsMacFuseMount.requireHost()
                                 val root = withContext(fileIoContext) { files.canonicalPath(arguments[1]) }
-                                val random = ByteArray(32).also(SecureRandom()::nextBytes)
+                                val random = ByteArray(32).also(::platformGetRandom)
                                 val token = random.joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
                                 val control = BtrfsMountControl.open(this, token) { command ->
                                     BtrfsTool.runMounted(this, files, root, fs, command)

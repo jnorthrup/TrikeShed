@@ -12,7 +12,7 @@ import borg.trikeshed.vm.Teleported
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import java.security.MessageDigest
+import borg.trikeshed.job.sha256
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -81,7 +81,7 @@ class PiModelPort(
             }
             val source = requireNotNull(javaClass.getResourceAsStream("/pi-core/pi-core-model.js"))
                 .bufferedReader().use { it.readText() }
-            val sha = MessageDigest.getInstance("SHA-256").digest(source.encodeToByteArray()).joinToString("") { "%02x".format(it) }
+            val sha = sha256(source.encodeToByteArray()).joinToString("") { "%02x".format(it) }
             check(sha == BUNDLE_SHA256) { "Pi core bundle hash mismatch" }
             guest.eval(source, "pi-core-model.js")
             val tools = BREADCRUMB_TOOLS.view.map { tool ->

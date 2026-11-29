@@ -3,8 +3,7 @@ package borg.trikeshed.job
 /**
  * Pure Kotlin SHA-256 implementation — FIPS 180-4.
  *
- * Used by JS and Wasm targets where java.security.MessageDigest is unavailable.
- * The JVM target uses java.security.MessageDigest directly (see Sha256.kt jvmMain).
+ * The one SHA-256 of every target; [sha256] and [Sha256] run over it.
  */
 internal object Sha256Pure {
 

@@ -8,7 +8,7 @@ import borg.trikeshed.userspace.nio.file.spi.JvmFileOperations
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
-import java.security.MessageDigest
+import borg.trikeshed.job.sha256
 import kotlin.system.exitProcess
 
 /**
@@ -39,7 +39,7 @@ private fun vsay(msg: String) {
 }
 
 private fun hex256(bytes: ByteArray): String =
-    MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    sha256(bytes).joinToString("") { "%02x".format(it) }
 
 /** The current and legacy layouts both belong to the stored blob set. */
 private fun countingRuleBlobSet(casRoot: Path): List<Path> {

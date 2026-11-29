@@ -5,6 +5,7 @@ import borg.trikeshed.job.ContentId
 import borg.trikeshed.kanban.JvmTikaIngestAdapter
 import borg.trikeshed.narsese.BeliefBagElement
 import borg.trikeshed.util.io.ContentTypes
+import borg.trikeshed.util.toLowerHex
 import borg.trikeshed.lib.get
 import borg.trikeshed.lib.size
 import borg.trikeshed.lcnc.ProjectNodes
@@ -309,7 +310,7 @@ class ProjectMiner(
     }
 
     private fun sourceDigest(file: File): String {
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val digest = borg.trikeshed.job.Sha256()
         file.inputStream().use { input ->
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
             while (true) {
@@ -318,7 +319,7 @@ class ProjectMiner(
                 digest.update(buffer, 0, count)
             }
         }
-        return "sha256:" + java.util.HexFormat.of().formatHex(digest.digest())
+        return "sha256:" + digest.digest().toLowerHex()
     }
 
     /** Parse an owned, digest-checked snapshot; publish its source/text association last. */

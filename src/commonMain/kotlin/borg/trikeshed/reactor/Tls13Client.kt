@@ -261,13 +261,6 @@ class Tls13Client(
 
         /** TLSPlaintext; [version] is 0x0301 for an initial ClientHello (5.1). */
         fun record(type: Int, fragment: ByteArray, version: Int = 0x0303) = byteArrayOf(type.toByte(), (version shr 8).toByte(), version.toByte()) + u16(fragment.size) + fragment
-
-        fun constantTimeEquals(a: ByteArray, b: ByteArray): Boolean {
-            if (a.size != b.size) return false
-            var difference = 0
-            for (i in a.indices) difference = difference or (a[i].toInt() xor b[i].toInt())
-            return difference == 0
-        }
     }
 
     var state = State.START

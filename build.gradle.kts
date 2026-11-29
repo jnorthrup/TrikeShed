@@ -1104,6 +1104,13 @@ fun org.gradle.api.tasks.JavaExec.useOroborosDaemon() {
         jvmArgs("-agentlib:jdwp=transport=dt_socket,server=y,suspend=$suspend,address=*:$port")
     }
     standardInput = System.`in`
+    // The daemon ends by signal (Ctrl-C, SIGTERM), and a JVM that a signal ended exits with 128 + the signal: 130 and 143 are a stop, not a failed build.
+    isIgnoreExitValue = true
+    doLast {
+        val status = (this as JavaExec).executionResult.get().exitValue
+        logger.lifecycle("OroborosDaemon stopped, exit status $status")
+        if (status != 0 && status != 130 && status != 143) throw GradleException("OroborosDaemon exited with status $status")
+    }
 }
 
 tasks.register<JavaExec>("runOroborosDaemon") {
@@ -1112,8 +1119,10 @@ tasks.register<JavaExec>("runOroborosDaemon") {
 }
 
 // The same launch on the HotSpot AOT cache build/staging/oroboros.aot (JEP 483/514). With no cache, or one older
-// than a classpath jar, the run trains: the JVM writes the cache as the daemon exits (Ctrl-C included), and the
-// next run starts from it.
+// than a classpath jar, the run trains, and the JVM writes the cache when the daemon exits (Ctrl-C or SIGTERM: a few
+// seconds of assembly) or at once on `jcmd <pid> AOT.end_recording`, which leaves the daemon serving. The next run
+// starts from the cache. The cache is tied to the jars it was trained on: a rebuilt jar, or a restage (stageDaemonLib
+// stamps every staged jar anew whenever one input changes), makes it stale and the run trains again.
 tasks.register<JavaExec>("runOroborosDaemonAot") {
     description = "runOroborosDaemon on the AOT cache build/staging/oroboros.aot; a missing or stale cache is trained by the run."
     useOroborosDaemon()
@@ -1121,9 +1130,12 @@ tasks.register<JavaExec>("runOroborosDaemonAot") {
     doFirst {
         val run = this as JavaExec
         val aot = cache.get().asFile
-        if (aot.isFile && run.classpath.all { it.lastModified() < aot.lastModified() }) run.jvmArgs("-XX:AOTCache=$aot")
-        else {
+        if (aot.isFile && run.classpath.all { it.lastModified() < aot.lastModified() }) {
+            run.logger.lifecycle("oroboros AOT: starting from $aot")
+            run.jvmArgs("-XX:AOTCache=$aot")
+        } else {
             aot.delete()
+            run.logger.lifecycle("oroboros AOT: no fresh cache, training; stop the daemon, or jcmd <pid> AOT.end_recording, to write $aot")
             run.jvmArgs("-XX:AOTCacheOutput=$aot")
         }
     }
