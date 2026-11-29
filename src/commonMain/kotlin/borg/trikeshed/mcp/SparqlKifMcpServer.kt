@@ -17,6 +17,7 @@ import borg.trikeshed.rdf.SparqlQuery
 import borg.trikeshed.rdf.SparqlResults
 import borg.trikeshed.rdf.TurtleRdf
 import borg.trikeshed.dag.DagBitTreeSkeleton
+import borg.trikeshed.parse.jsonOf
 
 /**
  * Sparql + KIF MCP solver — LLM accompaniment for skills.
@@ -105,12 +106,12 @@ class SparqlKifMcpServer(
         "ontology.sumo" -> {
             val term = args["term"] ?: return err("term required")
             val cat = SumoOntology.resolveKifToken(term)
-            if (cat == null) """{"error":"unknown sumo term $term"}""" else """{"kifName":"${cat.kifName}","doc":"${cat.doc}"}"""
+            if (cat == null) err("unknown sumo term $term") else """{"kifName":${jsonStr(cat.kifName)},"doc":${jsonStr(cat.doc)}}"""
         }
         "ontology.cyc" -> {
             val c = args["constant"] ?: return err("constant required")
             val cc = OpenCycOntology.resolve(c)
-            if (cc == null) """{"error":"unknown cyc constant $c"}""" else """{"cyclName":"${cc.cyclName}","doc":"${cc.doc}","sumoEq":"${cc.sumoEq?.kifName}"}"""
+            if (cc == null) err("unknown cyc constant $c") else """{"cyclName":${jsonStr(cc.cyclName)},"doc":${jsonStr(cc.doc)},"sumoEq":${jsonOf(cc.sumoEq?.kifName)}}"""
         }
         else -> err("unknown tool $name")
     }
@@ -156,7 +157,7 @@ class SparqlKifMcpServer(
                 val newVersion = args["version"] ?: "v${borg.trikeshed.cursor.currentTimeMillis()}"
                 val next = skel.fillAll(entries, newVersion)
                 dagSkeletons[dagId] = next
-                """{"ok":true,"version":"$newVersion","filled":${next.size}}"""
+                """{"ok":true,"version":${jsonStr(newVersion)},"filled":${next.size}}"""
             }
             "get" -> {
                 val skel = dagSkeletons[dagId] ?: return err("no skeleton $dagId")
@@ -165,7 +166,7 @@ class SparqlKifMcpServer(
                     val pos = posStr.toIntOrNull() ?: return err("bad pos")
                     """{"pos":$pos,"filled":${skel.isFilled(pos)},"payload":${jsonStr(skel.payloadAt(pos)?.toString() ?: "")}}"""
                 } else {
-                    """{"dagId":"$dagId","depth":${skel.depth},"capacity":${skel.capacity},"size":${skel.size},"version":"${skel.version}","holes":${skel.holes().let { (0 until it.size).joinToString(",", "[", "]") { idx -> it[idx].toString() } }}}"""
+                    """{"dagId":${jsonStr(dagId)},"depth":${skel.depth},"capacity":${skel.capacity},"size":${skel.size},"version":${jsonStr(skel.version)},"holes":${skel.holes().let { (0 until it.size).joinToString(",", "[", "]") { idx -> it[idx].toString() } }}}"""
                 }
             }
             "turtle" -> {
@@ -181,7 +182,7 @@ class SparqlKifMcpServer(
     }
 
     private fun err(msg: String): String = """{"error":${jsonStr(msg)}}"""
-    private fun jsonStr(s: String): String = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\""
+    private fun jsonStr(s: String): String = jsonOf(s)
     private fun rowsToJson(rows: List<Map<String, String>>): String = buildString {
         append("[")
         rows.forEachIndexed { i, m ->

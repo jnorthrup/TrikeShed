@@ -1,6 +1,7 @@
 package borg.trikeshed.modelmux
 
 import borg.trikeshed.agent.modelmux.defaultSecureIdGenerator
+import borg.trikeshed.parse.jsonOf
 import kotlin.jvm.JvmOverloads
 
 data class ModelResponse @JvmOverloads constructor(
@@ -43,8 +44,7 @@ data class ModelResponseReceipt(
     val capturedAt: Long,                  // epoch ms when the receipt was minted
 ) {
     fun toJsonLine(): String {
-        fun esc(s: String?): String =
-            s?.replace("\\", "\\\\")?.replace("\"", "\\\"")?.replace("\n", "\\n") ?: ""
+        fun esc(s: String?): String = s?.let { jsonOf(it).removeSurrounding("\"") } ?: ""
         return buildString {
             append('{')
             append("\"receiptId\":\"").append(esc(receiptId)).append('"')

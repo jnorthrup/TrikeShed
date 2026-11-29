@@ -14,6 +14,7 @@ import borg.trikeshed.userspace.reactor.MuxReactorElement
 import borg.trikeshed.userspace.reactor.CacheLookup
 import borg.trikeshed.modelmux.ModelResponseReceipt
 import borg.trikeshed.parse.confix.*
+import borg.trikeshed.parse.jsonOf
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlin.uuid.ExperimentalUuidApi
@@ -963,8 +964,7 @@ class ModelMux internal constructor(
         return match.size j { i -> cards[match[i]] }
     }
 
-    private fun jsonStr(s: String): String = "\"" +
-        s.replace("\\","\\\\").replace("\"","\\\"").replace("\n","\\n") + "\""
+    private fun jsonStr(s: String): String = jsonOf(s)
 
     private fun parseEmbeddings(json: String, texts: Series<String>): Series<Join<String, Series<Double>>> {
         val results = mutableListOf<Join<String, Series<Double>>>()

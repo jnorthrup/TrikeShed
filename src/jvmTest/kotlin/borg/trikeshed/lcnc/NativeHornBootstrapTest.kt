@@ -33,10 +33,14 @@ class NativeHornBootstrapTest {
     @Test fun operatorConfigurationFailsClosedBeforeOpeningNativeCode(): Unit = runBlocking {
         val memory = InMemoryFileOperations()
         var read = false
-        val files = object : FileOperations by memory {
+        val files = object : FileOperations by memory, BoundedFileReader {
             override fun readAllBytes(filename: String): ByteArray {
                 read = true
                 return memory.readAllBytes(filename)
+            }
+            override fun readBounded(path: String, maxBytes: Int): ByteArray {
+                read = true
+                return memory.readAllBytes(path)
             }
         }
         assertNull(OroborosLcncWiring.nativeHorn(files, null))

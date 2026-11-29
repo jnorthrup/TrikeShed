@@ -32,6 +32,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 
 from .frames import NEGATORS, OBJECTS, Sentence
+from .infer import DEONTIC
 
 LEXICAL, EXPLICIT, AMBIGUOUS = 0.9, 0.8, 0.5
 LEVELS = {LEXICAL: 'lexical', EXPLICIT: 'explicit', AMBIGUOUS: 'ambiguous'}
@@ -514,6 +515,10 @@ class Extractor:
                     unresolved.append('modal-reading-not-selected')
                 elif base == AMBIGUOUS:
                     unresolved.append('modal-reading-by-rule:' + (inf.get('readingRule') or 'unselected'))
+                elif f['passive'] and not bearer:
+                    # one reading, so no rule chose it and the tag above is not emitted: name the cause of the open bearer
+                    # (the missing agent; whether the patient subject is explicit or inherited does not change it)
+                    unresolved.append('bearer-unexpressed:agentless-passive')
                 name = reading.upper() if reading else 'MODAL'
                 self.at[v]['modal'] = self.emit(
                     'modal', name, f'aux({s.low(m)})+{s.rel(v)}', base, [m], m, [s.edge(m)], [top], roles,
@@ -526,15 +531,17 @@ class Extractor:
                 relation, attribute, negation = MODAL_SUMO.get(reading, (None, None, None))
                 top = self.clause('norm', p)
                 action = (f.get('complement') or {}).get('node')
-                roles = {'predicate': True, 'bearer': bool(f['subjects']) and top['subjectExplicit'],
+                unexpressed = reading in DEONTIC and inf.get('readingRule') == 'non-agent-subject-of-passive-norm'   # infer.py: who must act is not said
+                roles = {'predicate': True, 'bearer': bool(f['subjects']) and top['subjectExplicit'] and not unexpressed,
                          'action': action is not None}
                 checks = self.relation_check(relation, attribute) + self.frame_checks(inf) + \
                     ([self.formula_check(action['id'])] if action else [])
-                form = modal_form(reading, relation, attribute, negation, ', '.join(top['subjects']) or '?',
+                form = modal_form(reading, relation, attribute, negation, '?' if unexpressed else ', '.join(top['subjects']) or '?',
                                   '<%s>' % (action['lemma'] if action else '?'))
                 self.emit('modal', reading.upper(), f'norm-predicate({s.low(p)})', EXPLICIT, [p], p, [s.edge(p)], [top],
                           roles, relation, checks, form, '%s [%s]' % (reading.upper(), top['quote']),
-                          [u for u in f['unresolved'] if u.startswith('subject-inherited')], head=p, reading=reading)
+                          [u for u in f['unresolved'] if u.startswith('subject-inherited')] +
+                          (['bearer-unexpressed:' + inf['readingRule']] if unexpressed else []), head=p, reading=reading)
 
     def negations(self):
         s = self.s

@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 from legalframes import frames as fr  # noqa: E402
 from legalframes.infer import Context, Definitions, Typer, infer_frame  # noqa: E402
-from legalframes.sumo import Sumo, read_forms  # noqa: E402
+from legalframes.sumo import Sumo, pin_lines, read_forms  # noqa: E402
 from legalframes.text import line_blocks, paragraph_blocks, parse_view, utf16_offsets, view_to_source  # noqa: E402
 
 KIF = '''
@@ -289,5 +289,63 @@ class FrameAndInferenceTests(unittest.TestCase):
         self.assertEqual(modal['reading'], 'constitutive')
 
 
+def words_of(text, rows):
+    """rows: (token, lemma, upos, xpos, head, deprel); offsets are found left to right in the sentence."""
+    at, out = 0, []
+    for i, (tok, lemma, upos, xpos, head, deprel) in enumerate(rows, 1):
+        at = text.index(tok, at)
+        out.append(word(i, tok, lemma, upos, xpos, head, deprel, at))
+        at += len(tok)
+    return out
+
+
+class DefinitionAdmissionTests(unittest.TestCase):
+    """An indefinite copular clause defines its subject for the sources that follow (README: kind statute); a clause whose
+    predicate a preposition or a subordinator introduces says where or why, not what the subject is."""
+
+    def table(self, text, rows, kind='statute'):
+        fs = fr.frames(sentence(text, words_of(text, rows)), text)
+        defs = Definitions()
+        defs.add({'id': 'src', 'kind': kind}, fs)
+        return defs.terms
+
+    def test_an_indefinite_copular_clause_defines_its_subject(self):
+        terms = self.table('A trust is a duty.', [
+            ('A', 'a', 'DET', 'DT', 2, 'det'), ('trust', 'trust', 'NOUN', 'NN', 5, 'nsubj'), ('is', 'be', 'AUX', 'VBZ', 5, 'cop'),
+            ('a', 'a', 'DET', 'DT', 5, 'det'), ('duty', 'duty', 'NOUN', 'NN', 0, 'root'), ('.', '.', 'PUNCT', '.', 5, 'punct')])
+        self.assertEqual((terms['trust']['rule'], terms['trust']['genus'][0]['quote']), ('definitional-copular', 'a duty'))
+
+    def test_a_predicate_a_preposition_introduces_defines_nothing(self):
+        # Riggs v. Palmer, "a thing which is within the intention of the makers": the retained enproof run typed `thing` as the intention
+        terms = self.table('A dispute is within the jurisdiction.', [
+            ('A', 'a', 'DET', 'DT', 2, 'det'), ('dispute', 'dispute', 'NOUN', 'NN', 6, 'nsubj'), ('is', 'be', 'AUX', 'VBZ', 6, 'cop'),
+            ('within', 'within', 'ADP', 'IN', 6, 'case'), ('the', 'the', 'DET', 'DT', 6, 'det'),
+            ('jurisdiction', 'jurisdiction', 'NOUN', 'NN', 0, 'root'), ('.', '.', 'PUNCT', '.', 6, 'punct')])
+        self.assertEqual(terms, {})
+
+    def test_a_predicate_a_subordinator_introduces_defines_nothing(self):
+        terms = self.table('Because a lien is a right.', [
+            ('Because', 'because', 'SCONJ', 'IN', 6, 'mark'), ('a', 'a', 'DET', 'DT', 3, 'det'), ('lien', 'lien', 'NOUN', 'NN', 6, 'nsubj'),
+            ('is', 'be', 'AUX', 'VBZ', 6, 'cop'), ('a', 'a', 'DET', 'DT', 6, 'det'), ('right', 'right', 'NOUN', 'NN', 0, 'root'),
+            ('.', '.', 'PUNCT', '.', 6, 'punct')])
+        self.assertEqual(terms, {})
+
+
 if __name__ == '__main__':
     unittest.main()
+
+
+class PinRecordTests(unittest.TestCase):
+    """A summary names the SUMO selection it read; the pin record must hold every line, not its first twelve."""
+
+    def test_every_line_of_the_pin_file_is_recorded(self):
+        header = ['# ref = 25bb366fdffd8769e741d2e22f215c2785bddce1', '# files = 30', '# <sha256>  <path-in-repo>']
+        files = ['%064x  Dir%02d/File%02d.kif' % (i, i, i) for i in range(30)]
+        with tempfile.TemporaryDirectory() as root:
+            with open(os.path.join(root, 'corpus.pins'), 'w') as f:
+                f.write('\n'.join(header + files) + '\n')
+            self.assertEqual(pin_lines(root), header + files)
+
+    def test_a_root_without_pins_records_none(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.assertIsNone(pin_lines(root))

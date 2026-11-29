@@ -157,10 +157,11 @@ object KgNalBridge {
      * an unrecognized format returns no rules.
      */
     fun bridgeToRules(text: String, confidence: Float = 0.9f): Series<EternalRule> {
-        val triplets = when (sniff(text)) {
+        val triplets = when (val format = sniff(text)) {
             KgFormat.KIF -> parseKif(text, confidence)
             KgFormat.TURTLE, KgFormat.N_TRIPLES -> parseTurtle(text, confidence)
-            else -> return emptySeriesOf()
+            null -> return emptySeriesOf()
+            else -> throw IllegalArgumentException("KG format ${format.name} is recognized but has no bridge to NAL")
         }
         return tripletsToEternalRules(triplets)
     }
@@ -209,7 +210,11 @@ object KgNalBridge {
 
     // ── format sniff ──────────────────────────────────────────────────
 
-    fun sniff(text: String): KgFormat? {
+    /** A decoder that keeps the UTF-8 byte order mark leaves it first in the string: it names the encoding and is not content. */
+    private const val BYTE_ORDER_MARK = "\uFEFF"
+
+    fun sniff(raw: String): KgFormat? {
+        val text = raw.removePrefix(BYTE_ORDER_MARK)
         // Select KIF with the same leading trivia as its tokenizer, without stripping
         // comments from the complete input subsequently parsed and retained by intake.
         val kifOffset = kifTriviaEnd(text)
@@ -260,17 +265,18 @@ object KgNalBridge {
         }
     }
 
-    /** Parse known formats completely; malformed input refuses and unknown formats return no rows. */
-    fun bridge(text: String, confidence: Float = 0.9f): List<NalMapped> = when (sniff(text)) {
+    /** Parse known formats completely; malformed input and a recognized format with no bridge refuse, and unrecognized text returns no rows. */
+    fun bridge(text: String, confidence: Float = 0.9f): List<NalMapped> = when (val format = sniff(text)) {
         KgFormat.KIF -> parseKif(text, confidence).map(::map)
         KgFormat.TURTLE, KgFormat.N_TRIPLES -> parseTurtle(text, confidence).map(::map)
-        else -> emptyList()
+        null -> emptyList()
+        else -> throw IllegalArgumentException("KG format ${format.name} is recognized but has no bridge to NAL")
     }
 
     // ── Turtle-lite ───────────────────────────────────────────────────
 
     fun parseTurtle(text: String, confidence: Float = 0.9f): List<KgTriplet> =
-        TurtleRdf.parseStrict(text).triples.map { triple ->
+        TurtleRdf.parseStrict(text.removePrefix(BYTE_ORDER_MARK)).triples.map { triple ->
             // Predicate remains its expanded IRI for copula mapping. Role terms retain their
             // RDF kind, language/datatype and lexical value in a canonical Turtle spelling.
             KgTriplet(canonicalTerm(triple.s), triple.p.iri, canonicalTerm(triple.o), confidence = confidence)
@@ -290,7 +296,7 @@ object KgNalBridge {
     fun parseKif(text: String, confidence: Float = 0.9f): List<KgTriplet> {
         // Decode/bound the COMPLETE input before returning any row. No negative/modal/conditional
         // wrapper, additional argument or malformed tail may silently become a positive triplet.
-        return KifSemantic.decodeAll(text).map { decoded ->
+        return KifSemantic.decodeAll(text.removePrefix(BYTE_ORDER_MARK)).map { decoded ->
             val predicate = decoded.formula as? KifFormula.Predicate
                 ?: throw IllegalArgumentException("Legacy KG triplets do not interpret scoped KIF formulas")
             require(predicate.arguments.size == 2 && decoded.freeVariables.isEmpty() &&

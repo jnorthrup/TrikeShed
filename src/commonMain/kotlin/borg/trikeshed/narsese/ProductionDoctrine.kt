@@ -1,8 +1,10 @@
 package borg.trikeshed.narsese
 
 import borg.trikeshed.cursor.BudgetCoord
+import borg.trikeshed.job.CanonicalCbor
 import borg.trikeshed.job.ContentId
 import borg.trikeshed.lib.Series
+import borg.trikeshed.lib._l
 import borg.trikeshed.lib.emptySeriesOf
 import borg.trikeshed.lib.get
 import borg.trikeshed.lib.j
@@ -91,7 +93,11 @@ fun HermesProductionEvent.bridgeToNal(
         confidence = if (outcomeCid == null) 0.5f else 0.9f,
     )
     val bridge = KgNalBridge.map(triplet)
-    val receiptCid = ContentId.of("${eventId.value}|kg-nal-bridge|$predicate".encodeToByteArray())
+    // The receipt names the whole crossing: one event can cross several statements under one predicate.
+    val receiptCid = ContentId.of(CanonicalCbor.encodeMap(mapOf(
+        "kind" to "kg-nal-bridge", "eventId" to eventId.value,
+        "subject" to subject, "predicate" to predicate, "object" to obj,
+    )))
     return BridgedNalSentence(
         sourceCid = sourceCid,
         sourceStatement = "($predicate $subject $obj)",
@@ -233,11 +239,17 @@ data class RuleAdmissionReceipt(
             timestampMs: Long,
         ): RuleAdmissionReceipt {
             require(independentLeafBasisCount > 0) { "law requires an independent evidence basis" }
+            require(authority != AdmissionAuthority.DECLARED_POLICY || policyCid != null) { "a declared policy names its policy" }
+            // The identity commits to every field it reports, the supporting and refuting receipts included.
             val canonical = buildString {
                 append(candidateRuleCid.value).append('|')
                 append(authority.name).append('|')
                 append(policyCid?.value ?: "").append('|')
                 append(independentLeafBasisCount).append('|')
+                for (i in 0 until supportingReceiptCids.size) append(supportingReceiptCids[i].value).append(',')
+                append('|')
+                for (i in 0 until refutingReceiptCids.size) append(refutingReceiptCids[i].value).append(',')
+                append('|')
                 append(rationale).append('|').append(timestampMs)
             }
             return RuleAdmissionReceipt(
@@ -379,6 +391,13 @@ data class ContextBundle(
             val refutation = ordered.filter { it.truthExpectation < 0.5f }.take(maxPerFront)
             val canonical = buildString {
                 for (item in ordered) append(item.candidateCid.value).append(':').append(item.finalScore).append(';')
+                // The identity commits to the context the bundle carries, not only to how its candidates scored.
+                for ((tag, carried) in _l['r' j applicableRuleCids, 'c' j causalRecordCids,
+                    'u' j unresolvedContradictionCids, 'd' j derivationReceiptCids]) {
+                    append(tag).append('=')
+                    for (i in 0 until carried.size) append(carried[i].value).append(',')
+                    append(';')
+                }
                 append(createdAtMs)
             }
             return ContextBundle(

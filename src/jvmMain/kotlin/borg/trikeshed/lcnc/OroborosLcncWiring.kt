@@ -117,7 +117,7 @@ object OroborosLcncWiring {
         snapshotService.register(moduleContext)
         HostSystem.err("[OROBOROS] workspace snapshots: " + snapshotService.restore() + " in the ledger" + (snapshotService.head?.let { ", head " + it.cid.take(19) } ?: ""))
         promptStore.thaw(borg.trikeshed.lcnc.LcncPromptSeeds.all()).let { restored ->
-            HostSystem.err("[OROBOROS] prompts: $restored head(s) restored from the ledger; ${'$'}{promptStore.list().size} on the board")
+            HostSystem.err("[OROBOROS] prompts: $restored head(s) restored from the ledger; ${promptStore.list().size} on the board")
         }
         moduleContext.lcncRunners.putAll(borg.trikeshed.lcnc.ProjectNodes.registry(projectCorpus))
         moduleContext.lcncRunners.putAll(borg.trikeshed.lcnc.FinanceNodes.registry(projectCorpus))

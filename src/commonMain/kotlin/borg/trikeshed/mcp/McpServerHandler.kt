@@ -11,6 +11,7 @@ import borg.trikeshed.memory.MemoryStore
 import borg.trikeshed.memory.content
 import borg.trikeshed.memory.description
 import borg.trikeshed.memory.memoryFile
+import borg.trikeshed.parse.jsonOf
 import borg.trikeshed.agent.modelmux.acp.MemoryHarnessProfile
 import borg.trikeshed.agent.modelmux.acp.MemoryRole
 import borg.trikeshed.agent.modelmux.acp.toolNames
@@ -124,7 +125,7 @@ class McpServerHandler(
             append("{\"resources\":[")
             resources.forEachIndexed { i, res ->
                 if (i > 0) append(",")
-                append("{\"uri\":\"${res.first}\",\"description\":\"${escapeJson(res.second)}\",\"cid\":\"${res.third.value}\"}")
+                append("{\"uri\":${jsonOf(res.first)},\"description\":${jsonOf(res.second)},\"cid\":${jsonOf(res.third.value)}}")
             }
             append("]}")
         }
@@ -134,10 +135,9 @@ class McpServerHandler(
     private fun readResource(uri: String): String? {
         val file = store.get(uri) ?: return null
         return buildString {
-            append("{\"uri\":\"$uri\",")
-            append("\"description\":\"${escapeJson(file.description)}\",")
-            append("\"content\":")
-            append("\"${escapeJson(file.content.decodeToString())}\"}")
+            append("{\"uri\":${jsonOf(uri)},")
+            append("\"description\":${jsonOf(file.description)},")
+            append("\"content\":${jsonOf(file.content.decodeToString())}}")
         }
     }
 
@@ -203,18 +203,15 @@ class McpServerHandler(
         }
 
         return buildString {
-            append("{\"answer\":\"${escapeJson(answerParts.joinToString(" "))}\",")
+            append("{\"answer\":${jsonOf(answerParts.joinToString(" "))},")
             append("\"citations\":[")
             citations.forEachIndexed { i, path ->
                 if (i > 0) append(",")
-                append("\"$path\"")
+                append(jsonOf(path))
             }
             append("]}")
         }
     }
-
-    private fun escapeJson(s: String): String =
-        s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
 }
 
 /**

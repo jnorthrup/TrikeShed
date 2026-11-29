@@ -3,6 +3,8 @@ package borg.trikeshed.forge.server
 import borg.trikeshed.btrfs.BtrfsReflinkStore
 import borg.trikeshed.job.ContentId
 import borg.trikeshed.litebike.JvmKanbanServer
+import borg.trikeshed.parse.jsonOf
+import borg.trikeshed.parse.reify
 import java.nio.charset.StandardCharsets
 
 /**
@@ -58,33 +60,11 @@ class CasReflinkWire(
             return if (end <= start) ByteArray(0) else payload.copyOfRange(start, end)
         }
 
-        private fun jsonString(s: String): String = buildString {
-            append('"')
-            for (c in s) when (c) {
-                '"' -> append("\\\""); '\\' -> append("\\\\"); '\n' -> append("\\n"); '\r' -> append("\\r")
-                else -> append(c)
-            }
-            append('"')
-        }
+        private fun jsonString(s: String): String = jsonOf(s)
 
-        /** Minimal flat-JSON field read — the request bodies here are three string fields. */
-        internal fun field(body: String, name: String): String? {
-            val key = "\"$name\""
-            val at = body.indexOf(key)
-            if (at < 0) return null
-            var i = body.indexOf(':', at + key.length)
-            if (i < 0) return null
-            i++
-            while (i < body.length && body[i].isWhitespace()) i++
-            if (i >= body.length || body[i] != '"') return null
-            i++
-            val sb = StringBuilder()
-            while (i < body.length && body[i] != '"') {
-                if (body[i] == '\\' && i + 1 < body.length) { i++; sb.append(body[i]) } else sb.append(body[i])
-                i++
-            }
-            return sb.toString()
-        }
+        /** One string field of the request body, read as a JSON decoder reads it (every escape, \uXXXX included); a body that is not a JSON object has none. */
+        internal fun field(body: String, name: String): String? =
+            (runCatching { reify(body) }.getOrNull() as? Map<*, *>)?.get(name) as? String
 
         private fun query(path: String, name: String): String? =
             path.substringAfter('?', "").split('&')

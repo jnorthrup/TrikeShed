@@ -169,6 +169,69 @@ UNAVAILABLE_ROWS = [
     ('Access', 'access', 'NOUN', 'NN', 4, 'nsubj'), ('may', 'may', 'AUX', 'MD', 4, 'aux'), ('be', 'be', 'AUX', 'VB', 4, 'cop'),
     ('unavailable', 'unavailable', 'ADJ', 'JJ', 0, 'root'), ('.', '.', 'PUNCT', '.', 4, 'punct')]
 
+SUBMITTED = 'All complaints must be submitted in writing.'
+SUBMITTED_ROWS = [
+    ('All', 'all', 'DET', 'DT', 2, 'det'), ('complaints', 'complaint', 'NOUN', 'NNS', 5, 'nsubj:pass'), ('must', 'must', 'AUX', 'MD', 5, 'aux'),
+    ('be', 'be', 'AUX', 'VB', 5, 'aux:pass'), ('submitted', 'submit', 'VERB', 'VBN', 0, 'root'), ('in', 'in', 'ADP', 'IN', 7, 'case'),
+    ('writing', 'writing', 'NOUN', 'NN', 5, 'obl'), ('.', '.', 'PUNCT', '.', 5, 'punct')]
+
+SUBMITTED_BY = 'All complaints must be submitted by you.'
+SUBMITTED_BY_ROWS = [
+    ('All', 'all', 'DET', 'DT', 2, 'det'), ('complaints', 'complaint', 'NOUN', 'NNS', 5, 'nsubj:pass'), ('must', 'must', 'AUX', 'MD', 5, 'aux'),
+    ('be', 'be', 'AUX', 'VB', 5, 'aux:pass'), ('submitted', 'submit', 'VERB', 'VBN', 0, 'root'), ('by', 'by', 'ADP', 'IN', 7, 'case'),
+    ('you', 'you', 'PRON', 'PRP', 5, 'obl:agent'), ('.', '.', 'PUNCT', '.', 5, 'punct')]
+
+PROCESSED = 'Requests may be processed later.'
+PROCESSED_ROWS = [
+    ('Requests', 'request', 'NOUN', 'NNS', 4, 'nsubj:pass'), ('may', 'may', 'AUX', 'MD', 4, 'aux'), ('be', 'be', 'AUX', 'VB', 4, 'aux:pass'),
+    ('processed', 'process', 'VERB', 'VBN', 0, 'root'), ('later', 'later', 'ADV', 'RB', 4, 'advmod'), ('.', '.', 'PUNCT', '.', 4, 'punct')]
+
+REQUIRED = 'A valid email address is required.'
+REQUIRED_ROWS = [
+    ('A', 'a', 'DET', 'DT', 4, 'det'), ('valid', 'valid', 'ADJ', 'JJ', 4, 'amod'), ('email', 'email', 'NOUN', 'NN', 4, 'compound'),
+    ('address', 'address', 'NOUN', 'NN', 6, 'nsubj:pass'), ('is', 'be', 'AUX', 'VBZ', 6, 'aux:pass'), ('required', 'require', 'VERB', 'VBN', 0, 'root'),
+    ('.', '.', 'PUNCT', '.', 6, 'punct')]
+
+REQUIRED_OF_YOU = 'You are required to pay.'
+REQUIRED_OF_YOU_ROWS = [
+    ('You', 'you', 'PRON', 'PRP', 3, 'nsubj:pass'), ('are', 'be', 'AUX', 'VBP', 3, 'aux:pass'), ('required', 'require', 'VERB', 'VBN', 0, 'root'),
+    ('to', 'to', 'PART', 'TO', 5, 'mark'), ('pay', 'pay', 'VERB', 'VB', 3, 'xcomp'), ('.', '.', 'PUNCT', '.', 3, 'punct')]
+
+DEEMED = 'The notice is deemed delivered.'
+DEEMED_ROWS = [
+    ('The', 'the', 'DET', 'DT', 2, 'det'), ('notice', 'notice', 'NOUN', 'NN', 4, 'nsubj:pass'), ('is', 'be', 'AUX', 'VBZ', 4, 'aux:pass'),
+    ('deemed', 'deem', 'VERB', 'VBN', 0, 'root'), ('delivered', 'deliver', 'VERB', 'VBN', 4, 'xcomp'), ('.', '.', 'PUNCT', '.', 4, 'punct')]
+
+# a relative clause: the passive's subject is the relative pronoun, so the frame takes it from the head noun (not explicit in the clause)
+RESOLVED = 'Disputes which shall be resolved in court.'
+RESOLVED_ROWS = [
+    ('Disputes', 'dispute', 'NOUN', 'NNS', 0, 'root'), ('which', 'which', 'PRON', 'WDT', 5, 'nsubj:pass'), ('shall', 'shall', 'AUX', 'MD', 5, 'aux'),
+    ('be', 'be', 'AUX', 'VB', 5, 'aux:pass'), ('resolved', 'resolve', 'VERB', 'VBN', 1, 'acl:relcl'), ('in', 'in', 'ADP', 'IN', 7, 'case'),
+    ('court', 'court', 'NOUN', 'NN', 5, 'obl'), ('.', '.', 'PUNCT', '.', 5, 'punct')]
+
+NEEDLESS = 'You do not need to pay.'
+NEEDLESS_ROWS = [
+    ('You', 'you', 'PRON', 'PRP', 4, 'nsubj'), ('do', 'do', 'AUX', 'VBP', 4, 'aux'), ('not', 'not', 'PART', 'RB', 4, 'advmod'),
+    ('need', 'need', 'VERB', 'VB', 0, 'root'), ('to', 'to', 'PART', 'TO', 6, 'mark'), ('pay', 'pay', 'VERB', 'VB', 4, 'xcomp'),
+    ('.', '.', 'PUNCT', '.', 4, 'punct')]
+
+NEEDLESS_PASSIVE = 'The account does not need to be activated.'
+NEEDLESS_PASSIVE_ROWS = [
+    ('The', 'the', 'DET', 'DT', 2, 'det'), ('account', 'account', 'NOUN', 'NN', 5, 'nsubj'), ('does', 'do', 'AUX', 'VBZ', 5, 'aux'),
+    ('not', 'not', 'PART', 'RB', 5, 'advmod'), ('need', 'need', 'VERB', 'VB', 0, 'root'), ('to', 'to', 'PART', 'TO', 8, 'mark'),
+    ('be', 'be', 'AUX', 'VB', 8, 'aux:pass'), ('activated', 'activate', 'VERB', 'VBN', 5, 'xcomp'), ('.', '.', 'PUNCT', '.', 5, 'punct')]
+
+NEEDED = 'You need to pay.'
+NEEDED_ROWS = [
+    ('You', 'you', 'PRON', 'PRP', 2, 'nsubj'), ('need', 'need', 'VERB', 'VBP', 0, 'root'), ('to', 'to', 'PART', 'TO', 4, 'mark'),
+    ('pay', 'pay', 'VERB', 'VB', 2, 'xcomp'), ('.', '.', 'PUNCT', '.', 2, 'punct')]
+
+NOT_REQUIRED = 'You are not required to pay.'
+NOT_REQUIRED_ROWS = [
+    ('You', 'you', 'PRON', 'PRP', 4, 'nsubj:pass'), ('are', 'be', 'AUX', 'VBP', 4, 'aux:pass'), ('not', 'not', 'PART', 'RB', 4, 'advmod'),
+    ('required', 'require', 'VERB', 'VBN', 0, 'root'), ('to', 'to', 'PART', 'TO', 6, 'mark'), ('pay', 'pay', 'VERB', 'VB', 4, 'xcomp'),
+    ('.', '.', 'PUNCT', '.', 4, 'punct')]
+
 # Stanza's own attachment of “for any losses resulting from or arising out of delays”: the first preposition is
 # stranded under the first participle, and the shared oblique hangs from that participle with the second's case.
 ARISING = 'Coinbase is not liable for losses resulting from or arising out of delays.'
@@ -182,6 +245,13 @@ ARISING_ROWS = [
 
 def modal_frames(record, text, t, ctx):
     return [(f, infer_frame(f, t, ctx)) for f in fr.frames(record, text) if f['rule'] in ('modal-action', 'norm-predicate')]
+
+
+def modal_of(text, rows):
+    record = build(text, rows)
+    t, ctx = typer(), Context([])
+    found, _ = ops.extract(record, text, t, ctx, modal_frames(record, text, t, ctx))
+    return one(found, **{'class': 'modal'})
 
 
 class WeightTests(unittest.TestCase):
@@ -355,6 +425,53 @@ class ConstructionTests(unittest.TestCase):
         self.assertIn('modal-reading-not-selected', modal['unresolved'])
         self.assertEqual(modal['weights']['deterministic']['value'], 0.375)          # 0.5 x 3 of 4: no reading selected
         self.assertEqual(logic['form'], '(modal:may <unavailable access>)')
+
+    def test_an_agentless_passive_of_a_one_reading_cue_says_why_its_bearer_is_open(self):
+        modal = modal_of(SUBMITTED, SUBMITTED_ROWS)
+        self.assertEqual((modal['readings'], modal['readingRule']), (['obligation'], 'agentless-passive'))
+        self.assertEqual(modal['weights']['deterministic']['unresolvedRoles'], ['bearer'])
+        self.assertIn('bearer-unexpressed:agentless-passive', modal['unresolved'])
+        by = modal_of(SUBMITTED_BY, SUBMITTED_BY_ROWS)                                # the agent is in the sentence
+        self.assertEqual(by['weights']['deterministic']['unresolvedRoles'], [])
+        self.assertFalse(any(u.startswith('bearer-unexpressed') for u in by['unresolved']))
+
+    def test_an_agentless_passive_says_why_its_bearer_is_open_whether_or_not_its_subject_is_explicit(self):
+        modal = modal_of(RESOLVED, RESOLVED_ROWS)                                     # the missing agent is the cause, not how the patient is named
+        self.assertFalse(modal['operands'][0]['subjectExplicit'])
+        self.assertIn('subject-inherited-from-head', modal['unresolved'])
+        self.assertEqual(modal['weights']['deterministic']['unresolvedRoles'], ['bearer'])
+        self.assertIn('bearer-unexpressed:agentless-passive', modal['unresolved'])
+
+    def test_a_two_reading_cue_keeps_the_one_tag_the_reading_rule_gave_it(self):
+        modal = modal_of(PROCESSED, PROCESSED_ROWS)
+        self.assertEqual(modal['readings'], ['permission', 'possibility'])
+        self.assertEqual(modal['weights']['deterministic']['unresolvedRoles'], ['bearer'])
+        self.assertIn('modal-reading-by-rule:agentless-passive', modal['unresolved'])
+        self.assertFalse(any(u.startswith('bearer-unexpressed') for u in modal['unresolved']))
+
+    def test_a_passive_norm_over_a_non_agent_leaves_its_bearer_unexpressed(self):
+        modal = modal_of(REQUIRED, REQUIRED_ROWS)                                     # infer.py: the subject is what the norm is about, who must act is not said
+        self.assertEqual(modal['weights']['deterministic']['unresolvedRoles'], ['bearer', 'action'])
+        self.assertIn('bearer-unexpressed:non-agent-subject-of-passive-norm', modal['unresolved'])
+        self.assertEqual(modal['sumo']['form'], '(holdsObligation <?> <?>)')
+        you = modal_of(REQUIRED_OF_YOU, REQUIRED_OF_YOU_ROWS)                         # a passive norm over an agent binds that agent
+        self.assertEqual(you['weights']['deterministic']['unresolvedRoles'], [])
+        self.assertEqual(you['sumo']['form'], '(holdsObligation <You> <pay>)')
+        self.assertFalse(any(u.startswith('bearer-unexpressed') for u in you['unresolved']))
+        deemed = modal_of(DEEMED, DEEMED_ROWS)                                        # not deontic: the inference states no bearer for it, so nothing moves
+        self.assertEqual(deemed['weights']['deterministic']['unresolvedRoles'], [])
+        self.assertFalse(any(u.startswith('bearer-unexpressed') for u in deemed['unresolved']))
+
+    def test_a_negated_need_to_is_the_absence_of_an_obligation_not_a_prohibition(self):
+        required = modal_of(NOT_REQUIRED, NOT_REQUIRED_ROWS)                          # the neighbouring branch (NEGATED_NORM) reads "not required" so
+        self.assertEqual((required['reading'], required['sumo']['form']), ('no-obligation', '(not (holdsObligation <You> <pay>))'))
+        needless = modal_of(NEEDLESS, NEEDLESS_ROWS)                                  # "does not need to" is no duty, not a ban
+        self.assertEqual((needless['operator'], needless['reading']), ('NO-OBLIGATION', 'no-obligation'))
+        self.assertEqual(needless['sumo']['form'], '(not (holdsObligation <You> <pay>))')
+        passive = modal_of(NEEDLESS_PASSIVE, NEEDLESS_PASSIVE_ROWS)                   # with N37: the patient is not the bearer
+        self.assertEqual((passive['reading'], passive['sumo']['form']), ('no-obligation', '(not (holdsObligation <?> <activate>))'))
+        needed = modal_of(NEEDED, NEEDED_ROWS)                                        # unnegated: unchanged
+        self.assertEqual((needed['reading'], needed['sumo']['form']), ('obligation', '(holdsObligation <You> <pay>)'))
 
     def test_masks_cover_classed_cues_with_spans_inside_the_sentence(self):
         record = build(REMEDY, REMEDY_ROWS)
