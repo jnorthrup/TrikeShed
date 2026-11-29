@@ -5,6 +5,7 @@ package narchy.spacegraph.layout
 import narchy.spacegraph.Vec3
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.roundToLong
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -66,7 +67,7 @@ class OctavesTest {
         val ring = octaveLayout(ids, parentOf, options.copy(shape = OctaveShape.ring))
         assertEquals(spiral.positions, octaveLayout(ids, parentOf, options).positions)
         val distances = ids.drop(1).map { id -> hypot(spiral.positions[id]!!.x, spiral.positions[id]!!.y) }
-        assertTrue(distances.map { Math.round(it) }.toSet().size > 1)
+        assertTrue(distances.map { it.roundToLong() }.toSet().size > 1)
         assertNotEquals(ring.positions["a"], spiral.positions["a"])
     }
 }

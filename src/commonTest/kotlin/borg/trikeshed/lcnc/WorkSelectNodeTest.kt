@@ -19,7 +19,7 @@ class WorkSelectNodeTest {
         PureNodes.registry { 1000L }.getValue(WorkSelectNode.TYPE)
             .run(LcncNode("choice", WorkSelectNode.TYPE), inputs(offers))
 
-    @Test fun selectsLowestDeclaredPriceAcrossModelAndService(): Unit = runTest {
+    @Test fun selectsLowestDeclaredPriceAcrossModelAndService() = runTest {
         val result = select(_l[offer("m", "model", 80), offer("s", "service", 50)])
         assertEquals("s", assertIs<Map<*, *>>(result["selection"])["id"])
         assertEquals(false, result["model"])
@@ -30,7 +30,7 @@ class WorkSelectNodeTest {
         assertEquals(false, modelResult["service"])
     }
 
-    @Test fun excludesUnknownExpiredUnavailableAndOverBudgetQuotes(): Unit = runTest {
+    @Test fun excludesUnknownExpiredUnavailableAndOverBudgetQuotes() = runTest {
         val result = select(_l[
             offer("unknown", "model", 0) - "totalMicros",
             offer("expired", "service", 1, 1000),
@@ -46,7 +46,7 @@ class WorkSelectNodeTest {
             decisions.map { assertIs<Map<*, *>>(it)["reason"] })
     }
 
-    @Test fun refusesAmbiguousIdsAndInexactLimits(): Unit = runTest {
+    @Test fun refusesAmbiguousIdsAndInexactLimits() = runTest {
         assertFailsWith<IllegalArgumentException> {
             select(_l[offer("same", "model", 1), offer("same", "service", 2)])
         }
@@ -63,7 +63,7 @@ class WorkSelectNodeTest {
         assertNull(invalidPrice["selection"])
     }
 
-    @Test fun guardedRingsRunOnlyTheSelectedBranch(): Unit = runTest {
+    @Test fun guardedRingsRunOnlyTheSelectedBranch() = runTest {
         var calls = ""
         var offers = _l[offer("model", "model", 10), offer("service", "service", 20)]
         val registry = PureNodes.registry { 1000L } + _m[

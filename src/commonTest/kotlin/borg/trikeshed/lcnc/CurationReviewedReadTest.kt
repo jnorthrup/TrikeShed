@@ -54,7 +54,7 @@ class CurationReviewedReadTest {
         }
     }
 
-    @Test fun realRetainedBookReadDoesNotAppendOrSpendRelease(): Unit = runTest {
+    @Test fun realRetainedBookReadDoesNotAppendOrSpendRelease() = runTest {
         val f = Fixture(); f.review.open(this)
         try {
             val approved = f.approve()
@@ -96,7 +96,7 @@ class CurationReviewedReadTest {
         } finally { f.review.drain() }
     }
 
-    @Test fun authenticationRevisionAndCurrentnessCannotBeSuppliedByCaller(): Unit = runTest {
+    @Test fun authenticationRevisionAndCurrentnessCannotBeSuppliedByCaller() = runTest {
         val f = Fixture(); f.review.open(this)
         try {
             val approved = f.approve()
@@ -116,7 +116,7 @@ class CurationReviewedReadTest {
     }
 
     /** I13: a source correction withdraws the old permission, appends exactly one event, and a restart replays it instead of restoring approval. */
-    @Test fun aSourceCorrectionWithdrawsApprovalOnceAndTheWithdrawalSurvivesARestart(): Unit = runTest {
+    @Test fun aSourceCorrectionWithdrawsApprovalOnceAndTheWithdrawalSurvivesARestart() = runTest {
         val f = Fixture(); f.review.open(this)
         val snapshot: ContentId
         try {

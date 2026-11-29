@@ -10,7 +10,7 @@ class FinanceKifPresetExecutionTest {
         TribunalNodes.registry(TribunalDialog { _, _, _ -> error("deterministic preset called a model") })
             .filterKeys { it == "display" }
 
-    @Test fun financePresetReadsCurrentDocumentsAndConservesExactReviewTotals(): Unit = runTest {
+    @Test fun financePresetReadsCurrentDocumentsAndConservesExactReviewTotals() = runTest {
         val corpus = InMemoryProjectCorpus()
         val header = "id,account,reference,currency,date,amount\n"
         val bank = "b1,operating,r1,USD,2026-11-02,0.10\nb2,operating,r2,USD,2026-11-02,0.20\nb3,operating,r3,USD,2026-11-02,0.30"
@@ -39,7 +39,7 @@ class FinanceKifPresetExecutionTest {
         assertEquals("20", assertIs<Map<*, *>>(second["bankTotals"])["matchedMinorUnits"])
     }
 
-    @Test fun formulaPresetRunsTheSharedInspectionRunnerWithoutAnAssertionService(): Unit = runTest {
+    @Test fun formulaPresetRunsTheSharedInspectionRunnerWithoutAnAssertionService() = runTest {
         val program = LcncProgramConfix.fromJson("preset-kif-structure", LcncPresets.all().getValue("preset-kif-structure"))
         val result = LcncRunner(PureNodes.registry { 0L } + displayRegistry()).runAll(program)
         val output = result.getValue("inspect")
