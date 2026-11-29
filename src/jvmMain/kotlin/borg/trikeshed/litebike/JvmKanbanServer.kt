@@ -100,11 +100,21 @@ class JvmKanbanServer(
      * KanbanModule takes /api/board away from the fossil parser). Null = no module system.
      */
     private val moduleRoutes: borg.trikeshed.module.ModuleRouteRegistry? = null,
+    /**
+     * The address [run] binds ([ListenAddress]): the machine's own loopback unless the operator named another. A server bound to
+     * any other address has been opened to other machines by its operator, and answers for the peers that reach it.
+     */
+    private val bind: String = ListenAddress.of(),
+    /** Origins besides the loopback names that may change state: comma-separated, `TRIKESHED_ALLOWED_ORIGINS` (see [httpOriginAllowed]). */
+    private val allowedOrigins: String? = System.getenv("TRIKESHED_ALLOWED_ORIGINS"),
 ) {
     /** SSE event stream path — retired with the flywheel; answers 410 Gone. SURFACE_TTL_MS bounds /api/jules/surface cache life. */
     private companion object {
         private const val SSE_PATH = "/api/jules/events"
         private const val SURFACE_TTL_MS = 10_000L
+
+        /** Routes that start a process or a terminal in the daemon: a peer off this machine is not served them unless the bind was opened. */
+        private val PROCESS_STARTING = setOf("/api/graal/capsule/spawn")
     }
 
     /** Detached scope for best-effort surface fetches: a timed-out fetch is abandoned, not awaited. */
@@ -278,7 +288,7 @@ class JvmKanbanServer(
                         val boundary = indexOfHeaderBoundary(payload, payload.size)
                         val head = if (boundary < 0) ByteArray(0) else payload.copyOf(boundary + 4)
                         fanout.dispatch(wireNuid, head)
-                        answer(msg, routeHttp(payload))
+                        answer(msg, routeHttp(payload, msg.peer), isHead(payload))
                     }.invokeOnCompletion { completion.complete(Unit) }
                     continue
                 }
@@ -298,19 +308,29 @@ class JvmKanbanServer(
                 val isExtraStream = reqParts.getOrNull(0) == "GET" && isStreamingRequest(reqPath)
                 if (isExtraStream) {
                     // Extension streams (/blackboard/facts, /api/vm/events, _changes?feed=): the route writes its own headers and events.
-                    val respond: suspend (ByteArray) -> Unit = { bytes -> msg.respond?.invoke(bytes) }
+                    var wrote = false
+                    val respond: suspend (ByteArray) -> Unit = { bytes -> wrote = true; msg.respond?.invoke(bytes) }
                     scope.launch {
+                        var failure: Throwable? = null
+                        var result: HttpResponse? = null
                         try {
                             var handled = false
                             moduleRoutes?.match(reqPath)?.let { c ->
-                                if (c.streaming) { c.route("GET", reqPath, text, respond); handled = true }
+                                if (c.streaming) { result = c.route("GET", reqPath, text, respond); handled = true }
                             }
-                            if (!handled) for (route in rawRoutes) { route("GET", reqPath, payload, respond) ?: continue; handled = true; break }
-                            if (!handled) for (route in extraRoutes) { route("GET", reqPath, text, respond) ?: continue; break }
+                            if (!handled) for (route in rawRoutes) { result = route("GET", reqPath, payload, respond) ?: continue; handled = true; break }
+                            if (!handled) for (route in extraRoutes) { result = route("GET", reqPath, text, respond) ?: continue; break }
                         } catch (_: kotlinx.coroutines.CancellationException) {
+                        } catch (_: ConnectionClosed) {
+                            // the client left: the normal end of a stream
                         } catch (t: Throwable) {
+                            failure = t
                             System.err.println("extra stream error: ${t.message}")
                         }
+                        // A stream ends with its route: its connection is closed, or answered when the route never spoke.
+                        if (wrote) runCatching { msg.respond?.invoke(ByteArray(0)) }
+                        else answer(msg, result ?: if (failure == null) HttpResponse(404, jsonOf(linkedMapOf("error" to "not_found", "path" to reqPath)))
+                            else HttpResponse(500, """{"error":"internal_error"}"""))
                     }
                     continue
                 }
@@ -329,16 +349,7 @@ class JvmKanbanServer(
                 // client behind it. The single-consumer slot stays the only
                 // reader; handling is forked per message.
                 httpScope.launch {
-                    val resp = try {
-                        routeHttp(payload)
-                    } catch (c: kotlinx.coroutines.CancellationException) {
-                        throw c
-                    } catch (t: Throwable) {
-                        // A class file crashed (bad hotswap generation, removed class, failed initializer):
-                        // answer with the guru and the responsible class loader instead of leaving the client hanging.
-                        if (borg.trikeshed.daemon.GuruMeditation.isClassFileCrash(t)) guruResponse(t, payload) else throw t
-                    }
-                    answer(msg, resp)
+                    answer(msg, routeHttp(payload, msg.peer), isHead(payload))
                 }
             }
         }
@@ -349,7 +360,8 @@ class JvmKanbanServer(
         // stole every other HTTP request (GUI freeze: polls randomly unanswered).
         // Inbound-traffic observability is the LitebikeFanoutEvent stream.
 
-        System.err.println("trikeshed-kanban: listening on :$port  donor=${donorPath ?: "<none>"}")
+        System.err.println("trikeshed-kanban: listening on ${ListenAddress.socket(bind, port)}  donor=${donorPath ?: "<none>"}")
+        if (remoteReach) System.err.println("trikeshed-kanban: bound to $bind, not the loopback: other machines reach this board, which runs programs and starts terminals (${ListenAddress.ENV} unset keeps it on this machine)")
         System.err.println("Endpoints (CCEK): GET / (Forge PWA) /api/health /api/cap /api/board /api/metrics /api/jules/surface /api/jules/events POST /api/submit /api/donor /api/invoke")
         // Prewarm the shell memo off the request path: the first / must not eat the 45s seed parse.
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
@@ -360,7 +372,7 @@ class JvmKanbanServer(
         // Bind happens here — only place outside the worker scope that
         // opens a socket. The adapter resumes this coroutine on close.
         try {
-            JvmLitebikeBindAdapter.bindAndServe(listener, port = port, connections = connections)
+            JvmLitebikeBindAdapter.bindAndServe(listener, port = port, host = bind, connections = connections)
         } finally {
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
                 runCatching { listener.close() }
@@ -386,18 +398,29 @@ class JvmKanbanServer(
             headers = mapOf("X-Guru-Meditation" to report.code))
     }
 
-    private suspend fun answer(msg: LitebikeListenerElement.ChannelMessage, resp: HttpResponse) {
+    internal suspend fun answer(msg: LitebikeListenerElement.ChannelMessage, resp: HttpResponse, headOnly: Boolean = false) {
         val payload = resp.payloadBytes
         val head = buildString {
             append("HTTP/1.1 ${resp.status} ${statusReason(resp.status)}\r\n")
-            append("Content-Length: ${payload.size}\r\n")
-            append("Content-Type: ${resp.contentType}\r\n")
+            // A 304 says only that the copy the client holds is current: it names no length and no type of its own.
+            if (resp.status != 304) {
+                append("Content-Length: ${payload.size}\r\n")
+                append("Content-Type: ${resp.contentType}\r\n")
+            }
             append("Cache-Control: no-cache\r\n")
+            // ConnectionRegistry.write closes the socket after this reply; announce it (RFC 9112 §9.6), or an
+            // HTTP/1.1 client pools the closed connection and its next request meets a reset.
+            if (resp.headers.keys.none { it.equals("Connection", ignoreCase = true) }) append("Connection: close\r\n")
             for ((k, v) in resp.headers) append("$k: ${v.replace("\r", "").replace("\n", "")}\r\n")
             append("Access-Control-Allow-Origin: *\r\n\r\n")
         }.toByteArray(StandardCharsets.UTF_8)
-        runCatching { msg.respond?.invoke(head + payload) }
+        // The answer to a HEAD is the head of the answer to a GET, and no body (RFC 9110 section 9.3.2).
+        runCatching { msg.respond?.invoke(if (headOnly) head else head + payload) }
     }
+
+    private fun isHead(payload: ByteArray): Boolean =
+        payload.size > 5 && payload[0] == 'H'.code.toByte() && payload[1] == 'E'.code.toByte() && payload[2] == 'A'.code.toByte() &&
+            payload[3] == 'D'.code.toByte() && payload[4] == ' '.code.toByte()
 
     private fun isStreamingRequest(reqPath: String): Boolean {
         val p = reqPath.substringBefore('?')
@@ -407,12 +430,53 @@ class JvmKanbanServer(
         }
     }
 
-    internal suspend fun routeHttp(payload: ByteArray): HttpResponse {
+    /** The bind was opened to other machines by the operator ([ListenAddress]); its peers are then the operator's to answer for. */
+    private val remoteReach = !ListenAddress.isLoopback(bind)
+
+    /**
+     * Why a request is refused before any route sees it, or null. A request that can change state and comes from a page of another
+     * site (its `Origin`, see [httpOriginAllowed]) is refused whatever the route: a cross-origin `text/plain` POST needs no preflight,
+     * and every reply says `Access-Control-Allow-Origin: *`. A route that starts a terminal is not served to a peer off this machine
+     * unless the operator opened the bind: with the loopback bind no such peer arrives, so this holds when a listener was bound wider.
+     * Reads are not asked, so a panel of another local port still reads the board.
+     */
+    private fun refusal(payload: ByteArray, method: String, path: String, peer: String?): HttpResponse? {
+        if (method != "GET" && method != "HEAD" && method != "OPTIONS") {
+            val end = indexOfHeaderBoundary(payload, payload.size)
+            if (!httpOriginAllowed(payload.decodeToString(0, if (end < 0) payload.size else end), allowedOrigins))
+                return HttpResponse(403, """{"error":"origin_not_allowed"}""")
+        }
+        if (peer != null && !remoteReach && path.substringBefore('?') in PROCESS_STARTING && !ListenAddress.isLoopback(peer))
+            return HttpResponse(403, """{"error":"loopback_only"}""")
+        return null
+    }
+
+    /**
+     * The answer to one request. A route that throws is answered 500 and says nothing of why (the stack trace goes to stderr, where the
+     * dispatcher's uncaught-exception handler printed it): the exception ended the handler's coroutine with no reply written, and the client
+     * waited on a connection marked busy, which the idle sweep leaves alone and which holds an I/O permit until the client gives up.
+     * A class file that crashed (bad hotswap generation, removed class, failed initializer) is answered with the guru and the responsible class loader.
+     */
+    internal suspend fun routeHttp(payload: ByteArray, peer: String? = null): HttpResponse = try {
+        route(payload, peer)
+    } catch (c: kotlinx.coroutines.CancellationException) {
+        throw c
+    } catch (t: Throwable) {
+        if (borg.trikeshed.daemon.GuruMeditation.isClassFileCrash(t)) guruResponse(t, payload)
+        else {
+            System.err.println("[ROUTE] ${requestLine(payload)} failed: $t")
+            t.printStackTrace()
+            HttpResponse(500, """{"error":"internal_error"}""")
+        }
+    }
+
+    private suspend fun route(payload: ByteArray, peer: String?): HttpResponse {
         val text by lazy { String(payload, StandardCharsets.UTF_8) }
         val firstLine = requestLine(payload)
         val parts = firstLine.split(' ')
         val method = parts.getOrNull(0) ?: "GET"
         val path = parts.getOrNull(1) ?: "/"
+        refusal(payload, method, path, peer)?.let { return it }
         // KG source identities must name the original body bytes, never UTF-8 replacement text.
         if (method == "POST" && path.substringBefore('?') == "/api/beliefs/kg") {
             val boundary = indexOfHeaderBoundary(payload, payload.size)
@@ -497,7 +561,7 @@ class JvmKanbanServer(
                         )
                         jsonOf(surf)
                     }.getOrElse { ex ->
-                        """{"error":"surface_projection_failed","reason":"${ex.message?.take(200)}"}"""
+                        jsonOf(linkedMapOf("error" to "surface_projection_failed", "reason" to ex.message?.take(200)))
                     }
                     body = """{"surface":$surface}"""
                     surfaceCache = now to body
@@ -512,11 +576,11 @@ class JvmKanbanServer(
                 HttpResponse(shell.status, shell.body.decodeToString(), shell.headers["Content-Type"] ?: "text/html; charset=utf-8", shell.body)
             }
             // Root remains the operator board; the editable Forge shell is available at /forge.
-            "/", "/index.html" -> staticAsset("/kanban.html")
+            "/", "/index.html" -> staticAsset("/kanban.html", text)
                 ?: HttpResponse(404, """{"error":"asset_missing","resource":"web/kanban.html"}""")
-            else -> staticAsset(path)
+            else -> staticAsset(path, text)
                 ?: extraRoutes.firstNotNullOfOrNull { it(method, path, text, null) }
-                ?: HttpResponse(404, """{"error":"not_found","path":"$path"}""")
+                ?: HttpResponse(404, jsonOf(linkedMapOf("error" to "not_found", "path" to path)))
         }
     }
 
@@ -569,13 +633,24 @@ class JvmKanbanServer(
         "/icons/forge-icon-maskable.svg" to ("web/icons/forge-icon-maskable.svg" to "image/svg+xml"),
     )
 
-    private fun staticAsset(path: String): HttpResponse? {
+    /** The classpath resources served as pages, styles and scripts: read, hashed and compressed once per version of the file (see [StaticAssets]). */
+    private val assets = StaticAssets()
+
+    private fun compressible(contentType: String): Boolean {
+        val type = contentType.substringBefore(';').trim().lowercase()
+        return type.startsWith("text/") || type.endsWith("javascript") || type.endsWith("json") || type.endsWith("xml") || type == "application/wasm"
+    }
+
+    private fun staticAsset(path: String, request: String): HttpResponse? {
         // Method dispatch lets new presentation assets land without recreating the reactor hub.
         val assetPath = path.substringBefore('?')
-        if (assetPath.startsWith("/kotlin/")) {
+        val resource: String
+        val contentType: String
+        val bundle = assetPath.startsWith("/kotlin/")
+        if (bundle) {
             if (!assetPath.all { it.isLetterOrDigit() || it in "/._-" }) return null
             if (assetPath.removePrefix("/").split('/').any { it.isEmpty() || it == "." || it == ".." }) return null
-            val contentType = when (assetPath.substringAfterLast('.')) {
+            contentType = when (assetPath.substringAfterLast('.')) {
                 "js", "mjs" -> "application/javascript; charset=utf-8"
                 "map" -> "application/json; charset=utf-8"
                 "css" -> "text/css; charset=utf-8"
@@ -583,18 +658,27 @@ class JvmKanbanServer(
                 "wasm" -> "application/wasm"
                 else -> return null
             }
-            val bytes = JvmKanbanServer::class.java.classLoader.getResourceAsStream("web$assetPath")?.use { it.readBytes() }
-                ?: return HttpResponse(404, """{"error":"asset_missing"}""")
-            return HttpResponse(200, "", contentType, bytes = bytes)
+            resource = "web$assetPath"
+        } else {
+            val (name, type) = when (assetPath) {
+                "/application-nav.css" -> "web/application-nav.css" to "text/css; charset=utf-8"
+                "/spacegraph-shadow.css" -> "web/spacegraph-shadow.css" to "text/css; charset=utf-8"
+                else -> staticAssets[assetPath]
+            } ?: return null
+            resource = name
+            contentType = type
         }
-        val (resource, contentType) = when (assetPath) {
-            "/application-nav.css" -> "web/application-nav.css" to "text/css; charset=utf-8"
-            "/spacegraph-shadow.css" -> "web/spacegraph-shadow.css" to "text/css; charset=utf-8"
-            else -> staticAssets[assetPath]
-        } ?: return null
-        val bytes = JvmKanbanServer::class.java.classLoader.getResourceAsStream(resource)?.use { it.readBytes() }
-            ?: return HttpResponse(404, """{"error":"asset_missing","resource":"$resource"}""")
-        return HttpResponse(200, String(bytes, StandardCharsets.UTF_8), contentType)
+        val asset = assets.get(resource, compressible(contentType))
+            ?: return HttpResponse(404, if (bundle) """{"error":"asset_missing"}""" else """{"error":"asset_missing","resource":"$resource"}""")
+        // The copy the client holds is current when its entity tag is the one of the form this request would be sent; the form is the gzip
+        // one when the client takes it, and the tags of the two forms differ.
+        val gzip = asset.gzip != null && StaticAssets.acceptsGzip(request)
+        val tag = (if (gzip) asset.gzipEtag else asset.etag)!!
+        val headers = linkedMapOf("ETag" to tag)
+        if (asset.gzip != null) headers["Vary"] = "Accept-Encoding"
+        if (StaticAssets.matches(request, tag)) return HttpResponse(304, "", contentType, headers = headers)
+        if (gzip) headers["Content-Encoding"] = "gzip"
+        return HttpResponse(200, if (bundle || gzip) "" else asset.text, contentType, bytes = if (gzip) asset.gzip else asset.bytes, headers = headers)
     }
 
     /** Monotonic ingress sequence for accepted command batches — the watermark the browser echoes back. */
@@ -639,6 +723,9 @@ class JvmKanbanServer(
             body.substringAfter("\n\n", "")
         }
         if (payload.isBlank()) return HttpResponse(400, """{"error":"empty_body"}""")
+        // What persistMarkdown would refuse is the client's mistake: say so before anything is written.
+        if (!ForgeKanbanIngest.isPlan(payload)) return HttpResponse(400, jsonOf(linkedMapOf(
+            "error" to "not_a_kanban_plan", "shape" to ForgeKanbanIngest.planShape(payload).take(200), "want" to "…6…W…[7…]")))
         return runCatching {
             // Ingest scratch rides the forge home (stateDir), never a hardcoded /tmp path.
             val ingestDir = File(stateDir, ".ingest").apply { mkdirs() }
@@ -661,7 +748,7 @@ class JvmKanbanServer(
             )
         }.getOrElse {
             if (it is kotlinx.coroutines.CancellationException) throw it
-            HttpResponse(500, """{"error":"submit_failed","reason":"${it.message}"}""")
+            HttpResponse(500, jsonOf(linkedMapOf("error" to "submit_failed", "reason" to it.message)))
         }
     }
 

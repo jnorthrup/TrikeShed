@@ -1,5 +1,7 @@
 package borg.trikeshed.litebike
 
+import borg.trikeshed.htx.HtxChunkFraming
+
 
 /**
  * The HTTP contract the daemon's wire surfaces program against — extracted from
@@ -29,19 +31,104 @@ typealias WireRawRoute = suspend (method: String, path: String, payload: ByteArr
 
 /**
  * True once [bytes] hold a complete HTTP/1.1 request: the header
- * boundary is present and, if a Content-Length is declared, that
- * many body bytes follow it. Chunked request bodies are not framed
- * here (no caller sends them).
+ * boundary is present and the body is whole: a declared Content-Length
+ * of bytes after it, or, under `Transfer-Encoding: chunked`, every chunk
+ * through the last one and its trailers ([httpUnchunk] makes it a
+ * Content-Length request). A chunked body that is malformed counts as
+ * whole, so that it is dispatched and refused instead of waited for.
  */
 fun httpFrameComplete(bytes: ByteArray, size: Int = bytes.size): Boolean {
     val boundary = indexOfHeaderBoundary(bytes, size)
     if (boundary < 0) return false
-    val headText = bytes.decodeToString(0, boundary)
-    val contentLength = headText.split("\r\n")
-        .firstOrNull { it.startsWith("Content-Length:", ignoreCase = true) }
-        ?.substringAfter(':')?.trim()?.toLongOrNull() ?: 0L
+    val lines = bytes.decodeToString(0, boundary).split("\r\n")
+    if (lines.any(::isChunkedLine)) {
+        // The last chunk and its trailers end in a blank line, so a read that ends elsewhere is not worth walking the body for.
+        if (size < 4 || bytes[size - 4] != CR || bytes[size - 3] != LF || bytes[size - 2] != CR || bytes[size - 1] != LF) return false
+        return try { HtxChunkFraming(boundary + 4).advance(bytes, size) } catch (_: IllegalArgumentException) { true }
+    }
+    val contentLength = declaredLength(lines)
     return size - (boundary + 4) >= contentLength
 }
+
+/** The Content-Length the whole head in [bytes] declares: 0 when it declares none, -1 while the head is not whole. */
+fun httpDeclaredLength(bytes: ByteArray, size: Int = bytes.size): Long {
+    val boundary = indexOfHeaderBoundary(bytes, size)
+    if (boundary < 0) return -1L
+    return declaredLength(bytes.decodeToString(0, boundary).split("\r\n"))
+}
+
+private fun declaredLength(lines: List<String>): Long =
+    lines.firstOrNull { it.startsWith("Content-Length:", ignoreCase = true) }?.substringAfter(':')?.trim()?.toLongOrNull() ?: 0L
+
+/**
+ * [bytes], a whole request, with a chunked body made into the body it carries: no Transfer-Encoding line and the
+ * Content-Length of the decoded bytes. The same array when the request is not chunked; null when its chunking is malformed.
+ */
+fun httpUnchunk(bytes: ByteArray): ByteArray? {
+    val boundary = indexOfHeaderBoundary(bytes, bytes.size)
+    if (boundary < 0) return bytes
+    val lines = bytes.decodeToString(0, boundary).split("\r\n")
+    if (lines.none(::isChunkedLine)) return bytes
+    var total = 0
+    val whole = try { HtxChunkFraming(boundary + 4).advance(bytes, bytes.size) { start, end -> total += end - start } } catch (_: IllegalArgumentException) { false }
+    if (!whole) return null
+    val body = ByteArray(total)
+    var at = 0
+    HtxChunkFraming(boundary + 4).advance(bytes, bytes.size) { start, end -> bytes.copyInto(body, at, start, end); at += end - start }
+    val head = lines.filterNot { isChunkedLine(it) || it.startsWith("Content-Length:", ignoreCase = true) } + "Content-Length: $total"
+    return (head.joinToString("\r\n") + "\r\n\r\n").encodeToByteArray() + body
+}
+
+private const val CR = '\r'.code.toByte()
+private const val LF = '\n'.code.toByte()
+
+/**
+ * True when the head in [bytes] asks to be told to go on before it sends its body: `Expect: 100-continue`. An HTTP/1.0
+ * request's expectation is ignored (RFC 9110 §10.1.1).
+ */
+fun httpExpectsContinue(bytes: ByteArray, size: Int = bytes.size): Boolean {
+    val boundary = indexOfHeaderBoundary(bytes, size)
+    if (boundary < 0) return false
+    val lines = bytes.decodeToString(0, boundary).split("\r\n")
+    return lines[0].endsWith(" HTTP/1.1") && lines.any {
+        it.startsWith("Expect:", ignoreCase = true) && it.substringAfter(':').trim().equals("100-continue", ignoreCase = true)
+    }
+}
+
+/**
+ * True when the request whose head is [head] may change state. A browser puts `Origin` on a request that crosses sites, so a page of
+ * another site that makes the visitor's browser post here is told apart from a command-line or SDK client, which sends none and is
+ * not asked. An origin passes when its host is a loopback name on any port (a panel served from another local port), or it is one of
+ * the comma-separated origins in [allowed]. `Origin: null` and every other site are refused, a DNS-rebinding page too: it names its
+ * own host, which is not a loopback name.
+ */
+fun httpOriginAllowed(head: String, allowed: String?): Boolean {
+    val origin = head.lineSequence().takeWhile { it.isNotBlank() }
+        .firstOrNull { it.startsWith("origin:", ignoreCase = true) }?.substringAfter(':')?.trim() ?: return true
+    if (allowed != null && allowed.split(',').any { it.isNotBlank() && it.trim().equals(origin, ignoreCase = true) }) return true
+    val authority = origin.substringAfter("://", "").substringBefore('/')
+    val host = if (authority.startsWith("[")) authority.substringBefore(']') + "]" else authority.substringBefore(':')
+    return host.equals("localhost", ignoreCase = true) || host == "127.0.0.1" || host == "[::1]"
+}
+
+/**
+ * True when [bytes] open a response whose body ends only when its sender ends it: a status line and a head that name neither
+ * Content-Length nor Transfer-Encoding (an event stream, a changes feed). A complete reply, or a piece of a body, is not, and neither is
+ * an answer that never has a body: 1xx, 204 and 304 name no length.
+ */
+fun httpOpensStream(bytes: ByteArray): Boolean {
+    if (bytes.size < 12 || bytes[0] != 'H'.code.toByte() || bytes[1] != 'T'.code.toByte() || bytes[2] != 'T'.code.toByte() || bytes[3] != 'P'.code.toByte()) return false
+    val status = bytes.decodeToString(9, 12).toIntOrNull() ?: return false
+    if (status < 200 || status == 204 || status == 304) return false
+    val end = indexOfHeaderBoundary(bytes, bytes.size)
+    if (end < 0) return false
+    val head = bytes.decodeToString(0, end)
+    return !head.contains("\r\nContent-Length:", ignoreCase = true) && !head.contains("\r\nTransfer-Encoding:", ignoreCase = true)
+}
+
+private fun isChunkedLine(line: String): Boolean =
+    line.startsWith("Transfer-Encoding:", ignoreCase = true) && line.substringAfter(':').trim().equals("chunked", ignoreCase = true)
+
 
 fun indexOfHeaderBoundary(bytes: ByteArray, size: Int): Int {
     for (i in 0..size - 4) {

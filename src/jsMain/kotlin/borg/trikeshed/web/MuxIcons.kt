@@ -36,6 +36,9 @@ external object Lucide {
     val ExternalLink: dynamic
     val Trash2: dynamic
     val MessageSquare: dynamic
+    val Minus: dynamic
+    val CornerLeftUp: dynamic
+    val Table: dynamic
 }
 
 /** `window.MuxIcons()`: replace every `[data-lucide]` element with its SVG from the fixed icon set. */
@@ -50,6 +53,7 @@ object MuxIcons {
         o.Search = Lucide.Search; o.Circle = Lucide.Circle; o.Clock = Lucide.Clock; o.ChevronRight = Lucide.ChevronRight
         o.GitMerge = Lucide.GitMerge; o.Copy = Lucide.Copy; o.RotateCcw = Lucide.RotateCcw; o.ExternalLink = Lucide.ExternalLink
         o.Trash2 = Lucide.Trash2; o.MessageSquare = Lucide.MessageSquare
+        o.Minus = Lucide.Minus; o.CornerLeftUp = Lucide.CornerLeftUp; o.Table = Lucide.Table
         o
     }
 

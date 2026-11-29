@@ -9,6 +9,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -27,6 +29,12 @@ import java.nio.channels.AsynchronousSocketChannel
 import java.nio.channels.CompletionHandler
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+
+/**
+ * What a route's `respond` throws once its connection is gone (the peer left, or the connection was closed). A stream route ends on it, as its
+ * `catch` for "client went away" says it does; the stream branch of [JvmKanbanServer] reads it as the normal end of a stream.
+ */
+internal class ConnectionClosed(connectionId: Long) : java.io.IOException("connection $connectionId is closed")
 
 /** An acquired document slot is retained by both its sending job and its receiver. */
 internal class DocumentPermit(admission: Semaphore, sender: Job, done: CompletableDeferred<Unit>) {
@@ -76,10 +84,51 @@ internal class DocumentPermit(admission: Semaphore, sender: Job, done: Completab
  */
 object JvmLitebikeBindAdapter {
 
+    /** A connection that reads nothing for this long, and has no request with a worker, is closed (see [ConnectionRegistry.closeIdle]). */
+    const val IDLE_READ_MS = 30_000L
+
+    /** The head of a request, up to its blank line, is at most this long; a longer one is answered 431. */
+    const val MAX_HEAD_BYTES = 64 * 1024
+
+    /**
+     * The body of a request on the general path, which holds a request whole in memory (the documents route has its own
+     * bound), is at most this long; a longer one is answered 413. The heap holds a few copies of it: the reassembly array
+     * doubles, the route gets a copy, and a drop on `/api/graal/ingest` is copied again into the store.
+     */
+    const val MAX_BODY_BYTES = 256 * 1024 * 1024
+
+    /** A 413 reply: the registry closes the connection after it. */
+    private fun bodyTooLarge(): ByteArray {
+        val body = "{\"error\":\"Payload Too Large\"}"
+        return "HTTP/1.1 413 Payload Too Large\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".encodeToByteArray()
+    }
+
+    /** A 431 reply: the registry closes the connection after it. */
+    private fun headTooLarge(): ByteArray {
+        val body = "{\"error\":\"Request Header Fields Too Large\"}"
+        return "HTTP/1.1 431 Request Header Fields Too Large\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".encodeToByteArray()
+    }
+
+    /** The interim reply a client asks for with `Expect: 100-continue`. */
+    private val CONTINUE = "HTTP/1.1 100 Continue\r\n\r\n".encodeToByteArray()
+
+    /** A write whose outcome nobody waits for: a peer that is gone is found by the next read. */
+    private val IGNORED = object : CompletionHandler<Int, Any?> {
+        override fun completed(result: Int, attachment: Any?) {}
+        override fun failed(failure: Throwable, attachment: Any?) {}
+    }
+
+    /** A 400 reply for a request whose chunked body does not parse: the registry closes the connection after it. */
+    private fun badRequest(): ByteArray {
+        val body = "{\"error\":\"Bad Request\"}"
+        return "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".encodeToByteArray()
+    }
+
     /**
      * Bind + accept-loop on [port] and pipe every accepted byte stream
      * into [element]'s fanout. The bind + accept loop suspends the
-     * current coroutine; cancel to stop.
+     * current coroutine; cancel to stop. [host] is the address to bind:
+     * the loopback unless the caller names another ([ListenAddress]).
      *
      * @param connections JVM-side connection registry; every accepted
      * channel is registered and stamped with its sequence id before
@@ -91,8 +140,10 @@ object JvmLitebikeBindAdapter {
     suspend fun bindAndServe(
         element: LitebikeListenerElement,
         port: Int,
-        host: String = "0.0.0.0",
+        host: String = ListenAddress.LOOPBACK,
         connections: ConnectionRegistry = ConnectionRegistry(),
+        idleMs: Long = IDLE_READ_MS,
+        maxBodyBytes: Int = MAX_BODY_BYTES,
     ) {
         // JVM NIO executor — one thread per CPU, owned by this bind scope.
         val group: AsynchronousChannelGroup =
@@ -105,6 +156,7 @@ object JvmLitebikeBindAdapter {
                 setOption(StandardSocketOptions.SO_REUSEADDR, true)
                 bind(InetSocketAddress(host, port))
             }
+        (server.localAddress as? InetSocketAddress)?.let { System.err.println("[BIND] listening on ${ListenAddress.socket(host, it.port)}") }
 
         // The accepted-channel reads use the listener as the worker:
         // each accepted connection is its own AsynchronousSocketChannel
@@ -115,7 +167,16 @@ object JvmLitebikeBindAdapter {
         // fanout here would race the daemon's consumers and consume messages
         // before the HTTP worker can dispatch them through NUID.
         try {
-            acceptLoop(server, element, connections, Semaphore(DocumentBatch.IN_FLIGHT))
+            coroutineScope {
+                // One sweep for every connection: a read with its own timeout would put a timer on each request.
+                val sweeper = launch {
+                    while (true) {
+                        delay(maxOf(idleMs / 4, 25L))
+                        connections.closeIdle(idleMs * 1_000_000L)
+                    }
+                }
+                try { acceptLoop(server, element, connections, Semaphore(DocumentBatch.IN_FLIGHT), maxBodyBytes) } finally { sweeper.cancel() }
+            }
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
                 runCatching { connections.closeAll() }
@@ -136,6 +197,7 @@ object JvmLitebikeBindAdapter {
         element: LitebikeListenerElement,
         connections: ConnectionRegistry,
         documents: Semaphore,
+        maxBodyBytes: Int,
     ) {
         val supervisor = kotlinx.coroutines.currentCoroutineContext()[borg.trikeshed.userspace.nio.spi.NioSupervisor.Key]
         while (kotlinx.coroutines.currentCoroutineContext().isActive) {
@@ -165,11 +227,12 @@ object JvmLitebikeBindAdapter {
             // one, so the HTTP worker can route responses back
             // through the originating socket.
             val connId = connections.register(ch) { supervisor?.releaseIo() }
-            System.err.println("[BIND] accepted conn=$connId")
+            // Who sent it, once per connection: a route that must not serve another machine asks the message.
+            val peer = runCatching { (ch.remoteAddress as? InetSocketAddress)?.address?.hostAddress }.getOrNull()
             // Read all bytes from the channel asynchronously, then
             // forward to the listener with the detected protocol.
             CoroutineScope(element.supervisor).launch(start = CoroutineStart.UNDISPATCHED) {
-                drainOne(ch, element, connections, connId, documents)
+                drainOne(ch, element, connections, connId, documents, maxBodyBytes, peer)
             }
         }
     }
@@ -180,11 +243,15 @@ object JvmLitebikeBindAdapter {
             connections: ConnectionRegistry,
             connId: Long,
             documents: Semaphore,
+            maxBodyBytes: Int,
+            peer: String?,
         ) {
             val buf = ByteBuffer.allocate(8 * 1024)
             // Reassembly buffer: grows by doubling, so a large body costs O(n), not O(n²).
             var pending = ByteArray(64 * 1024)
             var pendingSize = 0
+            var headSeen = false
+            var bodyTooLong = false
             
             // Use a CompletableDeferred to wait for channel closure
             val done = kotlinx.coroutines.CompletableDeferred<Unit>()
@@ -202,6 +269,7 @@ object JvmLitebikeBindAdapter {
                                 return
                             }
                             buf.flip()
+                            connections.touch(connId)
                             if (pendingSize + read > pending.size) pending = pending.copyOf(maxOf(pending.size * 2, pendingSize + read))
                             buf.get(pending, pendingSize, read)
                             pendingSize += read
@@ -214,38 +282,77 @@ object JvmLitebikeBindAdapter {
                             val proto: Protocol = ProtocolDetector.detect(head, pendingSize)
                             if (proto == Protocol.Http && isDocumentRequest(pending, pendingSize)) {
                                 val initial = pending.copyOf(pendingSize)
+                                connections.markBusy(connId) // the documents route has its own idle and lifetime deadlines
                                 CoroutineScope(element.supervisor).launch(start = CoroutineStart.UNDISPATCHED) {
-                                    try { documentOne(ch, element, connections, connId, documents, initial, done) }
+                                    try { documentOne(ch, element, connections, connId, documents, initial, done, peer) }
                                     catch (failure: Throwable) { done.complete(Unit); throw failure }
                                 }
                                 return
                             }
+                            if (proto == Protocol.Http && pendingSize > MAX_HEAD_BYTES) {
+                                val boundary = indexOfHeaderBoundary(pending, pendingSize)
+                                if (boundary < 0 || boundary > MAX_HEAD_BYTES) {
+                                    // A head that has not ended in MAX_HEAD_BYTES never will for any client of ours, and one that ended
+                                    // past it is as long. Refuse it on a coroutine: this handler runs on an NIO thread, which the
+                                    // write's own completion needs.
+                                    connections.markBusy(connId)
+                                    CoroutineScope(element.supervisor).launch {
+                                        try { connections.refuse(connId, headTooLarge()) } finally { done.complete(Unit) }
+                                    }
+                                    return
+                                }
+                            }
                             if (proto == Protocol.Http && !httpFrameComplete(pending, pendingSize)) {
+                                // A client that holds its body for the interim reply (curl does, over 1 MiB) waits a second on its own
+                                // timer without it. The write is the channel's, not the registry's: the registry's closes the connection.
+                                if (!headSeen && indexOfHeaderBoundary(pending, pendingSize) >= 0) {
+                                    headSeen = true
+                                    bodyTooLong = httpDeclaredLength(pending, pendingSize) > maxBodyBytes
+                                    if (!bodyTooLong && httpExpectsContinue(pending, pendingSize)) ch.write(ByteBuffer.wrap(CONTINUE), null, IGNORED)
+                                }
+                                // The general path holds a request whole: a body the head says will not fit, or that passes the bound
+                                // while it is sent (chunked, or longer than it said), is refused and not read to its end.
+                                if (bodyTooLong || pendingSize.toLong() > MAX_HEAD_BYTES.toLong() + maxBodyBytes) {
+                                    connections.markBusy(connId)
+                                    CoroutineScope(element.supervisor).launch {
+                                        try { connections.refuse(connId, bodyTooLarge()) } finally { done.complete(Unit) }
+                                    }
+                                    return
+                                }
                                 // Incomplete frame: keep the accumulated bytes and read
                                 // the next chunk into a cleared buffer; re-check on append.
                                 buf.clear()
                                 readLoop()
                                 return
                             }
-                            val bytes = pending.copyOf(pendingSize)
+                            val raw = pending.copyOf(pendingSize)
+                            // A chunked body is made into a Content-Length body here, so no route reads chunk framing.
+                            val bytes = (if (proto == Protocol.Http) httpUnchunk(raw) else raw) ?: run {
+                                connections.markBusy(connId)
+                                CoroutineScope(element.supervisor).launch {
+                                    try { connections.refuse(connId, badRequest()) } finally { done.complete(Unit) }
+                                }
+                                return
+                            }
                             pending = ByteArray(64 * 1024)
                             pendingSize = 0
-                            System.err.println("[BIND] conn=$connId frame complete proto=$proto bytes=${bytes.size} seq-alloc")
                             // R05 — the worker answers through the originating
                             // socket; the registry write closes the connection
                             // (HTTP/1.1 Connection: close semantics).
                             val respond: suspend (ByteArray) -> Unit = { out ->
-                                // An SSE response header turns this connection into a stream: it stays open across
-                                // writes (VmWire /api/vm/events, BlackboardWire /blackboard/facts, Jules events).
-                                if (out.size > 12 && out[0] == 'H'.code.toByte() && String(out, 0, minOf(out.size, 256), Charsets.ISO_8859_1).contains("text/event-stream")) {
-                                    connections.markStreaming(connId)
+                                // A head that names no length (an event stream, a changes feed) turns this connection into a stream: it stays open
+                                // across writes (VmWire /api/vm/events, BlackboardWire /blackboard/facts, CouchWire _changes?feed=) until its route ends
+                                // it with an empty write or the peer goes away; a write that fails then throws, so the route learns its client left.
+                                if (out.isEmpty()) connections.unregister(connId)
+                                else {
+                                    if (httpOpensStream(out)) connections.markStreaming(connId)
+                                    if (!connections.write(connId, out)) throw ConnectionClosed(connId)
                                 }
-                                connections.write(connId, out)
                             }
                             // runBlocking is OK from a JDK CompletionHandler because
                             // those callbacks are pure Java threads, not coroutines.
-                            val ok = runBlocking { element.accept(proto, bytes, respond) }
-                            System.err.println("[BIND] conn=$connId accept ok=$ok")
+                            connections.markBusy(connId)
+                            val ok = runBlocking { element.accept(proto, bytes, respond, peer) }
                             if (!ok) {
                                 connections.unregister(connId)
                                 runCatching { ch.close() }
@@ -364,6 +471,7 @@ object JvmLitebikeBindAdapter {
         documents: Semaphore,
         initial: ByteArray,
         done: CompletableDeferred<Unit>,
+        peer: String?,
     ) {
         suspend fun reject(status: Int) {
             val reason = when (status) { 400 -> "Bad Request"; 413 -> "Payload Too Large"; 431 -> "Request Header Fields Too Large"; else -> "Service Unavailable" }
@@ -380,7 +488,7 @@ object JvmLitebikeBindAdapter {
         val respond: suspend (ByteArray) -> Unit = { bytes -> connections.write(connId, bytes) }
         // Admission transfers completion to the channel; it may outlive this socket.
         withContext(NonCancellable) {
-            try { element.accept(Protocol.Http, payload, respond, completion) } catch (_: Throwable) { }
+            try { element.accept(Protocol.Http, payload, respond, completion, peer) } catch (_: Throwable) { }
         }
     }
 

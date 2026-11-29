@@ -188,8 +188,8 @@ class PgReader(val bytes: ByteArray, var pos: Int, val end: Int) {
 class PgProtocolError(message: String) : IllegalArgumentException(message)
 
 object PgWire {
-    /** The largest frame accepted, as pg's own limit on a message. */
-    const val MAX_FRAME = 1 shl 30
+    /** The largest frame accepted. pg allows 1 GiB; a frame is held whole until it ends, and one Query of 128 MB held 738 MB of a 1 GB heap. */
+    const val MAX_FRAME = 64 shl 20
 
     /** The largest startup packet, as pg's MAX_STARTUP_PACKET_LENGTH. */
     const val MAX_STARTUP = 10000

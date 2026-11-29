@@ -33,7 +33,7 @@ import kotlin.coroutines.CoroutineContext
 class PgServerElement(
     parent: CoroutineScope,
     val surface: PostgrestSurface,
-    val address: String = "0.0.0.0:$DEFAULT_PORT",
+    val address: String = "127.0.0.1:$DEFAULT_PORT",
     val maxConnections: Int = 64,
     entries: Int = 2 * maxConnections + 16,
 ) : CoroutineContext.Element {

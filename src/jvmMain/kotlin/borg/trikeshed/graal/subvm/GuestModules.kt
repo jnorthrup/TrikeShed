@@ -11,6 +11,9 @@ import java.io.File
 import java.net.URLClassLoader
 import borg.trikeshed.job.sha256
 
+/** A guest module that was asked for and is not installed: a capability the host lacks, not a fault of the request. */
+class GuestModuleUnavailable(val module: String, message: String) : IllegalStateException(message)
+
 /**
  * The LAST MILE of a guest module: find the directory, read the bytes, build the classloader.
  *
@@ -125,6 +128,20 @@ object GuestModules {
 
     fun isInstalled(module: String): Boolean = classpath(module).isNotEmpty()
 
+    /**
+     * [module] is installed, or [GuestModuleUnavailable] names it and the Gradle task that installs it. A caller that
+     * answers over HTTP can tell the missing capability (503) from a request that failed (4xx) or the server (500)
+     * by the type, not by the message.
+     */
+    fun requireInstalled(module: String) {
+        if (!isInstalled(module)) {
+            throw GuestModuleUnavailable(module, "guest module '$module' is not installed - install it: ./gradlew -p utils/subvm ${installTask(module)}")
+        }
+    }
+
+    /** The Gradle task of `utils/subvm` that installs [module]: `camel-mail` is `installCamelMail`. */
+    fun installTask(module: String): String = "install${gradleTaskName(module)}"
+
     /** Installed module names. */
     fun installed(): List<String> =
         root()?.listFiles { f -> f.isDirectory }?.map { it.name }?.filter { isInstalled(it) }?.sorted() ?: emptyList()
@@ -155,6 +172,9 @@ object GuestModules {
                 check(v.ok) {
                     "guest module '$module' failed verification against ${GuestModuleLayout.MANIFEST} " +
                         "and was NOT mounted:\n  " + v.problems.joinToString("\n  ") +
+                        // Which directory was read: the working directory, TRIKESHED_SUBVM_HOME and trikeshed.subvm.home all
+                        // choose it, and a run record that only lists jars cannot say which checkout's lib/ was stale.
+                        "\nMounted from: ${moduleDir(module)?.absolutePath} (modules root: ${root()?.absolutePath})" +
                         "\nRe-resolve it: ./gradlew -p utils/subvm install${gradleTaskName(module)}"
                 }
             }

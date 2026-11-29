@@ -200,10 +200,7 @@ object CamelRuntime {
         reach: CamelLinkage.Reach = CamelLinkage.Reach.LOCAL,
     ): Map<String, Any?> {
         require(id.isNotBlank()) { "route id is blank" }
-        check(GuestModules.isInstalled(module)) {
-            "guest module '$module' is not installed — install it: " +
-                "./gradlew -p utils/subvm install${gradleTaskName(module)}"
-        }
+        GuestModules.requireInstalled(module)
         // Public Series may be changing oracles. Parsing takes owned copies at every depth;
         // admission, lowering and the receipt must all use that same snapshot.
         val snapshot = CamelRoutePlan.parse(plan.toValue())
@@ -347,10 +344,7 @@ object CamelRuntime {
         payloadProcessor: PayloadProcessor?,
     ): Route {
         check(!routes.containsKey(id)) { "route '$id' is already running — stop it first, or pick another id" }
-        check(GuestModules.isInstalled(module)) {
-            "guest module '$module' is not installed — install it: " +
-                "./gradlew -p utils/subvm install${gradleTaskName(module)}"
-        }
+        GuestModules.requireInstalled(module)
 
         // THE GATE, before anything is constructed. `from` and `to` are the entire reachable
         // surface of the route: the EIPs between them only move an Exchange inside one context.
@@ -759,8 +753,4 @@ object CamelRuntime {
 
     private tailrec fun unwrap(t: Throwable): Throwable =
         if (t is InvocationTargetException) unwrap(t.targetException) else t
-
-    /** `camel-mail` -> `CamelMail`, so a refusal names a Gradle task that exists. */
-    private fun gradleTaskName(module: String): String =
-        module.split('-').filter { it.isNotEmpty() }.joinToString("") { it.replaceFirstChar { c -> c.uppercase() } }
 }

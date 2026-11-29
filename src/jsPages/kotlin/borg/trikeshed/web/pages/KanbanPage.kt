@@ -560,11 +560,10 @@ object KanbanPage {
         if (res.status == 202 && truthy(body) && (body.accepted as? Number ?: 0).toDouble() >= 1) {
             input.value = ""
             refresh(true)
-            // new cards land in triage; if the user typed into another lane, walk it over
-            if (lane != "triage") {
-                val fresh = jsArray(JSON.parse<dynamic>(lastPayload).items).firstOrNull { i -> i.id == "card-$hex" }
-                if (fresh != null) moveCard(str(fresh.id), fresh.revision, strOrEmpty(fresh.status), lane, null)
-            }
+            // A submitted card lands in todo (BoardCol.fromLifecycle: "submitted" -> TODO), whichever lane the user typed in:
+            // walk it to that lane. moveCard does nothing when the card is already there.
+            val fresh = jsArray(JSON.parse<dynamic>(lastPayload).items).firstOrNull { i -> i.id == "card-$hex" }
+            if (fresh != null) moveCard(str(fresh.id), fresh.revision, strOrEmpty(fresh.status), lane, null)
         } else {
             val first: dynamic = if (body != null && body.results != null) body.results[0] else null
             val reason: dynamic = first?.reason

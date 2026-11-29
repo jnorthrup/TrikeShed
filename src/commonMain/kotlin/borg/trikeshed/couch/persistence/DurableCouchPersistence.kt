@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.CoroutineContext
 
+// docs/gaps/serve.md S41 (open): no caller as of f9f2570dc (grep over src and utils); the store that survives a kill is CouchStoreFactory's.
 /**
  * File-backed Couch persistence using a WAL log + CAS store.
  *

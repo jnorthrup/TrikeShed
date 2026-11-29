@@ -51,7 +51,7 @@ Mode:
       --attach             require a live daemon at --url; never start one
       --start              start a daemon; refuse if the board port already answers
       (default auto: attach if /api/health answers, else start)
-      --url URL            board base URL for status/attach (default http://127.0.0.1:<kanban-port>)
+      --url URL            board base URL for status/attach (default http://127.0.0.1:<kanban-port>, or the OROBOROS_BIND address)
 
 cmux (or clone):
       --mux WHICH          auto|cmux|none                 (default auto: cmux if running inside it)
@@ -69,7 +69,12 @@ Launcher:
   -n, --dry-run            show mode/health/java command, change nothing
   -h, --help   -V, --version
 
-Env: CMUX_BIN, OROBOROS_SSH_OPTS.  Pane env: OROBOROS_LAUNCHER=1  OROBOROS_URL=<board url>  OROBOROS_LOG=<daemon log, start mode>
+Env: CMUX_BIN, OROBOROS_SSH_OPTS, OROBOROS_BIND.  Pane env: OROBOROS_LAUNCHER=1  OROBOROS_URL=<board url>  OROBOROS_LOG=<daemon log, start mode>
+
+Network: the daemon listens on this machine's loopback (127.0.0.1) only. It runs programs and starts terminals, and the pg wire
+has no password, so another machine reaches it with --ssh HOST (the launcher then runs on HOST and attaches there), or by
+starting the daemon with OROBOROS_BIND=0.0.0.0 (every interface) or one local address. A browser page served from another
+machine's address must also be listed in TRIKESHED_ALLOWED_ORIGINS (http://host:port, comma-separated) to post to the board.
 EOF
 }
 
@@ -122,7 +127,15 @@ case $SHELL_SEL in auto|bash|zsh|sh|none) ;; *) die "--shell: auto|bash|zsh|sh|n
 case $GFX in auto|kitty|none) ;; *) die "--gfx: auto|kitty|none";; esac
 case $MUX_REQ in auto|cmux|none) ;; *) die "--mux: auto|cmux|none";; esac
 case $PORT in ''|*[!0-9]*) die "--kanban-port must be a number";; esac
-[ -n "$URL" ] || URL=http://127.0.0.1:$PORT
+# the host a client names to reach the daemon: its OROBOROS_BIND address (the wildcard answers on the loopback), else the loopback
+case ${OROBOROS_BIND:-} in
+  ''|0.0.0.0) BOARD_HOST=127.0.0.1;;
+  ::|'[::]') BOARD_HOST='[::1]';;
+  \[*) BOARD_HOST=$OROBOROS_BIND;;
+  *:*) BOARD_HOST="[$OROBOROS_BIND]";;
+  *) BOARD_HOST=$OROBOROS_BIND;;
+esac
+[ -n "$URL" ] || URL=http://$BOARD_HOST:$PORT
 URL=${URL%/}
 
 # env-based kitty/ghostty sniffing (TERM_PROGRAM, TERM, vendor vars, forwarded hint)

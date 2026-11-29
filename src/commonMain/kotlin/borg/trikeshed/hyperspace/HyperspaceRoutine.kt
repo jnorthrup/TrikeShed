@@ -4,6 +4,7 @@ import borg.trikeshed.agent.modelmux.acp.AcpMessage
 import borg.trikeshed.agent.modelmux.acp.AcpResponse
 import borg.trikeshed.lib.Series
 
+// docs/gaps/serve.md S46 (open): no caller as of f9f2570dc (grep over src and utils), nor of JvmHyperspaceRoutine and HyperspaceLauncher.
 /**
  * HyperspaceRoutine — embodied hyperspace without eval.
  *

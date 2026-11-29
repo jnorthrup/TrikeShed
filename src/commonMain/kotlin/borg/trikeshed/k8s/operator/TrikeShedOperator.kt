@@ -9,6 +9,7 @@ import borg.trikeshed.forge.ForgeBlockKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
+// docs/gaps/serve.md S41 (open): no caller as of f9f2570dc (grep over src and utils); nothing lists or watches a cluster, events enter through dispatchEvent only.
 class TrikeShedOperator(private val scope: CoroutineScope) : BaseOperatorSdk<TrikeShedResource>(scope) {
     val resourceNode = borg.trikeshed.ccek.UserContext("resource", scope).choreograph(
         borg.trikeshed.forge.ForgeDocument(
@@ -39,8 +40,10 @@ class TrikeShedOperator(private val scope: CoroutineScope) : BaseOperatorSdk<Tri
     }
 
     override suspend fun stop() {
-        resourceNode.stop()
+        // The collector first: an event that reaches a handler after the node stops would make sendSignal throw, and a
+        // reconciler that throws ends the collector inside the caller's scope.
         super.stop()
+        resourceNode.stop()
     }
 
     private suspend fun handleAdded(resource: TrikeShedResource) {

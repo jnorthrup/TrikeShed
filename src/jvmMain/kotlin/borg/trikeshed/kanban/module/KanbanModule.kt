@@ -25,6 +25,7 @@ import borg.trikeshed.lcnc.LcncProgramConfix
 import borg.trikeshed.lcnc.LcncTypeCheck
 import borg.trikeshed.lcnc.ccek.*
 import borg.trikeshed.litebike.JvmKanbanServer
+import borg.trikeshed.litebike.httpOriginAllowed
 import borg.trikeshed.module.ForgeModule
 import borg.trikeshed.module.ModuleContext
 import borg.trikeshed.module.ModuleHandle
@@ -615,6 +616,9 @@ class KanbanModule : ForgeModule {
         // GET is answered with the handshake a client would otherwise have to
         // POST for, so `curl /api/mcp` is a useful thing to type.
         claim(id, "/api/mcp") { method, _, text, _ ->
+            // MCP Streamable HTTP, Security Warning: "Servers MUST validate the Origin header on all incoming connections to prevent DNS rebinding
+            // attacks." The server already refuses a foreign Origin on every request that changes state; this route refuses it on a GET too.
+            if (!httpOriginAllowed(text, System.getenv("TRIKESHED_ALLOWED_ORIGINS"))) JvmKanbanServer.HttpResponse(403, """{"error":"origin_not_allowed"}""") else
             when (method) {
                 // Streamable HTTP lets a client GET this path to open a
                 // server-initiated SSE stream. We do not offer one — which is

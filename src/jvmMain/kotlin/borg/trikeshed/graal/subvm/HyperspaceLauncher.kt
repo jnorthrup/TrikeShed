@@ -6,6 +6,7 @@ import borg.trikeshed.lib.size
 import borg.trikeshed.agent.keymux.KeyMux
 import kotlinx.coroutines.coroutineScope
 
+// docs/gaps/serve.md S46 (open): no caller as of f9f2570dc (grep over src and utils).
 /**
  * HyperspaceLauncher — sources **active models directly from KeyMux**, no synthetic fallback.
  *

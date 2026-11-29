@@ -3,6 +3,7 @@ package borg.trikeshed.ws
 import borg.trikeshed.lib.*
 import borg.trikeshed.torrent.Sha1
 
+// docs/gaps/serve.md S41 and S14 (open): no caller as of f9f2570dc (grep over src and utils); the daemon has no upgrade to reach it.
 /**
  * RFC 6455 WebSocket opening handshake — commonMain.
  *

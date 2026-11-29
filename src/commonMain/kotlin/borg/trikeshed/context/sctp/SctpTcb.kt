@@ -16,7 +16,8 @@ import kotlin.random.Random
  *   the RTT has passed since it was sent; T3 runs as QUIC's PTO, srtt + max(4 rttvar, 1 ms) + the peer's ACK delay,
  *   with no RTO.Min; a loss halves cwnd once per Fast Recovery, and PTOs shrink it only when three come in a row;
  * - gap-acked chunks are not sent again; there are no HEARTBEATs (a path is presumed alive while it carries data);
- * - the receive window is the table's constant; out-of-order chunks are held until the gap fills.
+ * - the receive window is the table's constant; out-of-order chunks are held until the gap fills, as far as the window
+ *   and [SctpTcbTable.MAX_HELD] allow (the rest are dropped and sent again), and a message longer than [SctpTcbTable.maxMessage] aborts.
  */
 
 /** An index the owner gives to a peer address (UDP address and port); the table only hands it back. */
@@ -49,6 +50,13 @@ interface SctpUpper {
 /** Where sealed packets go. The array is reused after the call returns: the owner copies or sends at once. */
 interface SctpSink {
     fun send(path: SctpPath, packet: ByteArray, length: Int)
+
+    /**
+     * [path] as an association may keep it. A datagram from an address no association owns arrives on a path that
+     * lasts for that datagram only; the table asks for a lasting one when it stores the path in an association, and
+     * never for a datagram it refuses.
+     */
+    fun keep(path: SctpPath): SctpPath = path
 }
 
 /**
@@ -131,6 +139,8 @@ class SctpTcb(val table: SctpTcbTable) {
     var oooPpid = NO_INTS
     var oooData = NO_MESSAGES
     var oooCount = 0
+    /** The bytes held in [oooData]: what the receive window has given up to chunks ahead of order. */
+    var oooBytes = 0
 
     /** In the table's dirty list for the next [SctpTcbTable.flush]. */
     var dirty = false
@@ -288,6 +298,8 @@ class SctpTcbTable(
     /** SCTP packet bytes per datagram: 1452 fits Ethernet under IPv4 and UDP. */
     val mtu: Int = 1452,
     val rwnd: Int = 1 shl 20,
+    /** The longest message the table puts together from fragments: one that would pass it ends its association. The feed's largest request is a 1 MiB body behind a 16 KiB head. */
+    val maxMessage: Int = 4 shl 20,
     val rtoInitialNanos: Long = 1_000_000_000L,
     /** QUIC's kGranularity (RFC 9002): the least variance term in the PTO, and the least loss delay. */
     val granularityNanos: Long = 1_000_000L,
@@ -468,7 +480,7 @@ class SctpTcbTable(
                 return@forEachChunk
             }
             val tcb = t ?: run { dropped++; return }
-            tcb.path = path
+            if (tcb.path != path) tcb.path = sink.keep(path)
             when (type) {
                 ChunkType.DATA -> data(tcb, p, flags, at, len)
                 ChunkType.SACK -> sack(tcb, p, at, len, now)
@@ -534,7 +546,7 @@ class SctpTcbTable(
         t.cumTsn = fields.net32(12) - 1
         t.peerRwnd = fields.net32(16)
         t.peerPort = fields.net16(20)
-        t.path = path
+        t.path = sink.keep(path)
         begin(t, rtoInitialNanos)
         tags.put(tag, t)
         t.state = SctpState.ESTABLISHED
@@ -573,7 +585,7 @@ class SctpTcbTable(
 
     /** One DATA chunk: in order it is delivered (with any held chunks it unblocks), ahead of order it is held. */
     fun data(t: SctpTcb, p: ByteArray, flags: Int, at: Int, len: Int) {
-        if (len < DATA_HEADER || t.state == SctpState.COOKIE_WAIT) return
+        if (len < DATA_HEADER || t.state == SctpState.COOKIE_WAIT || t.state == SctpState.CLOSED) return
         val tsn = p.dataTsn(at)
         t.sackDue = true
         markDirty(t)
@@ -582,8 +594,9 @@ class SctpTcbTable(
         if (d > 1) { hold(t, tsn, flags, p.dataPpid(at), p, at + DATA_HEADER, len - DATA_HEADER); return }
         deliver(t, flags, p.dataPpid(at), p, at + DATA_HEADER, len - DATA_HEADER)
         t.cumTsn = tsn
-        while (t.oooCount > 0 && t.oooTsn[0] == t.cumTsn + 1) {
+        while (t.state != SctpState.CLOSED && t.oooCount > 0 && t.oooTsn[0] == t.cumTsn + 1) {
             val data = t.oooData[0]!!
+            t.oooBytes -= data.size
             deliver(t, t.oooFlags[0], t.oooPpid[0], data, 0, data.size)
             t.cumTsn++
             t.oooTsn.copyInto(t.oooTsn, 0, 1, t.oooCount)
@@ -595,12 +608,17 @@ class SctpTcbTable(
         }
     }
 
-    /** A whole message straight from the packet; fragments gather in [SctpTcb.reasm] until E. */
+    /**
+     * A whole message straight from the packet; fragments gather in [SctpTcb.reasm] until E. A message that would
+     * pass [maxMessage] ends the association (RFC 9260 §3.3.10.4: out of resource); the bytes held are not the peer's
+     * to choose.
+     */
     fun deliver(t: SctpTcb, flags: Int, ppid: Ppid, src: ByteArray, from: Int, n: Int) {
         val b = flags and DataFlags.B != 0
         val e = flags and DataFlags.E != 0
         if (b && e) { upper.message(t, ppid, src, from, n); return }
         if (b) { t.reasmLength = 0; t.reasmPpid = ppid }
+        if (t.reasmLength + n > maxMessage) { abort(t); return }
         if (t.reasm.size < t.reasmLength + n) t.reasm = t.reasm.copyOf(maxOf(t.reasm.size * 2, t.reasmLength + n, 4096))
         src.copyInto(t.reasm, t.reasmLength, from, from + n)
         t.reasmLength += n
@@ -610,11 +628,15 @@ class SctpTcbTable(
         }
     }
 
-    /** A chunk ahead of order, kept sorted by TSN; a duplicate is dropped. */
+    /**
+     * A chunk ahead of order, kept sorted by TSN; a duplicate is dropped. So is a chunk the receive window or
+     * [MAX_HELD] has no room for: the next SACK still reports the gap and the peer sends it again.
+     */
     fun hold(t: SctpTcb, tsn: Tsn, flags: Int, ppid: Ppid, src: ByteArray, from: Int, n: Int) {
         var i = 0
         while (i < t.oooCount && tsnDistance(t.oooTsn[i], tsn) < 0) i++
         if (i < t.oooCount && t.oooTsn[i] == tsn) return
+        if (t.oooCount >= MAX_HELD || t.oooBytes + n > rwnd) return
         if (t.oooCount == t.oooTsn.size) {
             val cap = maxOf(8, t.oooCount * 2)
             t.oooTsn = t.oooTsn.copyOf(cap); t.oooFlags = t.oooFlags.copyOf(cap)
@@ -626,6 +648,7 @@ class SctpTcbTable(
         t.oooData.copyInto(t.oooData, i + 1, i, t.oooCount)
         t.oooTsn[i] = tsn; t.oooFlags[i] = flags; t.oooPpid[i] = ppid; t.oooData[i] = src.copyOfRange(from, from + n)
         t.oooCount++
+        t.oooBytes += n
     }
 
     /**
@@ -865,9 +888,7 @@ class SctpTcbTable(
             blocks++
             i++
         }
-        var held = 0
-        for (k in 0 until t.oooCount) held += t.oooData[k]!!.size
-        writer.sack(t.cumTsn, maxOf(0, rwnd - held), gaps, blocks)
+        writer.sack(t.cumTsn, maxOf(0, rwnd - t.oooBytes), gaps, blocks)
     }
 
     /** T1 and T3-rtx (RFC 9260 §6.3.3): resend from the oldest unacknowledged chunk; too many and the TCB is dropped. */
@@ -924,6 +945,8 @@ class SctpTcbTable(
         const val PERSISTENT_PTOS = 3
         /** Gap blocks in one SACK. */
         const val MAX_GAP_BLOCKS = 64
+        /** Chunks held ahead of order for one association, whatever their size: each takes a slot in four sorted arrays. */
+        const val MAX_HELD = 4096
         /** Cookie fields: local tag, peer tag, local TSN, peer TSN, peer a_rwnd, peer port + 2 spare, creation time (8, owner's clock). */
         const val COOKIE_FIELDS = 32
         /** HMAC-SHA256 truncated to 128 bits. */
