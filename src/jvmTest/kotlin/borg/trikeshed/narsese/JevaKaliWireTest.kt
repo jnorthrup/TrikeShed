@@ -230,14 +230,14 @@ class JevaKaliWireTest {
         val reactor = borg.trikeshed.userspace.reactor.MuxReactorElement(parentJob = coroutineContext[Job])
         try {
             withContext(reactor + htx + Airgap()) {
-                val port = ggufMux("k").jevaPort(KaliSwitch.PROVIDER, sha, "http://127.0.0.1:8089/v1")
+                val port = ggufMux("k").jevaPort(KaliSwitch.PROVIDER, sha, "http://127.0.0.1:8089/v1", 5_000)
                 assertEquals("127.0.0.1", port.host)
                 val rows = port.rows((0 until 3).map { "t$it" })
                 assertEquals(3, rows.size)
                 assertContentEquals(floatArrayOf(0.5f, 2f), rows[0]); assertContentEquals(floatArrayOf(2.5f, 2f), rows[2])
                 assertEquals(-1, (llama.seen.single()["embd_normalize"] as Number).toInt())
                 assertEquals("jeva", llama.seen.single()["model"])
-                val refused = assertFailsWith<IllegalStateException> { ggufMux("wrong").jevaPort(KaliSwitch.PROVIDER, sha, "http://127.0.0.1:8089/v1").rows(listOf("a")) }
+                val refused = assertFailsWith<IllegalStateException> { ggufMux("wrong").jevaPort(KaliSwitch.PROVIDER, sha, "http://127.0.0.1:8089/v1", 5_000).rows(listOf("a")) }
                 assertTrue("401" in refused.message!! && "wrong" !in refused.message!!)
             }
         } finally { reactor.close(); htx.close() }

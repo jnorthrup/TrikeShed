@@ -2431,7 +2431,7 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
                     model(KaliSwitch.PROVIDER, caps = setOf("embed"), baseUrl = url, provider = KaliSwitch.PROVIDER,
                         wireModel = "jeva", providerOnly = true, airgapHost = true)
                 }
-                JevaKali.open(jevaConfig, gguf.jevaPort(KaliSwitch.PROVIDER, switch.sha256, url))
+                JevaKali.open(jevaConfig, gguf.jevaPort(KaliSwitch.PROVIDER, switch.sha256, url, jevaConfig.timeoutMs))
             }
             // TRIKESHED_JEVA_TANDEM (or trikeshed.jeva.tandem) set: every ask the GGUF port answers is asked of the MLX port too, under one head.
             val tandem = (java.lang.System.getProperty("trikeshed.jeva.tandem") ?: System.getenv("TRIKESHED_JEVA_TANDEM"))

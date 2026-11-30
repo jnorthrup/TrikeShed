@@ -33,11 +33,12 @@ class JevaPort(
 
 /**
  * The GGUF port over a [ModelMux] embedding card: its destination and bearer come from the card and keymux, and
- * `embd_normalize: -1` asks llama-server for the raw pooled row the head was trained on.
+ * `embd_normalize: -1` asks llama-server for the raw pooled row the head was trained on. [timeoutMs] bounds one batch:
+ * eight long prompts wait behind the other asks on the server's slots (67 to 132 s measured), far over the HTX default.
  */
-fun ModelMux.jevaPort(modelId: String, ggufSha256: String, baseUrl: String): JevaPort =
+fun ModelMux.jevaPort(modelId: String, ggufSha256: String, baseUrl: String, timeoutMs: Long): JevaPort =
     JevaPort.gguf(ggufSha256, EgressAllowlist.hostOf(baseUrl)) { texts ->
-        embed(modelId, texts.toSeries(), mapOf("embd_normalize" to -1)).view.map { row ->
+        embed(modelId, texts.toSeries(), mapOf("embd_normalize" to -1), timeoutMs).view.map { row ->
             FloatArray(row.b.size) { row.b[it].toFloat() }
         }.toList()
     }

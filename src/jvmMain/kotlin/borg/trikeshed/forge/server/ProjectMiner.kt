@@ -150,8 +150,13 @@ class ProjectMiner(
         OCR,
     }
 
-    /** A poppler or tesseract run, started with the guest environment rather than a copy of the daemon's. */
-    private fun tool(vararg cmd: String): ProcessBuilder = borg.trikeshed.graal.subvm.GuestEnvironment.curate(ProcessBuilder(*cmd))
+    /**
+     * A poppler or tesseract run, started with the guest environment rather than a copy of the daemon's. Its stderr is
+     * discarded unless the caller folds it into stdout (redirectErrorStream wins over this): a reader of stdout alone
+     * otherwise deadlocks once poppler's warnings fill the stderr pipe (pdftotext on Webster's 1828, 2026-11-30: 80 min at 0% CPU).
+     */
+    private fun tool(vararg cmd: String): ProcessBuilder =
+        borg.trikeshed.graal.subvm.GuestEnvironment.curate(ProcessBuilder(*cmd)).redirectError(ProcessBuilder.Redirect.DISCARD)
 
     /** Page count and the pages that carry a text layer, read by poppler; null when poppler is absent. */
     private fun layeredPages(f: File): Pair<Int, Set<Int>>? = runCatching {

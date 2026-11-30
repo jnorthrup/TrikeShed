@@ -61,22 +61,29 @@ class JevaKali(
             try {
                 return viaPort(state, questions).also { synchronized(gate) { if (outage == outages) { failures = 0; retryAt = 0 } } }
             } catch (cancelled: CancellationException) {
-                throw cancelled
+                // A port's own deadline (an HTX exchange timeout) arrives as a cancellation while this ask is still live:
+                // that is the port failing, and the ask goes to MLX. Only the caller's cancellation propagates.
+                if (kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]?.isActive == false) throw cancelled
+                portFailed(outage, cancelled)
             } catch (unfit: Unfit) {
                 // A prompt too long for one sequence is no fault of the host.
                 println("[KALI] ask goes to MLX, ${unfit.message}")
             } catch (failure: Exception) {
-                println("[KALI] ask goes to MLX and the port backs off: ${failure::class.simpleName}: ${failure.message}")
-                synchronized(gate) {
-                    if (outage == outages) {
-                        outages++
-                        failures++
-                        retryAt = now() + minOf(backoffMs shl minOf(failures - 1, 20), backoffMaxMs)
-                    }
-                }
+                portFailed(outage, failure)
             }
         }
         return local(state, questions) + ("encoder" to "mlx")
+    }
+
+    private fun portFailed(outage: Int, failure: Exception) {
+        println("[KALI] ask goes to MLX and the port backs off: ${failure::class.simpleName}: ${failure.message}")
+        synchronized(gate) {
+            if (outage == outages) {
+                outages++
+                failures++
+                retryAt = now() + minOf(backoffMs shl minOf(failures - 1, 20), backoffMaxMs)
+            }
+        }
     }
 
     private class Unfit(message: String) : IllegalStateException(message)

@@ -132,6 +132,19 @@ class JevaKaliTest {
         assertEquals(2, agreement["asked"]); assertEquals(2, agreement["agree"]); assertEquals(0.0, agreement["difference"])
     }
 
+    /** A port's own deadline (HTX's exchange timeout surfaces as a cancellation) is a port failure: the ask goes to MLX, the port backs off. */
+    @Test fun aPortTimeoutGoesToLocalAndTheCallersCancellationStillPropagates() {
+        val lane = lane { _ -> runBlocking { kotlinx.coroutines.withTimeout(1) { kotlinx.coroutines.delay(1_000) } }; emptyList() }
+        assertEquals("mlx", ask(lane)["encoder"])
+        assertEquals(1, localCalls); assertFalse(runBlocking { lane.admitted() })
+        val base = lane { texts -> texts.map { floatArrayOf(0f) } }
+        val slow = JevaKali(base.model, base.tokenizer, JevaConfig(), "local-identity", base.local,
+            JevaPort.gguf("ca52d054", "kali-fixture") { texts -> kotlinx.coroutines.delay(1_000); texts.map { floatArrayOf(0f) } })
+        assertFailsWith<kotlinx.coroutines.TimeoutCancellationException> {
+            runBlocking { kotlinx.coroutines.withTimeout(50) { slow.infer("state", questions) } }
+        }
+    }
+
     @Test fun airgapAdmitsKaliOnlyForAnAllowlistedHost() {
         val host = "kali-airgap-fixture"
         val lane = lane(host) { texts -> texts.map { floatArrayOf(0f) } }

@@ -795,7 +795,9 @@ class ModelMux internal constructor(
      * Embed — routes to an embedding-capable model. [fields] ride in the request body beside `model` and `input`
      * (llama-server's `embd_normalize`, for one).
      */
-    suspend fun embed(modelId: String, texts: Series<String>, fields: Map<String, Any?> = emptyMap()): Series<Join<String, Series<Double>>> {
+    suspend fun embed(modelId: String, texts: Series<String>, fields: Map<String, Any?> = emptyMap(),
+                      /** Whole exchange budget; a local model server under load needs more than the HTX default. */
+                      timeoutMs: Long = HtxRequest.DEFAULT_TIMEOUT_MS): Series<Join<String, Series<Double>>> {
         egress(modelId)
         val sessionResult = session(modelId)
         if (sessionResult.isFailure) throw sessionResult.exceptionOrNull()!!
@@ -837,7 +839,7 @@ class ModelMux internal constructor(
             url = url,
             method = HtxMethod.POST,
             body = ByteSeries(json.encodeToByteArray())
-        ).copy(headers = htxHeaders)
+        ).copy(headers = htxHeaders, timeoutMs = timeoutMs)
 
         val t0 = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
         egress(modelId)
