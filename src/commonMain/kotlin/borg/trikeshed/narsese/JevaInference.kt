@@ -143,6 +143,17 @@ class JevaInference(
             "cached_option_tokens" to cachedOptions, "truncated_tokens" to 0L, "output_tokens" to 0L))
     }
 
+    /** The backbone's pooled row of each text, under the longer of the two prompt limits; the decision head is not run. */
+    fun rows(texts: List<String>): List<FloatArray> {
+        check(!closed) { "Jeva inference is closed" }
+        val deadline = JevaDeadline(config.timeoutMs, "rows")
+        val check = deadline::check
+        val limit = maxOf(config.maxStateLength, config.maxOptionLength)
+        return texts.map { text ->
+            JevaMath.array(model.pool(backbone.encode(tokenizer.encode(text, limit, check), check) { _, _ -> }))
+        }
+    }
+
     fun close() {
         if (!closed) { closed = true; options.clear() }
         var failure: Throwable? = null

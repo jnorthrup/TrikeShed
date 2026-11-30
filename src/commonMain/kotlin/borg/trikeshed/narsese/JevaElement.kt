@@ -16,14 +16,22 @@ import borg.trikeshed.userspace.nio.file.spi.fileIoContext
 import borg.trikeshed.userspace.nio.platform.spi.MatrixOperations
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlin.coroutines.CoroutineContext
 
 /** One bounded inference lane owns the mapped Kotlin model or explicit Python compatibility runtime. */
 class JevaElement(parent: CoroutineScope, val config: JevaConfig = JevaConfig(), capacity: Int = 4,
                   /** The operator's Kali lane; null leaves every ask to the worker below. */
-                  val kali: JevaKali? = null) : CoroutineContext.Element {
+                  val kali: JevaKali? = null,
+                  /**
+                   * The tandem: the same head over this element's own MLX port, built on first use. Every ask the port lane
+                   * answers is asked of it too, and the answer carries the two answers' agreement; null runs no tandem.
+                   */
+                  val tandem: (suspend (JevaPort) -> JevaKali)? = null) : CoroutineContext.Element {
     private val kaliTurns = Semaphore(JevaKali.ASKS)
+    private val tandemGate = kotlinx.coroutines.sync.Mutex()
+    private var tandemLane: JevaKali? = null
     init {
         require(config.mlxMaxFootprintBytes == null || (config.worker != null && config.device == "mlx")) {
             "MLX physical footprint limit requires an isolated MLX worker"
@@ -43,7 +51,7 @@ class JevaElement(parent: CoroutineScope, val config: JevaConfig = JevaConfig(),
     var metadata: Map<String, Any?> = config.fields() + mapOf("available" to false, "error" to "Jeva runtime has not been checked")
         private set
     private var resolvedMetadata: Map<String, Any?>? = null
-    enum class Operation { STATUS, INFER, RELEASE }
+    enum class Operation { STATUS, INFER, ROWS, RELEASE }
     class Work(val operation: Operation, val request: String?, val questions: JevaQuestions?,
                val reply: CompletableDeferred<Result<Map<String, Any?>>>)
     val completion = CompletableDeferred<Result<Unit>>()
@@ -74,10 +82,11 @@ class JevaElement(parent: CoroutineScope, val config: JevaConfig = JevaConfig(),
                             expiration = null
                             metadata
                         }
-                        Operation.INFER -> {
+                        Operation.INFER, Operation.ROWS -> {
                             val available = ensureLoaded()
                             check(available["available"] == true) { "Jeva unavailable: ${available["error"]}" }
-                            val answer = infer(work, Jeva.text(available["model_identity"], "model identity"))
+                            val model = Jeva.text(available["model_identity"], "model identity")
+                            val answer = if (work.operation == Operation.ROWS) encode(work, model) else infer(work, model)
                             metadata = metadata + mapOf("loaded" to true)
                             answer
                         }
@@ -256,6 +265,31 @@ class JevaElement(parent: CoroutineScope, val config: JevaConfig = JevaConfig(),
         return mapOf("model" to model, "answers" to answers, "usage" to usage)
     }
 
+    /** The backbone's pooled last-token row of each text, under [model]; the decision head is not run. */
+    private suspend fun encode(work: Work, model: String): Map<String, Any?> {
+        val texts = requireNotNull(reifyMap(requireNotNull(work.request))["texts"] as? List<*>) { "Jeva rows request has no texts" }
+            .map { Jeva.text(it, "text") }
+        if (texts.isEmpty()) return mapOf("model" to model, "rows" to emptyList<List<Float>>())
+        if (config.runtime == JevaRuntime.KOTLIN && config.worker == null) return withContext(Dispatchers.Default + fileIoContext) {
+            mapOf("model" to model, "rows" to requireNotNull(inference).rows(texts).map { it.toList() })
+        }
+        check(config.worker != null) { "Jeva rows need the Kotlin runtime" }
+        val reply = exchange(requireNotNull(work.request))
+        check(reply["model"] == model) { "Jeva model identity changed while encoding" }
+        return mapOf("model" to model, "rows" to reply["rows"])
+    }
+
+    /** One pooled backbone row per text, in order, with the identity of the weights that made them; loads the model. */
+    suspend fun rows(texts: List<String>): Pair<String, List<FloatArray>> {
+        val reply = submit(jsonOf(mapOf("op" to "rows", "texts" to texts)), null, Operation.ROWS)
+        val rows = requireNotNull(reply["rows"] as? List<*>) { "Jeva returned no rows" }.map { row ->
+            val values = requireNotNull(row as? List<*>) { "Jeva row is not a list" }
+            FloatArray(values.size) { requireNotNull(values[it] as? Number) { "Jeva row is not numeric" }.toFloat() }
+        }
+        check(rows.size == texts.size) { "Jeva returned ${rows.size} rows for ${texts.size} texts" }
+        return Jeva.text(reply["model"], "model identity") to rows
+    }
+
     suspend fun status(): Map<String, Any?> {
         if (expiration != null || released) return metadata
         // A failed previously resolved worker stays unavailable until inference explicitly reloads it.
@@ -369,7 +403,18 @@ class JevaElement(parent: CoroutineScope, val config: JevaConfig = JevaConfig(),
             // Kali is not the MLX worker's: its asks neither queue behind it nor mark it unavailable when they fail.
             check(admission.isActive && supervisor.isActive || nested(context[CurationElement])) { "Jeva inference is draining" }
             val text = requireNotNull(reifyMap(request)["state"] as? String) { "Jeva request has no state" }
-            return kaliTurns.withPermit { withContext(Dispatchers.Default + fileIoContext) { lane.infer(text, prepared) } }
+            val answer = kaliTurns.withPermit { withContext(Dispatchers.Default + fileIoContext) { lane.infer(text, prepared) } }
+            val build = tandem
+            if (build == null || answer["encoder"] != lane.port.version) return answer
+            // A tandem failure is recorded beside the answer; it never replaces the port's answer.
+            val agreement = try {
+                val other = tandemGate.withLock { tandemLane ?: build(jevaPort()).also { tandemLane = it } }
+                jevaFidelity(answer, withContext(Dispatchers.Default + fileIoContext) { other.infer(text, prepared) })
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) { mapOf("error" to (failure.message ?: failure::class.simpleName)) }
+            println("[TANDEM] ${lane.port.version} against ${agreement["model"] ?: "mlx"}: agree ${agreement["agree"]} of ${agreement["asked"]}, " +
+                "largest difference ${agreement["difference"]}${agreement["error"]?.let { ", error $it" } ?: ""}")
+            return answer + ("tandem" to agreement)
         }
         return submit(request, prepared)
     }

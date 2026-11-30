@@ -17,19 +17,14 @@ object KaliLane : kotlin.coroutines.CoroutineContext.Element, kotlin.coroutines.
     override val key: kotlin.coroutines.CoroutineContext.Key<*> get() = this
 }
 
-/** One call to `llama-embedding` on the Kali GPU: one last-token embedding per text, in order. Any failure throws. */
-fun interface KaliTransport {
-    fun embed(texts: List<String>): List<FloatArray>
-}
-
 /**
- * Jeva scoring on the Kali GPU, never exclusive. The decision head stays here: Kali produces only the
- * last-token embedding of each prompt, the head `model` projects and decides. A failed ask goes whole to
- * [local] (the MLX inference) and Kali stays unused until a backoff expires; the next ask after that tries it again.
+ * Jeva scoring through a [JevaPort], never exclusive. The decision head stays here: the port produces only the
+ * last-token row of each prompt, the head `model` projects and decides. A failed ask goes whole to [local] (the MLX
+ * inference) and the port stays unused until a backoff expires; the next ask after that tries it again.
  *
  * Granularity of fallback is the ask, not the batch: one decision's context and its options must come from one
- * encoder, and an ask answered from two encoders would have no identity. Embeddings of batches that finished
- * stay in the text cache (they are Kali embeddings whatever happens later); no answer is built from them
+ * encoder, and an ask answered from two encoders would have no identity. Rows of batches that finished
+ * stay in the text cache (they are the port's rows whatever happens later); no answer is built from them
  * unless every batch of the ask succeeded, so a half-finished ask yields nothing and is answered once, by [local].
  */
 class JevaKali(
@@ -39,44 +34,39 @@ class JevaKali(
     /** The local inference's identity: names the head, the tokenizer and the limits this lane shares with it. */
     val localIdentity: String,
     val local: (String, JevaQuestions) -> Map<String, Any?>,
-    val transport: KaliTransport,
-    /** The ssh destination as the operator names it; the airgap allowlist is asked about this host. */
-    val host: String,
-    /** The GGUF the transport runs; declared by the operator and named in [identity]. */
-    val ggufSha256: String,
+    val port: JevaPort,
     private val now: () -> Long = ::monotonicNowMillis,
     private val backoffMs: Long = 30_000,
     private val backoffMaxMs: Long = 600_000,
 ) {
-    /** Distinct from the MLX identity, so decisions of the two encoders never share a cache key. */
-    val identity: String = config.model + "@" + VERSION + ":" + ContentId.of(jsonOf(mapOf(
-        "encoder" to "llama-embedding gguf last-token", "gguf_sha256" to ggufSha256,
+    /** Distinct per port, so decisions of two encoders never share a cache key. */
+    val identity: String = config.model + "@" + port.version + ":" + ContentId.of(jsonOf(port.identity + mapOf(
         "head" to localIdentity, "state_limit" to config.maxStateLength, "option_limit" to config.maxOptionLength,
     )).encodeToByteArray()).hex
 
     private val gate = SynchronizedObject()
     private var failures = 0
     private var retryAt = 0L
-    /** Kali going down is counted once per outage: asks in flight when it fell are the same outage, and a late success of one does not lift it. */
+    /** The port going down is counted once per outage: asks in flight when it fell are the same outage, and a late success of one does not lift it. */
     private var outages = 0
     private val embeddings = LinkedHashMap<String, FloatArray>()
 
-    /** True when a Kali attempt is admitted now: no backoff pending, and under airgap only an allowlisted host. */
+    /** True when a port attempt is admitted now: no backoff pending, and under airgap only a local port or an allowlisted host. */
     suspend fun admitted(): Boolean =
-        (!Airgap.active() || EgressAllowlist.permits(host)) && synchronized(gate) { now() >= retryAt }
+        (port.host == null || !Airgap.active() || EgressAllowlist.permits(port.host)) && synchronized(gate) { now() >= retryAt }
 
     suspend fun infer(state: String, questions: JevaQuestions): Map<String, Any?> {
         if (admitted()) {
             val outage = synchronized(gate) { outages }
             try {
-                return viaKali(state, questions).also { synchronized(gate) { if (outage == outages) { failures = 0; retryAt = 0 } } }
+                return viaPort(state, questions).also { synchronized(gate) { if (outage == outages) { failures = 0; retryAt = 0 } } }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (unfit: Unfit) {
-                // A prompt too long for one Kali sequence is no fault of the host.
+                // A prompt too long for one sequence is no fault of the host.
                 println("[KALI] ask goes to MLX, ${unfit.message}")
             } catch (failure: Exception) {
-                println("[KALI] ask goes to MLX and Kali backs off: ${failure::class.simpleName}: ${failure.message}")
+                println("[KALI] ask goes to MLX and the port backs off: ${failure::class.simpleName}: ${failure.message}")
                 synchronized(gate) {
                     if (outage == outages) {
                         outages++
@@ -91,7 +81,7 @@ class JevaKali(
 
     private class Unfit(message: String) : IllegalStateException(message)
 
-    private fun viaKali(state: String, questions: JevaQuestions): Map<String, Any?> {
+    private suspend fun viaPort(state: String, questions: JevaQuestions): Map<String, Any?> {
         val deadline = JevaDeadline(config.timeoutMs, "kali ask")
         val check = deadline::check
         val counts = LinkedHashMap<String, Int>()
@@ -112,11 +102,11 @@ class JevaKali(
         val rows = HashMap(held)
         val missing = counts.keys.filter { it !in held }
         val encoded = missing.sumOf { counts.getValue(it).toLong() }
-        for (batch in missing.chunked(BATCH)) {
+        for (batch in missing.chunked(port.batch)) {
             check()
-            val reply = transport.embed(batch)
-            require(reply.size == batch.size) { "Kali returned ${reply.size} embeddings for ${batch.size} prompts" }
-            for (row in reply) require(row.size == model.hiddenSize && row.all { it.isFinite() }) { "Kali embedding is malformed" }
+            val reply = port.rows(batch)
+            require(reply.size == batch.size) { "Port returned ${reply.size} rows for ${batch.size} prompts" }
+            for (row in reply) require(row.size == model.hiddenSize && row.all { it.isFinite() }) { "Port row is malformed" }
             // The cache only spares later asks; this ask answers from its own rows, which another ask's eviction cannot take.
             synchronized(gate) {
                 if (embeddings.size + batch.size > CACHE) embeddings.clear()
@@ -142,7 +132,7 @@ class JevaKali(
         return Jeva.answers(mapOf("model" to identity, "answers" to answers, "usage" to mapOf(
             "input_tokens" to encoded, "requested_input_tokens" to requested,
             "encoded_state_tokens" to encodedStates, "encoded_option_tokens" to encoded - encodedStates,
-            "cached_option_tokens" to requested - encoded, "truncated_tokens" to 0L, "output_tokens" to 0L)), questions) + ("encoder" to "kali")
+            "cached_option_tokens" to requested - encoded, "truncated_tokens" to 0L, "output_tokens" to 0L)), questions) + ("encoder" to port.version)
     }
 
     companion object {

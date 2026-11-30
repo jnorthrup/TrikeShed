@@ -1,5 +1,6 @@
 package borg.trikeshed.narsese
 
+import borg.trikeshed.agent.modelmux.Airgap
 import borg.trikeshed.graal.ConfixBlackboard
 import borg.trikeshed.lib.*
 import borg.trikeshed.parse.reifyMap
@@ -33,15 +34,14 @@ class JevaKaliWireTest {
         check(it.toFile().setExecutable(true))
     }.toString()
 
-    private fun kaliLane(transport: KaliTransport = KaliTransport { texts -> kaliCalls++; if (kaliUp) texts.map { floatArrayOf(0f) } else error("ssh: connect timed out") }): JevaKali {
+    private fun kaliLane(transport: (List<String>) -> List<FloatArray> = { texts -> kaliCalls++; if (kaliUp) texts.map { floatArrayOf(0f) } else error("ssh: connect timed out") }): JevaKali {
         val weights = JevaKaliTest.Tensors()
         val decision = JevaDecision(JevaDecisionConfig(projectionDim = 1, numHeads = 1, ffnRatio = 0.0), weights::get, JevaMatrix(JevaKaliTest.Matrix()))
         val model = JevaModel(1, JevaPooling.LAST, decision, weights::get)
         val bare = JevaTokenizer(emptyMap(), emptySeriesOf())
         val tokenizer = JevaTokenizer((0..255).associate { bare.bytes[it].toString() to it }, emptySeriesOf())
         return JevaKali(model, tokenizer, JevaConfig(), "head-fixture", { _, _ -> throw KaliUnavailable("down") },
-            transport,
-            "kali-fixture", sha, now = { clock }, backoffMs = 1_000, backoffMaxMs = 4_000)
+            JevaPort.gguf(sha, "kali-fixture") { transport(it) }, now = { clock }, backoffMs = 1_000, backoffMaxMs = 4_000)
     }
 
     private fun CoroutineScope.nodes(kali: JevaKali?): Pair<ConstellationNodes, JevaElement> {
@@ -200,29 +200,63 @@ class JevaKaliWireTest {
             assertFailsWith<IllegalArgumentException>(bad) { JevaConfig.kali({ null }, { if (it == "TRIKESHED_JEVA_KALI") bad else null }) }
     }
 
-    @Test fun theHttpTransportSendsTheBearerAndReadsFlatAndNestedRows() {
-        val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
-        val seen = mutableListOf<Pair<String?, Int>>()
-        server.createContext("/embedding") { ex ->
-            val body = ex.requestBody.readBytes().decodeToString()
-            val n = (reifyMap(body)["content"] as List<*>).size
-            seen += ex.requestHeaders.getFirst("Authorization") to n
-            val ok = ex.requestHeaders.getFirst("Authorization") == "Bearer k"
-            val reply = if (ok) (n - 1 downTo 0).joinToString(",", "[", "]") { i ->
-                if (i % 2 == 0) """{"index":$i,"embedding":[[$i.5,2]]}""" else """{"index":$i,"embedding":[$i.5,2]}""" } else "{}"
-            val bytes = reply.encodeToByteArray()
-            ex.sendResponseHeaders(if (ok) 200 else 401, bytes.size.toLong()); ex.responseBody.use { it.write(bytes) }
+    private class Llama(val bearer: String) : borg.trikeshed.htx.HtxRouteService {
+        val seen = mutableListOf<Map<*, *>>()
+        override suspend fun exchange(state: borg.trikeshed.htx.HtxExchangeState, request: borg.trikeshed.htx.HtxRequest): borg.trikeshed.htx.HtxExchangeResult {
+            val body = reifyMap(request.body.toArray().decodeToString())
+            seen += body
+            val ok = request.target.requestPath.endsWith("/v1/embeddings") &&
+                request.headers.view.firstOrNull { it.a == "Authorization" }?.b == "Bearer $bearer"
+            val n = (body["input"] as List<*>).size
+            // llama-server's order: the vector first, then `"object":"embedding"`; the rows come back last index first here.
+            val reply = if (ok) (n - 1 downTo 0).joinToString(",", """{"model":"jeva","object":"list","data":[""", "]}") { i ->
+                """{"embedding":[$i.5,2],"index":$i,"object":"embedding"}""" } else """{"error":"Invalid API Key"}"""
+            return borg.trikeshed.htx.HtxExchangeResult(state.copy(lifecycle = borg.trikeshed.htx.HtxExchangeLifecycle.RESPONDED, request = request,
+                response = borg.trikeshed.htx.HtxResponse(status = if (ok) 200 else 401, body = ByteSeries(reply.encodeToByteArray()))))
         }
-        server.start()
+    }
+
+    private fun ggufMux(key: String) = borg.trikeshed.agent.modelmux.ModelMux(borg.trikeshed.agent.keymux.KeyMux {
+        bind("llm.${KaliSwitch.PROVIDER}.key", borg.trikeshed.agent.keymux.TestKeySource(value = key))
+    }) {
+        model(KaliSwitch.PROVIDER, caps = setOf("embed"), baseUrl = "http://127.0.0.1:8089/v1", provider = KaliSwitch.PROVIDER,
+            wireModel = "jeva", providerOnly = true, airgapHost = true)
+    }
+
+    /** The GGUF port is a modelmux embedding card: keymux's bearer, `embd_normalize: -1`, rows in index order whatever the item's field order. */
+    @Test fun theGgufPortGoesThroughModelMuxWithTheKeymuxBearer(): Unit = runBlocking {
+        val llama = Llama("k")
+        val htx = borg.trikeshed.htx.openHtxElement(routeService = llama)
+        val reactor = borg.trikeshed.userspace.reactor.MuxReactorElement(parentJob = coroutineContext[Job])
         try {
-            val url = "http://127.0.0.1:${server.address.port}"
-            val rows = HttpKaliTransport(url, "k").embed((0 until 10).map { "t$it" })
-            assertEquals(10, rows.size)
-            assertEquals(listOf(8, 2), seen.map { it.second })
-            assertEquals(setOf("Bearer k"), seen.map { it.first }.toSet())
-            assertContentEquals(floatArrayOf(1.5f, 2f), rows[1]); assertContentEquals(floatArrayOf(0.5f, 2f), rows[0])
-            val refused = assertFailsWith<IllegalStateException> { HttpKaliTransport(url, "wrong").embed(listOf("a")) }
-            assertTrue("401" in refused.message!! && "wrong" !in refused.message!!)
-        } finally { server.stop(0) }
+            withContext(reactor + htx + Airgap()) {
+                val port = ggufMux("k").jevaPort(KaliSwitch.PROVIDER, sha, "http://127.0.0.1:8089/v1")
+                assertEquals("127.0.0.1", port.host)
+                val rows = port.rows((0 until 3).map { "t$it" })
+                assertEquals(3, rows.size)
+                assertContentEquals(floatArrayOf(0.5f, 2f), rows[0]); assertContentEquals(floatArrayOf(2.5f, 2f), rows[2])
+                assertEquals(-1, (llama.seen.single()["embd_normalize"] as Number).toInt())
+                assertEquals("jeva", llama.seen.single()["model"])
+                val refused = assertFailsWith<IllegalStateException> { ggufMux("wrong").jevaPort(KaliSwitch.PROVIDER, sha, "http://127.0.0.1:8089/v1").rows(listOf("a")) }
+                assertTrue("401" in refused.message!! && "wrong" !in refused.message!!)
+            }
+        } finally { reactor.close(); htx.close() }
+    }
+
+    /** Under airgap only a card the operator declared his own host reaches it; the same destination on an ordinary card is refused. */
+    @Test fun airgapAdmitsOnlyTheDeclaredHostCard(): Unit = runBlocking {
+        val llama = Llama("k")
+        val htx = borg.trikeshed.htx.openHtxElement(routeService = llama)
+        val reactor = borg.trikeshed.userspace.reactor.MuxReactorElement(parentJob = coroutineContext[Job])
+        try {
+            withContext(reactor + htx + Airgap()) {
+                val ordinary = borg.trikeshed.agent.modelmux.ModelMux(borg.trikeshed.agent.keymux.KeyMux {
+                    bind("llm.${KaliSwitch.PROVIDER}.key", borg.trikeshed.agent.keymux.TestKeySource(value = "k"))
+                }) { model(KaliSwitch.PROVIDER, caps = setOf("embed"), baseUrl = "http://127.0.0.1:8089/v1", provider = KaliSwitch.PROVIDER, providerOnly = true) }
+                assertFailsWith<Airgap.Rejection> { ordinary.embed(KaliSwitch.PROVIDER, s_["a"]) }
+                assertEquals(0, llama.seen.size)
+                assertEquals(1, ggufMux("k").embed(KaliSwitch.PROVIDER, s_["a"]).size)
+            }
+        } finally { reactor.close(); htx.close() }
     }
 }

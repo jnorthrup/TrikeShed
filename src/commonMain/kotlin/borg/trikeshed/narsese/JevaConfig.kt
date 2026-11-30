@@ -11,7 +11,7 @@ enum class JevaRuntime { KOTLIN, PYTHON }
 
 /** The operator's Kali switch: the sha256 of the GGUF the llama-server on Kali serves. Its address and bearer key come from keymux. */
 data class KaliSwitch(val sha256: String) {
-    companion object { const val URL = "KALI_LLAMA_URL"; const val KEY = "KALI_LLAMA_KEY" }
+    companion object { const val URL = "KALI_LLAMA_URL"; const val KEY = "KALI_LLAMA_KEY"; const val PROVIDER = "kali-gguf" }
 }
 
 /** Local-only inference; no constructor or status check downloads checkpoints.

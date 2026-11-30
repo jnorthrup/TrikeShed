@@ -125,6 +125,12 @@ internal class JevaWorker(private val load: suspend (JevaConfig) -> JevaInferenc
                 }
                 runtime.inferRaw(state, questions)
             }
+            "rows" -> {
+                val runtime = requireNotNull(inference) { "Jeva worker is not initialized" }
+                val texts = requireNotNull(request["texts"] as? List<*>) { "Missing texts" }.map { Jeva.text(it, "text") }
+                require(texts.size <= Jeva.MAX_QUESTIONS && texts.all { it.length <= Jeva.MAX_TEXT_CHARS }) { "Rows request is too large" }
+                _m["model" j runtime.identity, "rows" j runtime.rows(texts).map { it.toList() }]
+            }
             else -> error("Unknown Jeva worker operation")
         }
         return jsonOf(result)

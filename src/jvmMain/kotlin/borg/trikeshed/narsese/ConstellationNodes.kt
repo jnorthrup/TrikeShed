@@ -2420,13 +2420,24 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
             val jevaConfig = JevaConfig.host(java.lang.System::getProperty, System::getenv,
                 ctx.scope.coroutineContext[borg.trikeshed.userspace.nio.channels.spi.ProcessOperations]
                     ?: borg.trikeshed.userspace.nio.channels.spi.JvmProcessOperations())
-            // Off unless the operator sets TRIKESHED_JEVA_KALI (the GGUF sha256); its url and key come from keymux. A malformed or unset value refuses the boot.
+            // Off unless the operator sets TRIKESHED_JEVA_KALI (the GGUF sha256). The GGUF is a port over a modelmux embedding card:
+            // its url and bearer come from keymux (KALI_LLAMA_URL, KALI_LLAMA_KEY), and the card is the operator's own host under airgap.
             val kali = JevaConfig.kali(java.lang.System::getProperty, System::getenv)?.let { switch ->
                 val mux = requireNotNull(ctx.muxContext[borg.trikeshed.userspace.reactor.MuxReactorElement]?.keyMux()) { "Jeva kali needs keymux" }
-                JevaKali.open(switch, jevaConfig, requireNotNull(mux.get(KaliSwitch.URL)?.takeIf { it.isNotBlank() }) { "${KaliSwitch.URL} is not set" },
-                    requireNotNull(mux.get(KaliSwitch.KEY)?.takeIf { it.isNotBlank() }) { "${KaliSwitch.KEY} is not set" })
+                val url = requireNotNull(mux.get(KaliSwitch.URL)?.takeIf { it.isNotBlank() }) { "${KaliSwitch.URL} is not set" }.trimEnd('/') + "/v1"
+                val key = requireNotNull(mux.get(KaliSwitch.KEY)?.takeIf { it.isNotBlank() }) { "${KaliSwitch.KEY} is not set" }
+                val keys = mux.withBinding("llm.${KaliSwitch.PROVIDER}.key", borg.trikeshed.agent.keymux.FixedKeySource(key, "keymux:${KaliSwitch.KEY}"))
+                val gguf = borg.trikeshed.agent.modelmux.ModelMux(keys) {
+                    model(KaliSwitch.PROVIDER, caps = setOf("embed"), baseUrl = url, provider = KaliSwitch.PROVIDER,
+                        wireModel = "jeva", providerOnly = true, airgapHost = true)
+                }
+                JevaKali.open(jevaConfig, gguf.jevaPort(KaliSwitch.PROVIDER, switch.sha256, url))
             }
-            val jeva = JevaElement(modelScope, jevaConfig, kali = kali)
+            // TRIKESHED_JEVA_TANDEM (or trikeshed.jeva.tandem) set: every ask the GGUF port answers is asked of the MLX port too, under one head.
+            val tandem = (java.lang.System.getProperty("trikeshed.jeva.tandem") ?: System.getenv("TRIKESHED_JEVA_TANDEM"))
+                ?.takeIf { kali != null && it.isNotBlank() && it != "0" && it != "off" }
+                ?.let<String, suspend (JevaPort) -> JevaKali> { { port -> JevaKali.open(jevaConfig, port) } }
+            val jeva = JevaElement(modelScope, jevaConfig, kali = kali, tandem = tandem)
             val jev = decisionContext + jeva
             val decisionScope = kotlinx.coroutines.CoroutineScope(ctx.scope.coroutineContext + jev)
             val nodes = ConstellationNodes(ctx.stateDir, ctx.blackboard, bank, liveRete, bert,

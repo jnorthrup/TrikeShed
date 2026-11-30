@@ -15,6 +15,8 @@ import borg.trikeshed.userspace.reactor.CacheLookup
 import borg.trikeshed.modelmux.ModelResponseReceipt
 import borg.trikeshed.parse.confix.*
 import borg.trikeshed.parse.jsonOf
+import borg.trikeshed.parse.reifyStrict
+import borg.trikeshed.userspace.nio.channels.spi.EgressAllowlist
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlin.uuid.ExperimentalUuidApi
@@ -197,6 +199,18 @@ class ModelMux internal constructor(
         card.meta.headers.view.any { it.a == "provider_only" && it.b == "true" }
 
     /**
+     * Model egress under airgap is refused, except for a card the operator declared to be his own machine
+     * ([ModelMuxBuilder.model] `airgapHost`) whose destination host the egress allowlist names.
+     */
+    private suspend fun egress(modelId: String) {
+        val card = uniqueModel(modelId)?.b
+        val host = configuredBaseUrls[modelId]?.let(EgressAllowlist::hostOf)
+        if (card != null && host != null && card.meta.headers.view.any { it.a == "airgap_host" && it.b == "true" } &&
+            EgressAllowlist.permits(host)) return
+        Airgap.requireRemote()
+    }
+
+    /**
      * Observer sink for [borg.trikeshed.agent.modelmux.ModelSelectionEvent]. Null by default. Single-writer: set once, before
      * routing. The sink is called inline on the routing path but is isolated from it — a sink
      * that throws must not fail the route it is merely observing.
@@ -245,7 +259,7 @@ class ModelMux internal constructor(
                         expectedKeyless: Boolean = false): Result<borg.trikeshed.agent.modelmux.LlmSession> {
         borg.trikeshed.kernel.KernelExecution.require(borg.trikeshed.kernel.KernelCapability.MODEL)
         val scripted = ModelScript.owns(configuredBaseUrls[modelId])
-        if (!scripted) runCatching { borg.trikeshed.agent.modelmux.Airgap.requireRemote() }.getOrElse { return Result.failure(it) }
+        if (!scripted) runCatching { egress(modelId) }.getOrElse { return Result.failure(it) }
         val entry = uniqueModel(modelId) ?: return Result.failure(
             if (models.view.any { it.a == modelId }) IllegalStateException("need(model): ambiguous model id: $modelId")
             else NoSuchElementException("need(model): model not found: $modelId"))
@@ -777,9 +791,12 @@ class ModelMux internal constructor(
         }
     }
 
-    /** Embed — routes to an embedding-capable model */
-    suspend fun embed(modelId: String, texts: Series<String>): Series<Join<String, Series<Double>>> {
-        Airgap.requireRemote()
+    /**
+     * Embed — routes to an embedding-capable model. [fields] ride in the request body beside `model` and `input`
+     * (llama-server's `embd_normalize`, for one).
+     */
+    suspend fun embed(modelId: String, texts: Series<String>, fields: Map<String, Any?> = emptyMap()): Series<Join<String, Series<Double>>> {
+        egress(modelId)
         val sessionResult = session(modelId)
         if (sessionResult.isFailure) throw sessionResult.exceptionOrNull()!!
         val session = sessionResult.getOrThrow()
@@ -797,7 +814,8 @@ class ModelMux internal constructor(
         val card = models.let { ms -> (0 until ms.size).first { ms[it].a == modelId }.let { ms[it] } }.b
         val meta: AcpMeta = card.wireName j ("embed" j session.authHeaders())
         val textsJson = (0 until texts.size).joinToString(",") { jsonStr(texts[it]) }
-        val json = "{\"model\":\"${card.wireName}\",\"input\":[$textsJson]}"
+        val json = "{\"model\":\"${card.wireName}\",\"input\":[$textsJson]" +
+            fields.entries.joinToString("") { ",${jsonOf(it.key)}:${jsonOf(it.value)}" } + "}"
 
         // Same cascade as chat(): embeddings of a re-wrapped paragraph are the
         // same embeddings, and paying twice for that was the same defect.
@@ -822,7 +840,7 @@ class ModelMux internal constructor(
         ).copy(headers = htxHeaders)
 
         val t0 = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
-        Airgap.requireRemote()
+        egress(modelId)
         val resp = admit(session) {
             observeRequest(htx, htxReq) { observeQuota(session, it.status, it.headers) }
         }
@@ -966,21 +984,21 @@ class ModelMux internal constructor(
 
     private fun jsonStr(s: String): String = jsonOf(s)
 
+    /**
+     * `data[i].embedding` in `index` order. A provider may name the item `"object":"embedding"` before or after its
+     * vector (llama-server puts it after), so the reply is read as JSON, never by searching for the word.
+     */
     private fun parseEmbeddings(json: String, texts: Series<String>): Series<Join<String, Series<Double>>> {
-        val results = mutableListOf<Join<String, Series<Double>>>()
-        var idx = 0
-        var searchFrom = 0
-        while (true) {
-            val ei = json.indexOf("\"embedding\"", searchFrom)
-            if (ei < 0) break
-            val arrStart = json.indexOf('[', ei)
-            val arrEnd = json.indexOf(']', arrStart)
-            val nums = json.substring(arrStart + 1, arrEnd)
-                .split(',').map { it.trim().toDouble() }
-            results.add(texts[idx] j nums.toSeries())
-            idx++; searchFrom = arrEnd + 1
+        val data = requireNotNull((reifyStrict(json) as? Map<*, *>)?.get("data") as? List<*>) { "Embedding reply has no data" }
+        val items = data.mapIndexed { position, item ->
+            val row = requireNotNull(item as? Map<*, *>) { "Embedding reply item is not an object" }
+            ((row["index"] as? Number)?.toInt() ?: position) to requireNotNull(row["embedding"] as? List<*>) { "Embedding reply item has no vector" }
+        }.sortedBy { it.first }
+        check(items.size == texts.size) { "Embedding reply holds ${items.size} vectors for ${texts.size} texts" }
+        return items.size j { i: Int ->
+            val values = items[i].second
+            texts[i] j (values.size j { k: Int -> requireNotNull(values[k] as? Number) { "Embedding is not numeric" }.toDouble() })
         }
-        return results.toSeries()
     }
 
     /**
@@ -1060,17 +1078,21 @@ class ModelMuxBuilder(private val keyMux: KeyMux) {
         modelVersion: String? = null,
         /** Restrict credential resolution to this exact provider, without model/default fallback. */
         providerOnly: Boolean = false,
+        /** The operator's own machine: admitted under airgap when the egress allowlist names its host. */
+        airgapHost: Boolean = false,
     ): ModelMuxBuilder = apply {
         require(!providerOnly || !provider.isNullOrBlank()) { "Provider-only models require a provider identity" }
         require(!providerOnly || auth == LlmAuth.REQUIRED) { "Provider-only models require authentication" }
         require(auth != LlmAuth.NONE || !baseUrl.isNullOrBlank()) {
             "Credential-free models require an explicit baseUrl"
         }
+        require(!airgapHost || !baseUrl.isNullOrBlank()) { "An airgap host requires an explicit baseUrl" }
         val capSeries = caps.toSeries()
         val action = if ("chat" in caps) "chat" else if ("embed" in caps) "embed" else "complete"
         val tags = buildList {
             if (provider != null) add("provider" j provider)
             if (providerOnly) add("provider_only" j "true")
+            if (airgapHost) add("airgap_host" j "true")
             if (wireModel != null && wireModel != id) add("wire_model" j wireModel)
             if (contextWindow > 0) add("context_window" j contextWindow.toString())
             if (!modelVersion.isNullOrBlank()) add("model_version" j modelVersion)

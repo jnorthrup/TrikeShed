@@ -34,7 +34,7 @@ class JevaKaliTest {
     var kaliCalls = 0
     var clock = 0L
 
-    fun lane(host: String = "kali-fixture", transport: KaliTransport): JevaKali {
+    fun lane(host: String = "kali-fixture", transport: (List<String>) -> List<FloatArray>): JevaKali {
         val weights = Tensors()
         val decision = JevaDecision(JevaDecisionConfig(projectionDim = 1, numHeads = 1, ffnRatio = 0.0), weights::get, JevaMatrix(Matrix()))
         val model = JevaModel(1, JevaPooling.LAST, decision, weights::get)
@@ -42,7 +42,7 @@ class JevaKaliTest {
         val tokenizer = JevaTokenizer((0..255).associate { bare.bytes[it].toString() to it }, emptySeriesOf())
         return JevaKali(model, tokenizer, JevaConfig(), "local-identity",
             { _, _ -> localCalls++; mapOf("model" to "local-identity", "answers" to emptyMap<String, Any?>()) },
-            { texts -> kaliCalls++; transport.embed(texts) }, host, "ca52d054", now = { clock }, backoffMs = 1_000, backoffMaxMs = 4_000)
+            JevaPort.gguf("ca52d054", host) { texts -> kaliCalls++; transport(texts) }, now = { clock }, backoffMs = 1_000, backoffMaxMs = 4_000)
     }
 
     fun ask(lane: JevaKali, state: String = "state") = runBlocking { lane.infer(state, questions) }
@@ -52,18 +52,18 @@ class JevaKaliTest {
         val choice: JevaQuestions = Jeva.questions(mapOf("s0" to Jev.choice("Which?", mapOf("a" to "first", "b" to "second"))))
         val lane = lane { texts -> texts.map { floatArrayOf(0f) } }
         val answer = runBlocking { lane.infer("state", choice) }
-        assertEquals("kali", answer["encoder"])
+        assertEquals(JevaKali.VERSION, answer["encoder"])
         val checked = Jev.answerOf(answer["answers"] as Map<*, *>, "s0", Jev.choice("Which?", mapOf("a" to "first", "b" to "second")))
         assertTrue(checked["choice"] in setOf("a", "b"))
         assertEquals(setOf("a", "b"), (checked["probabilities"] as Map<*, *>).keys)
     }
 
     @Test fun everyFailureGoesToLocalOnceAndMarksKaliDown() {
-        val failures = listOf<Pair<String, KaliTransport>>(
-            "ssh failure" to KaliTransport { error("ssh: connect timed out") },
-            "short reply" to KaliTransport { listOf(floatArrayOf(0f)) },
-            "wrong width" to KaliTransport { texts -> texts.map { floatArrayOf(0f, 0f) } },
-            "not finite" to KaliTransport { texts -> texts.map { floatArrayOf(Float.NaN) } },
+        val failures = listOf<Pair<String, (List<String>) -> List<FloatArray>>>(
+            "ssh failure" to { _: List<String> -> error("ssh: connect timed out") },
+            "short reply" to { _: List<String> -> listOf(floatArrayOf(0f)) },
+            "wrong width" to { texts: List<String> -> texts.map { floatArrayOf(0f, 0f) } },
+            "not finite" to { texts: List<String> -> texts.map { floatArrayOf(Float.NaN) } },
         )
         for ((name, transport) in failures) {
             localCalls = 0; kaliCalls = 0; clock = 0
@@ -91,7 +91,7 @@ class JevaKaliTest {
         up = true
         clock = 7_000
         val answer = ask(lane)
-        assertEquals("kali", answer["encoder"])
+        assertEquals(JevaKali.VERSION, answer["encoder"])
         assertEquals(lane.identity, answer["model"])
         assertNotEquals("local-identity", lane.identity)
         assertTrue(lane.identity.contains("@${JevaKali.VERSION}:"))
@@ -105,7 +105,31 @@ class JevaKaliTest {
         val lane = lane { texts -> texts.map { floatArrayOf(0f) } }
         assertEquals("mlx", ask(lane, "x".repeat(JevaKali.SEQUENCE_TOKENS + 1_000))["encoder"])
         assertEquals(0, kaliCalls)
-        assertEquals("kali", ask(lane)["encoder"])
+        assertEquals(JevaKali.VERSION, ask(lane)["encoder"])
+    }
+
+    @Test fun theGgufPortKeepsTheIdentityKaliDecisionsAreStoredUnder() {
+        val lane = lane { texts -> texts.map { floatArrayOf(0f) } }
+        val config = JevaConfig()
+        val before = config.model + "@" + JevaKali.VERSION + ":" + borg.trikeshed.job.ContentId.of(borg.trikeshed.parse.jsonOf(mapOf(
+            "encoder" to "llama-embedding gguf last-token", "gguf_sha256" to "ca52d054",
+            "head" to "local-identity", "state_limit" to config.maxStateLength, "option_limit" to config.maxOptionLength,
+        )).encodeToByteArray()).hex
+        assertEquals(before, lane.identity)
+        val mlx = JevaKali(lane.model, lane.tokenizer, config, "local-identity", lane.local,
+            JevaPort.mlx("weights-fixture") { texts -> texts.map { floatArrayOf(0f) } })
+        assertNotEquals(lane.identity, mlx.identity)
+        assertEquals("mlx-q4-1", runBlocking { mlx.infer("state", questions) }["encoder"])
+    }
+
+    @Test fun fidelityOfTwoPortsUnderOneHead() {
+        val choice: JevaQuestions = Jeva.questions(mapOf("s0" to Jev.choice("Which?", mapOf("a" to "first", "b" to "second")), "q" to Jev.noul("Is it so?")))
+        val gguf = lane { texts -> texts.map { floatArrayOf(0f) } }
+        val mlx = JevaKali(gguf.model, gguf.tokenizer, JevaConfig(), "local-identity", gguf.local,
+            JevaPort.mlx("weights-fixture") { texts -> texts.map { floatArrayOf(0f) } })
+        val agreement = runBlocking { jevaFidelity(gguf.infer("state", choice), mlx.infer("state", choice)) }
+        assertEquals(mlx.identity, agreement["model"])
+        assertEquals(2, agreement["asked"]); assertEquals(2, agreement["agree"]); assertEquals(0.0, agreement["difference"])
     }
 
     @Test fun airgapAdmitsKaliOnlyForAnAllowlistedHost() {
@@ -117,9 +141,9 @@ class JevaKaliTest {
             assertFalse(lane.admitted())
             EgressAllowlist.allow(host)
             assertTrue(lane.admitted())
-            assertEquals("kali", lane.infer("state", questions)["encoder"])
+            assertEquals(JevaKali.VERSION, lane.infer("state", questions)["encoder"])
         }
         assertEquals(1, kaliCalls)
-        assertEquals("kali", runBlocking { lane("kali-open-fixture") { texts -> texts.map { floatArrayOf(0f) } }.infer("state", questions)["encoder"] })
+        assertEquals(JevaKali.VERSION, runBlocking { lane("kali-open-fixture") { texts -> texts.map { floatArrayOf(0f) } }.infer("state", questions)["encoder"] })
     }
 }

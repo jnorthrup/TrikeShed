@@ -17,8 +17,9 @@ class JevaKaliSsh(
     val callTimeoutMs: Long = 120_000,
     /** An ssh ControlPath (e.g. `/tmp/kali-%C`) keeps one connection open between batches; null opens one per batch. */
     val controlPath: String? = null,
-) : KaliTransport {
-    override fun embed(texts: List<String>): List<FloatArray> {
+) {
+    /** One batch's rows, for [JevaPort.gguf] when Kali has no llama-server up. */
+    fun embed(texts: List<String>): List<FloatArray> {
         val seconds = callTimeoutMs / 1000
         val remote = "f=\$(mktemp /dev/shm/jeva-kali.XXXXXX) && trap 'rm -f \"\$f\" \"\$f.err\"' EXIT && cat >\"\$f\" && " +
             "timeout $seconds $llama -m $gguf --pooling last --embd-normalize -1 -ngl 99 -np ${JevaKali.BATCH} -c 16384 -b 4096 -ub 1024 " +
