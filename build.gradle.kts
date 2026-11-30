@@ -47,8 +47,8 @@ val enableLinuxX64Target = (linuxHost && !arm64Host) || providers.gradleProperty
 val enableLinuxArm64Target = (linuxHost && arm64Host) || providers.gradleProperty("enableLinuxArm64").orNull == "true"
 
 // ── Locked versions ───────────────────────────────────────────────────────
-// GraalVM CE 25.3.4.1 is the locked runtime (matches the JDK toolchain's bundled Truffle/JVMCI); JDK 25 toolchain.
-val graalVersion = "25.3.4.1"
+// GraalVM CE 25.6.5.1 is the locked runtime (matches the JDK toolchain's bundled Truffle/JVMCI: Oracle GraalVM 25.6.5.1, JDK 25.0.5.1); JDK 25 toolchain.
+val graalVersion = "25.6.5.1"
 
 // Rebuild the retained scalar demonstration with an explicitly selected LLVM/MLIR SDK.
 // This standard arithmetic lowering does not assert a Nix-to-LLVM pass exists.
@@ -388,11 +388,15 @@ kotlin {
                 implementation("org.ow2.asm:asm:9.11.1")
                 implementation("org.ow2.asm:asm-tree:9.11.1")
 
-                // TruffleRuby 40.0.0 uses the same Truffle 25.3.4.1 as graalVersion.
+                // TruffleRuby 40.0.0 is the latest on Maven; its pom pins Truffle 25.3.4.1 and none is published for graalVersion.
                 implementation("org.graalvm.polyglot:polyglot:$graalVersion")
                 implementation("org.graalvm.polyglot:js-community:$graalVersion")
                 implementation("org.graalvm.polyglot:python-community:$graalVersion")
                 implementation("org.graalvm.python:python-bouncycastle-support:$graalVersion")
+                // python-bouncycastle-support lists these three as optional from 25.6, so they stop being transitive; JvmLibp2pTls and GraalPy's integration use them.
+                implementation("org.bouncycastle:bcprov-jdk18on:1.85")
+                implementation("org.bouncycastle:bcpkix-jdk18on:1.85")
+                implementation("org.bouncycastle:bcutil-jdk18on:1.85")
                 implementation("dev.truffleruby:truffleruby:40.0.0")
                 implementation("org.graalvm.polyglot:llvm-community:$graalVersion")
                 implementation("org.graalvm.truffle:truffle-api:$graalVersion")
