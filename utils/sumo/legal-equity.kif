@@ -1,0 +1,67 @@
+;; legal-equity.kif: a legal class layer under SUMO (TrikeShed curation, 2026-11-30).
+;; Every class names a SUMO parent from the pinned full corpus (utils/sumo/sumo-full-corpus.pins, ref 25bb366f),
+;; so subclass and instance closure stays checkable by sumo-nix. Names SUMO already uses for other senses
+;; (Right, Liability, Power, Disability, Tracing) carry a prefix here.
+;; Sources: Hohfeld, Fundamental Legal Conceptions (1913); Tennessee undue influence and constructive trust as stated in
+;; Lewis v. Lewis (Tenn. Ct. App. 2015) and Young-Green v. Green (Tenn. Ct. App. 2000); Gibson, Suits in Chancery.
+
+;; Hohfeld's eight positions: normative attributes of one party toward another.
+(subclass HohfeldianPosition ObjectiveNorm)
+(subclass HohfeldClaimRight HohfeldianPosition)
+(subclass HohfeldDuty HohfeldianPosition)
+(subclass HohfeldPrivilege HohfeldianPosition)
+(subclass HohfeldNoRight HohfeldianPosition)
+(subclass HohfeldPower HohfeldianPosition)
+(subclass HohfeldLiability HohfeldianPosition)
+(subclass HohfeldImmunity HohfeldianPosition)
+(subclass HohfeldDisability HohfeldianPosition)
+;; Jural opposites: one party cannot hold both toward the same party and act.
+(disjoint HohfeldClaimRight HohfeldNoRight)
+(disjoint HohfeldPrivilege HohfeldDuty)
+(disjoint HohfeldPower HohfeldDisability)
+(disjoint HohfeldImmunity HohfeldLiability)
+
+;; Standards of proof: how much evidence a finding needs.
+(subclass StandardOfProof ObjectiveNorm)
+(instance PreponderanceOfEvidence StandardOfProof)
+(instance ClearAndConvincingEvidence StandardOfProof)
+(instance BeyondReasonableDoubt StandardOfProof)
+(subclass LegalPresumption ObjectiveNorm)
+(subclass RebuttablePresumption LegalPresumption)
+(subclass ConclusivePresumption LegalPresumption)
+(disjoint RebuttablePresumption ConclusivePresumption)
+(instance PresumptionOfUndueInfluence RebuttablePresumption)
+
+;; Relationships equity reads: attributes between two agents.
+(subclass ConfidentialRelationship RelationalAttribute)
+(subclass FiduciaryRelationship ConfidentialRelationship)
+(subclass FamilyConfidentialRelationship ConfidentialRelationship)
+
+;; Wrongs equity relieves: social interactions of one party upon another.
+(subclass UndueInfluence SocialInteraction)
+(subclass ConstructiveFraud SocialInteraction)
+(subclass BreachOfFiduciaryDuty SocialInteraction)
+(subclass Conversion Getting)
+(subclass FraudulentConveyance Transaction)
+
+;; Equitable remedies: what a court decrees.
+(subclass EquitableRemedy LegalDecision)
+(subclass ConstructiveTrust EquitableRemedy)
+(subclass ResultingTrust EquitableRemedy)
+(subclass Rescission EquitableRemedy)
+(subclass Reformation EquitableRemedy)
+(subclass SpecificPerformance EquitableRemedy)
+(subclass EquitableLien EquitableRemedy)
+(subclass EquitableTracing JudicialProcess)
+
+;; Procedural roles in a suit in chancery.
+(subclass LegalRole SocialRole)
+(instance Plaintiff LegalRole)
+(instance Defendant LegalRole)
+(instance NextFriend LegalRole)
+(instance Conservator LegalRole)
+(instance Trustee LegalRole)
+(instance CestuiQueTrust LegalRole)
+(instance Fiduciary LegalRole)
+(instance Chancellor Position)
+(disjoint Plaintiff Defendant)
