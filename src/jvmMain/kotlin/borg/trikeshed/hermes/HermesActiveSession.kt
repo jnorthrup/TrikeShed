@@ -85,12 +85,20 @@ object HermesActiveSession {
             setBusyTimeout(2_000)
         }.toProperties()
         DriverManager.getConnection("jdbc:sqlite:${db.absolutePath}", props).use { conn ->
+            // `billing_base_url` came after the first schema: a session store without it answers with the column unknown.
+            val billingBase = conn.createStatement().use { st ->
+                st.executeQuery("PRAGMA table_info(sessions)").use { rs ->
+                    var found = false
+                    while (rs.next()) if (rs.getString(2) == "billing_base_url") found = true
+                    if (found) "billing_base_url" else "NULL"
+                }
+            }
             conn.prepareStatement(
                 """
                 SELECT id, source, model, model_config, parent_session_id,
                        billing_provider,
                        started_at, ended_at, last_activity_at,
-                       message_count, api_call_count, cwd
+                       message_count, api_call_count, cwd, $billingBase
                   FROM sessions
                  ORDER BY (ended_at IS NULL) DESC,
                           COALESCE(last_activity_at, started_at) DESC
@@ -106,12 +114,13 @@ object HermesActiveSession {
                         val id = rs.getString(1) ?: continue
                         val modelConfig = parseModelConfig(rs.getString(4))
                         if (!listable(rs.getString(5), modelConfig)) continue
+                        val (model, runtime) = resumeRoute(modelConfig, rs.getString(3), rs.getString(6), rs.getString(13))
                         out.add(
                             Session(
                                 id = id,
                                 source = rs.getString(2) ?: "",
-                                model = str(rs.getString(3)) ?: str(modelConfig?.get("model")),
-                                runtime = runtime(modelConfig, rs.getString(6)),
+                                model = model,
+                                runtime = runtime,
                                 startedAt = rs.getDouble(7),
                                 endedAt = rs.getObject(8)?.let { rs.getDouble(8) },
                                 lastActivityAt = rs.getObject(9)?.let { rs.getDouble(9) },
@@ -140,20 +149,66 @@ object HermesActiveSession {
     }
 
     /**
-     * Mirror of `SessionDB.session_gateway_runtime`: `gateway_runtime` (when it
-     * names a provider), else the top-level route keys (any of them), else the
-     * `billing_provider` column ALONE — Hermes returns `{"provider": …}` there
-     * and lets provider resolution supply the base url — bare buckets excluded.
+     * `persistence.gateway.routing.resume_route`: the `(model, route)` a resumed session runs, both taken from one record so they
+     * pair. The `model` column is the billing record (the first accounted call rewrites it to whatever served it, a turn-scoped
+     * fallback included, and `model_config` keeps the pick), so the model is a nested route's own `model` (every route writer
+     * stamps it) or the column, else a confirmed `browser_model_lock` naming the column, else the pick in `model_config.model` or
+     * the column; and the billing provider and base url, which served the column's model, take part only when the chosen model is
+     * the column's.
      */
-    internal fun runtime(modelConfig: Map<*, *>?, billingProvider: String?): Runtime {
-        val gateway = modelConfig?.get("gateway_runtime") as? Map<*, *>
-        if (gateway != null && str(gateway["provider"]) != null) {
-            return Runtime(str(gateway["provider"]), str(gateway["base_url"]), str(gateway["api_mode"]))
+    internal fun resumeRoute(modelConfig: Map<*, *>?, column: String?, billingProvider: String?, billingBaseUrl: String?): Pair<String?, Runtime> {
+        val col = (column ?: "").trim()
+        val picked = ((modelConfig?.get("model") as? String) ?: "").trim()
+        val nested = modelConfig?.get("gateway_runtime") as? Map<*, *>
+        val lock = modelConfig?.get("browser_model_lock") as? Map<*, *>
+        val chosen = when {
+            nested != null && truthy(nested["provider"]) -> (((nested["model"] as? String) ?: "").trim()).ifEmpty { col }.ifEmpty { picked }
+            lock != null && truthy(lock["confirmed"]) && ((lock["model"] as? String) ?: "").trim() == col -> col.ifEmpty { picked }
+            else -> picked.ifEmpty { col }
         }
-        val top = Runtime(str(modelConfig?.get("provider")), str(modelConfig?.get("base_url")), str(modelConfig?.get("api_mode")))
-        if (top.provider != null || top.baseUrl != null || top.apiMode != null) return top
-        val billing = str(billingProvider)?.takeIf { it.lowercase() !in BARE_BILLING_PROVIDERS }
-        return Runtime(billing, null, null)
+        val same = chosen == col
+        return chosen.ifEmpty { null } to runtime(modelConfig, if (same) billingProvider else null, if (same) billingBaseUrl else null)
+    }
+
+    /**
+     * `persistence.gateway.routing.gateway_runtime`: a nested `gateway_runtime` that names a provider wins whole; else the
+     * top-level `provider`, `base_url` and `api_mode`, with the billing provider (stripped) filling a missing provider unless it is
+     * a bare bucket (`auto`, `custom`), and a bare `custom` bucket with no provider and a stored billing base url reading as
+     * provider `custom` at that url; else a nested object without a provider, member by member. A member that is not a string, or
+     * is blank, reads as unknown (the donor keeps an empty string of a nested route and does not strip: this reader does neither).
+     */
+    internal fun runtime(modelConfig: Map<*, *>?, billingProvider: String?, billingBaseUrl: String? = null): Runtime {
+        val nested = modelConfig?.get("gateway_runtime") as? Map<*, *>
+        if (nested != null && truthy(nested["provider"])) return route(nested)
+        val top = LinkedHashMap<String, Any?>()
+        for (key in ROUTE_KEYS) modelConfig?.get(key)?.takeIf { truthy(it) }?.let { top[key] = it }
+        val billing = (billingProvider ?: "").trim()
+        if (billing.isNotEmpty() && billing.lowercase() !in BARE_BILLING_PROVIDERS) {
+            top.putIfAbsent("provider", billing)
+        } else if (billing.lowercase() == "custom" && !truthy(top["provider"])) {
+            val base = (billingBaseUrl ?: "").trim()
+            if (base.isNotEmpty()) {
+                top.putIfAbsent("base_url", base)
+                top["provider"] = "custom"
+            }
+        }
+        if (top.isNotEmpty()) return route(top)
+        return if (nested == null) Runtime(null, null, null) else route(nested)
+    }
+
+    private val ROUTE_KEYS = listOf("provider", "base_url", "api_mode")
+
+    private fun route(members: Map<*, *>): Runtime = Runtime(str(members["provider"]), str(members["base_url"]), str(members["api_mode"]))
+
+    /** Python truthiness of a JSON value. */
+    private fun truthy(v: Any?): Boolean = when (v) {
+        null -> false
+        is String -> v.isNotEmpty()
+        is Boolean -> v
+        is Number -> v.toDouble() != 0.0
+        is Collection<*> -> v.isNotEmpty()
+        is Map<*, *> -> v.isNotEmpty()
+        else -> true
     }
 
     internal fun parseModelConfig(json: String?): Map<*, *>? {
