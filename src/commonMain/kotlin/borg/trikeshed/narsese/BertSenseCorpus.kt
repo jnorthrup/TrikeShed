@@ -1,5 +1,6 @@
 package borg.trikeshed.narsese
 
+import borg.trikeshed.cas.SectionShelf
 import borg.trikeshed.lib.*
 import borg.trikeshed.parse.reifyMap
 import borg.trikeshed.userspace.nio.file.spi.FileOperations
@@ -12,13 +13,11 @@ class BertSenseCorpus(private val files: FileOperations, private val books: Stri
         for (name in names.view) {
             require(name.matches(Regex("[A-Za-z0-9._-]+")) && name != "." && name != "..")
             val history = files.resolvePath(books, "$name.$judgmentSuffix.history")
-            val directories = files.listDir(history).sorted().map { files.resolvePath(history, it) } +
+            val directories = files.listDir(history).map { it.removeSuffix(SectionShelf.PACK) }.distinct().sorted().map { files.resolvePath(history, it) } +
                 files.resolvePath(books, "$name.$judgmentSuffix")
-            for (directory in directories) for (file in files.listDir(directory)
-                .filter { it.matches(Regex("[0-9]+\\.json")) && it.removeSuffix(".json").toIntOrNull() != null }
-                .sortedBy { it.removeSuffix(".json").toInt() }) {
-                val table = files.resolvePath(directory, file)
-                for (value in (reifyMap(files.readString(table))["senses"] as? List<*>).orEmpty()) {
+            for (directory in directories) SectionShelf(files, directory).each { k, bytes ->
+                val table = files.resolvePath(directory, "$k.json")
+                for (value in (reifyMap(bytes.decodeToString())["senses"] as? List<*>).orEmpty()) {
                     val row = value as? Map<*, *> ?: continue
                     val lemma = row["lemma"] as? String ?: continue
                     if ((lemmas != null && lemma !in lemmas) || row["by"] == "bert") continue
@@ -59,11 +58,13 @@ class BertSenseCorpus(private val files: FileOperations, private val books: Stri
         for (suffix in (s_["readings"] + judgmentSuffixes).view) {
             require(suffix.matches(Regex("[A-Za-z0-9._-]+")) && suffix != "." && suffix != "..")
             val source = files.resolvePath(books, "$name.$suffix")
-            if (!files.exists(source)) continue
+            val pack = source + SectionShelf.PACK
+            if (!files.exists(source) && !files.exists(pack)) continue
             val history = files.resolvePath(books, "$name.$suffix.history")
             files.mkdirs(history)
             val destination = files.resolvePath(history, revision)
-            files.move(source, destination)
+            if (files.exists(source)) files.move(source, destination)
+            if (files.exists(pack)) files.move(pack, destination + SectionShelf.PACK)
             retained.add(destination)
         }
         return retained.toSeries()

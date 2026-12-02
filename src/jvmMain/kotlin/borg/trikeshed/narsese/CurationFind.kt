@@ -103,9 +103,9 @@ class CurationFind(val nodes: ConstellationNodes) {
         val first = idf()
         for (s in deeper.sortedByDescending { score(it, first) }) {
             if (opened == READINGS || found.size - shallow >= CANDIDATES) break
-            val f = nodes.readingFile(s.book, s.section).takeIf { it.isFile } ?: continue
+            val bytes = nodes.readingShelf(s.book).read(s.section) ?: continue
             opened++
-            val sentences = reify(f.readBytes()) as? List<*> ?: continue
+            val sentences = reify(bytes) as? List<*> ?: continue
             for (x in sentences) {
                 val m = x as? Map<*, *> ?: continue
                 m["text"]?.let { leaf("sentence", s.book, s.section, s.heading, it.toString(), s.ring) }
