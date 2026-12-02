@@ -2,6 +2,7 @@ package borg.trikeshed.lcnc
 
 import borg.trikeshed.lib.*
 import borg.trikeshed.parse.reify
+import borg.trikeshed.parse.reifyStrict
 
 object LcncClockKey : LcncServiceKey<() -> Long>("LcncClockKey")
 
@@ -193,7 +194,7 @@ object PureNodes {
             // emitting nothing: an empty socket downstream is the exact failure
             // this node exists to end.
             if (raw.isEmpty()) mapOf("value" to emptyList<Any?>())
-            else runCatching { mapOf("value" to reify(raw)) }
+            else runCatching { mapOf("value" to reifyStrict(raw)) }
                 .getOrElse { mapOf("error" to "json.value: not valid json") }
         },
         // The list widget's value. It had a contract and a canvas runner and no
@@ -202,7 +203,7 @@ object PureNodes {
         "list.pairs" to LcncPureRunner { node, _ ->
             val raw = (node.params["pairs"] ?: "").trim()
             if (raw.isEmpty()) mapOf("pairs" to emptyList<Any?>())
-            else runCatching { mapOf("pairs" to reify(raw)) }
+            else runCatching { mapOf("pairs" to reifyStrict(raw)) }
                 .getOrElse { mapOf("error" to "list.pairs: not valid json") }
         },
         // Gesture sources. A press is an EDGE that only exists when a person
