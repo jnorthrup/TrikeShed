@@ -1758,6 +1758,8 @@ object OroborosDaemon {
         //    the chatFn uses the daemon's HTX client (200/non-200 patchpoints).
         val credentials = credentialStore(Files.resolvePath(oroborosDir, "private"), couchDb, keyMux)
         val couchKeyStore = credentials.keys
+        // Nothing listens yet: from here the primary Couch shows no credential, whatever an older daemon's log still holds (S65).
+        couchDb.hidden = ::isCredentialId
         // ModelMux for the mux.* LCNC nodes: built from the brain's full
         // provider ROSTER (the static table, un-gated) over the daemon's
         // shared KeyMux — so the panel reflects every provider this machine
@@ -2863,6 +2865,9 @@ object OroborosDaemon {
             manifestFile = File(Files.resolvePath(forgeHome, ".oroboros/manifests/classpath.tsv")),
         )
     }
+
+    /** The documents of the credential store: `credential:<provider>` and `source-credential:<ref>` (see [credentialStore]). */
+    internal fun isCredentialId(id: String): Boolean = id.startsWith("credential:") || id.startsWith("source-credential:")
 
     /**
      * The daemon's provider keys: a database of their own in [privatePath] (files this user alone can read) that no route serves.

@@ -52,6 +52,13 @@ class Couch(
     /** Design-doc rewrites: read from `_design/forge` so the app's routing is itself a document. */
     val designId = "_design/forge"
 
+    /**
+     * Ids this database does not show: a read, `_all_docs`, `_changes` and the feed a peer replicates act as if no revision of such an id
+     * were there, so a revision named in no change cannot be fetched by its content id either. For what must never leave through the wire
+     * and that an older daemon wrote into it anyway (S65: the log keeps those revisions; it is not rewritten here). Null shows everything.
+     */
+    var hidden: ((String) -> Boolean)? = null
+
     // ── info ──────────────────────────────────────────────────────
 
     /** 1-based update sequence; 0 for an empty database. */
@@ -80,6 +87,7 @@ class Couch(
 
     /** The document as its 1.x JSON body, or null when absent/deleted. */
     fun docJson(id: String): Map<String, Any?>? {
+        if (hidden?.invoke(id) == true) return null
         val doc = store.get(id) ?: return null
         if (isTombstone(doc)) return null
         return render(doc, store.head.getRev(id))
@@ -114,7 +122,7 @@ class Couch(
         val rawIds = ArrayList<String>()
         for (i in 0 until storeIds.a) {
             val id = storeIds.b(i)
-            if (!store.head.isDeleted(id)) {
+            if (!store.head.isDeleted(id) && hidden?.invoke(id) != true) {
                 rawIds.add(id)
             }
         }
@@ -174,7 +182,11 @@ class Couch(
     suspend fun framesSince(since: Long, limit: Int = Int.MAX_VALUE): List<CouchCommittedFrame> {
         require(limit >= 0) { "Negative Couch changes limit" }
         val s = store.changes.afterSequence(since - 1)
-        return List(minOf(s.size, limit)) { s[it] }
+        val hide = hidden ?: return List(minOf(s.size, limit)) { s[it] }
+        val shown = ArrayList<CouchCommittedFrame>()
+        var at = 0
+        while (at < s.size && shown.size < limit) s[at++].let { if (!hide(it.docId)) shown.add(it) }
+        return shown
     }
 
     suspend fun changes(since: Long, limit: Int = Int.MAX_VALUE, includeDocs: Boolean = false): Map<String, Any?> {
@@ -256,6 +268,7 @@ class Couch(
      * the live document.
      */
     fun attachment(id: String, rev: String? = null): Pair<String, ByteArray>? {
+        if (hidden?.invoke(id) == true) return null
         val doc = when {
             rev == null || rev == store.head.getRev(id) -> store.get(id)?.takeUnless { isTombstone(it) }
             else -> bodyBlob(rev)?.let { CouchStoreFactory.documentFromBody(it) }?.takeIf { it.id == id }
