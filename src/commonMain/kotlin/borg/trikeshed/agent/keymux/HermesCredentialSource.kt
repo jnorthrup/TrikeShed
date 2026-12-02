@@ -108,7 +108,7 @@ class HermesCredentialSource(
         // a key (env:VAR nobody set) still carries the provider's base_url —
         // the key just falls through the KeyMux chain, the endpoint does not.
         return when (field) {
-            "key" -> bestEntry(provider)?.let { keyFor(it) }
+            "key" -> bestEntry(provider)?.let { keyFor(provider, it) }
             "base_url" -> {
                 val entries = loadPool()[provider].orEmpty()
                 val entry = bestEntry(provider, entries)
@@ -122,9 +122,11 @@ class HermesCredentialSource(
     /**
      * The key an entry actually answers with: `env:<VAR>` follows the hermes
      * indirection (process env, then the dotenv chain); anything else is the
-     * inline `access_token`. Null when neither yields a value.
+     * inline `access_token`. Null when neither yields a value. A `nous` row answers
+     * as Hermes' `PooledCredential.runtime_api_key` does ([nousKey]).
      */
-    private suspend fun keyFor(entry: Map<String, Any?>): String? {
+    private suspend fun keyFor(provider: String, entry: Map<String, Any?>): String? {
+        if (provider == "nous") return nousKey(entry, kotlinx.datetime.Clock.System.now().toEpochMilliseconds())
         val source = str(entry["source"])
         if (source != null && source.startsWith("env:")) {
             return envOrDotenv(source.substring("env:".length))
@@ -151,8 +153,23 @@ class HermesCredentialSource(
         val expiry = long(entry["expires_at_ms"]).takeIf { it > 0L } ?: epochMs(entry["expires_at"])
         if (expiry != null && expiry <= now) return null // Hermes owns OAuth refresh.
         val token = str(entry["access_token"])?.takeIf { it.isNotBlank() } ?: return null
-        // Nous and Codex rows carry no expires_at; their JWT's exp is the deadline, and Hermes renews two minutes ahead.
+        // Codex rows carry no expires_at; their JWT's exp is the deadline, and Hermes renews two minutes ahead.
         return token.takeUnless { OAuth.expiresAtMs(it)?.let { exp -> exp - 120_000L <= now } == true }
+    }
+
+    /**
+     * `PooledCredential.runtime_api_key` for a `nous` row (agent/credential_pool.py): of the row's `agent_key` and then its
+     * `access_token` the first that [OAuth.nousInvokeUsable] is the key, trimmed, and a row with neither has none. The deadline of
+     * the row's own `expires_at` does not refuse a token whose JWT says it lives, and an opaque token or a token without the invoke
+     * scope is not sent: Hermes renews the login instead.
+     */
+    private fun nousKey(entry: Map<String, Any?>, nowMs: Long): String? {
+        val scope = entry["scope"]
+        val agent = str(entry["agent_key"])?.trim()?.takeIf { it.isNotEmpty() }
+        if (agent != null && OAuth.nousInvokeUsable(agent, scope, entry["agent_key_expires_at"], entry["agent_key_obtained_at"], nowMs)) return agent
+        val access = str(entry["access_token"])?.trim()?.takeIf { it.isNotEmpty() }
+        if (access != null && OAuth.nousInvokeUsable(access, scope, entry["expires_at"], entry["obtained_at"], nowMs)) return access
+        return null
     }
 
     override suspend fun write(path: borg.trikeshed.agent.keymux.KeyPath, value: String) {
@@ -167,10 +184,10 @@ class HermesCredentialSource(
         for ((provider, entries) in loadPool()) {
             val entry = bestEntry(provider, entries)
             if (entry == null) {
-                if (entries.any { keyFor(it) != null }) exhausted += provider
+                if (entries.any { keyFor(provider, it) != null }) exhausted += provider
                 continue
             }
-            val key = keyFor(entry) ?: continue
+            val key = keyFor(provider, entry) ?: continue
             resolved[provider] = borg.trikeshed.agent.keymux.HermesCredential(
                 keyId(provider, entry),
                 key,
@@ -192,7 +209,7 @@ class HermesCredentialSource(
         val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
         for ((provider, rows) in loadPool()) {
             val row = rows.firstOrNull { keyId(provider, it) == keyId } ?: continue
-            return if (isUsableNow(provider, row, now, rows.size == 1)) keyFor(row) else null
+            return if (isUsableNow(provider, row, now, rows.size == 1)) keyFor(provider, row) else null
         }
         return null
     }
@@ -201,7 +218,7 @@ class HermesCredentialSource(
         val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
         val out = mutableListOf<borg.trikeshed.agent.keymux.HermesProviderInfo>()
         for ((provider, rows) in loadPool()) {
-            val available = rows.count { isUsableNow(provider, it, now, rows.size == 1) && keyFor(it) != null }
+            val available = rows.count { isUsableNow(provider, it, now, rows.size == 1) && keyFor(provider, it) != null }
             out += borg.trikeshed.agent.keymux.HermesProviderInfo(
                 provider,
                 bestEntry(provider, rows)?.let { baseUrl(it) }
@@ -289,7 +306,7 @@ class HermesCredentialSource(
 
     private suspend fun bestEntry(provider: String, entries: List<Map<String, Any?>>): Map<String, Any?>? {
         val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
-        val usable = entries.filter { isUsableNow(provider, it, now, entries.size == 1) && keyFor(it) != null }
+        val usable = entries.filter { isUsableNow(provider, it, now, entries.size == 1) && keyFor(provider, it) != null }
         return usable.minByOrNull { int(it["priority"]) }
     }
 
@@ -322,7 +339,7 @@ class HermesCredentialSource(
     private suspend fun toMuxKeyEntry(provider: String, entry: Map<String, Any?>, soleCredential: Boolean): MuxKeyEntry {
         val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
         val status = when {
-            str(entry["last_status"]) == "dead" || keyFor(entry) == null -> MuxKeyStatus.BENCHED
+            str(entry["last_status"]) == "dead" || keyFor(provider, entry) == null -> MuxKeyStatus.BENCHED
             !isUsableNow(provider, entry, now, soleCredential) -> MuxKeyStatus.BACKOFF
             else -> MuxKeyStatus.ACTIVE
         }
