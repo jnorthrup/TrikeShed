@@ -96,7 +96,7 @@ class LineCasTest {
             val density = index.linkDensity(probe)
             val got = HashMap<String, OverlapCounts>()
             for (i in 0 until density.size) got[density[i].a.hex] = density[i].b
-            for ((hex, spine) in spines) assertEquals(LineCas.overlapCounts(probe, spine), got[hex] ?: OverlapCounts.ZERO, "doc $hex")
+            for ((hex, spine) in spines) assertEquals(naiveOverlap(probe, spine), got[hex] ?: OverlapCounts.ZERO, "doc $hex")
             for (i in 0 until probe.size) assertEquals(
                 spines.values.sumOf { s -> (0 until s.size).count { LineCas.matchGrade(probe[i], s[it]) != null } },
                 index.linkMatch(probe[i], MatchGrade.CONTENT_ONLY).size,
