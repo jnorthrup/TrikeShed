@@ -42,6 +42,18 @@ interface FileOperations : CoroutineContext.Element {
      */
     fun writeAtomically(filename: String, bytes: ByteArray) = write(filename, bytes)
 
+    /**
+     * Add [bytes] to the end of [filename], creating the file and its missing parents when absent.
+     *
+     * A durable adapter writes the frame and forces it, and reads nothing, so an append costs the size of
+     * [bytes] and not of the file. The default is the answer without that: it reads the file and replaces it
+     * with [writeAtomically], for adapters that cannot append. A reader that already holds the file sees the
+     * appended bytes after an adapter that appends, and the old file after the default.
+     */
+    fun append(filename: String, bytes: ByteArray) {
+        writeAtomically(filename, if (exists(filename)) readAllBytes(filename) + bytes else bytes)
+    }
+
     fun write(filename: String, lines: List<String>)
     fun write(filename: String, string: String)
     fun cwd(): String
