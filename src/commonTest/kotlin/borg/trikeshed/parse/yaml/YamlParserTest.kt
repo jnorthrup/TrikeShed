@@ -1,0 +1,197 @@
+package borg.trikeshed.parse.yaml
+
+import borg.trikeshed.lib.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/**
+ * What [YamlParser] reads, against what PyYAML 6.0.3 reads of the same text (the expected values below are its `safe_load`, written out).
+ *
+ * A line is taken by moving past it, and the lines [DirectYamlParser.peekLine] skipped to reach it (blank lines, comment lines) are past
+ * too: before, the parser moved on by one line, so a line that came after k skipped ones was read k + 1 times (an item of a sequence k + 1
+ * times; the words of a continued scalar). A comment that follows a value on its line was part of the value. A block sequence at its key's
+ * own indent was not read, and ended the mapping, so the keys after it were lost; and a key that begins with a dash (`-1: y`) was read as a sequence entry. The escapes of a double-quoted scalar, and the doubled
+ * quote of a single-quoted one, were kept as written. A comma or a bracket inside a quoted item of a flow collection ended the item.
+ *
+ * What the parser does not read (block scalars, anchors, `---`, a flow collection over several lines, YAML 1.1 booleans) is not here: those
+ * are open rows of the ledger and not tests of what they fail at.
+ */
+class YamlParserTest {
+    private fun check(text: String, expected: Any?) {
+        assertEquals(expected, YamlParser.reify(text), "the text <" + text.replace("\n", "\\n") + ">")
+    }
+
+    /** The lines of a text, which stops a reader that comes back to a line again and again: a parser that moves on reads a line a few times, and none [limit] times. */
+    private class BoundedLines(private val lines: List<String>, private val limit: Int = 10_000) : AbstractList<String>() {
+        private var reads = 0
+        override val size: Int get() = lines.size
+        override fun get(index: Int): String {
+            if (++reads > limit) throw AssertionError("the parser read the lines of a text of ${lines.size} lines $limit times and had not finished: it does not move on from line ${index + 1}")
+            return lines[index]
+        }
+    }
+
+    /** [check], after the parser has been shown to finish the text: [YamlParser.reify] has no bound of its own, and a parser that does not finish fills the memory of the JVM. */
+    private fun checkMovesOn(text: String, expected: Any?) {
+        DirectYamlParser(BoundedLines(text.split("\n"))).parseBlock(0)
+        check(text, expected)
+    }
+
+    @Test fun blankLinesAndCommentLinesBetweenLinesAreNotLines() {
+        // a blank line between two items of a sequence
+        check("a:\n  - x\n\n  - y\nb: 1\n", mapOf("a" to listOf("x", "y"), "b" to 1))
+        // a comment line between two items
+        check("a:\n  - x\n  # note\n  - y\n", mapOf("a" to listOf("x", "y")))
+        // three blank lines between two items
+        check("a:\n  - x\n\n\n\n  - y\n", mapOf("a" to listOf("x", "y")))
+        // a blank line between two mappings of a sequence
+        check("a:\n  - k: 1\n    m: 2\n\n  - k: 3\n", mapOf("a" to listOf(mapOf("k" to 1, "m" to 2), mapOf("k" to 3))))
+        // a blank line inside a nested sequence
+        check("a:\n  b:\n    - 1\n\n    - 2\n\n  c: 3\n", mapOf("a" to mapOf("b" to listOf(1, 2), "c" to 3)))
+        // a blank line and a comment line in a top-level sequence
+        check("- a\n\n- b\n# c\n- d\n", listOf("a", "b", "d"))
+        // comment lines and blank lines between the keys of a mapping
+        check("# head\n\na: 1\n\n# mid\nb: 2\n", mapOf("a" to 1, "b" to 2))
+        // a blank line before the first nested key
+        check("a:\n\n  b: 1\nc: 2\n", mapOf("a" to mapOf("b" to 1), "c" to 2))
+        // a blank line between a key and the scalar under it
+        check("a:\n\n  text\nb: 1\n", mapOf("a" to "text", "b" to 1))
+        // a comment line between a key and the scalar under it
+        check("a:\n  # c\n  text\nb: 1\n", mapOf("a" to "text", "b" to 1))
+        // a blank line between a dash and the scalar under it
+        check("a:\n  -\n\n    text\n  - y\n", mapOf("a" to listOf("text", "y")))
+    }
+
+    @Test fun aMappingHasOneEntryForEachKeyWhateverLiesBetweenTheKeys() {
+        for ((text, keys) in listOf("# head\n\na: 1\n\n# mid\nb: 2\n" to 2, "a: 1\n\n\n\nb: 2\n\nc: 3\n" to 3, "a:\n\n  b: 1\n  # n\n  c: 2\nd: 3\n" to 2)) {
+            val root = YamlParser.parse(text).root as YamlMappingNode
+            assertEquals(keys, root.entries.size, "the entries of <" + text.replace("\n", "\\n") + ">")
+        }
+    }
+
+    @Test fun aContinuedScalarHasEachOfItsWordsOnceWhateverLiesBetweenItsLines() {
+        // PyYAML folds a blank line to a newline and this parser joins the lines with a space: the words are what both agree on
+        for (text in listOf("a:\n  multi\n\n    line\nb: 1\n", "a:\n  multi\n    # not part of it\n    line\nb: 1\n", "a:\n  multi\n\n\n\n    line\nb: 1\n")) {
+            val root = YamlParser.reify(text) as Map<*, *>
+            assertEquals(listOf("multi", "line"), root["a"].toString().split(Regex("\\s+")), "the text <" + text.replace("\n", "\\n") + ">")
+            assertEquals(1, root["b"])
+        }
+    }
+
+    @Test fun aCommentThatFollowsAValueIsNotPartOfIt() {
+        // a comment after a number
+        check("a: 50   # c\n", mapOf("a" to 50))
+        // a comment after a word
+        check("provider: nous # note\n", mapOf("provider" to "nous"))
+        // a comment after a quoted scalar
+        check("a: \"x\" # c\n", mapOf("a" to "x"))
+        // a quoted scalar keeps the # inside it
+        check("a: 'x # y' # c\n", mapOf("a" to "x # y"))
+        // a # with no white space before it is part of the text
+        check("a: x#y # c\nurl: http://h/p#frag\n", mapOf("a" to "x#y", "url" to "http://h/p#frag"))
+        // an apostrophe in plain text opens no quote
+        check("a: it's fine # c\n", mapOf("a" to "it's fine"))
+        // a comment after a flow sequence
+        check("a: [1, \"b # c\", 3]  # n\n", mapOf("a" to listOf(1, "b # c", 3)))
+        // a comment after each item
+        check("a:\n  - x # one\n  - y # two\n", mapOf("a" to listOf("x", "y")))
+        // a comment where the value would be, then a nested block
+        check("a:   # only a comment\n  b: 1\n", mapOf("a" to mapOf("b" to 1)))
+        // a comment after a dash
+        check("a:\n  - # none\n  - y\n", mapOf("a" to listOf(null, "y")))
+        // quotes inside a comment
+        check("database:\n  journal_mode: \"wal\"  # Supported values: \"wal\", \"delete\"\n", mapOf("database" to mapOf("journal_mode" to "wal")))
+        // a doubled quote does not close a single-quoted scalar
+        check("a: 'it''s # not a comment' # c\n", mapOf("a" to "it's # not a comment"))
+        // a quoted item after a dash
+        check("a:\n  - 'x # y' # c\n", mapOf("a" to listOf("x # y")))
+    }
+
+    @Test fun aDashAndACommentThatHoldsAColonIsAnEmptyItemAndTheParserMovesOn() {
+        // a dash and a comment that holds a colon, alone
+        checkMovesOn("- # comment: value", listOf(null))
+        // the same under a key, with an item after it
+        checkMovesOn("a:\n  - # k: v\n  - y\nb: 1\n", mapOf("a" to listOf(null, "y"), "b" to 1))
+        // between two items
+        checkMovesOn("- x\n- # c: d\n- z\n", listOf("x", null, "z"))
+        // a comment without a colon
+        checkMovesOn("- # plain comment\n- y\n", listOf(null, "y"))
+        // two colons and a second hash, as the last line
+        checkMovesOn("- # a: b # c: d\n", listOf(null))
+    }
+
+    @Test fun aBlockSequenceMaySitAtItsKeysOwnIndent() {
+        // a sequence at its key's own indent, then a key
+        check("a:\n- x\n- y\nb: 1\n", mapOf("a" to listOf("x", "y"), "b" to 1))
+        // the same at the end of the text
+        check("a:\n- x\n- y\n", mapOf("a" to listOf("x", "y")))
+        // mappings in it
+        check("a:\n- k: 1\n  m: 2\n- k: 3\nz: 1\n", mapOf("a" to listOf(mapOf("k" to 1, "m" to 2), mapOf("k" to 3)), "z" to 1))
+        // one nested in a mapping
+        check("a:\n  b:\n  - x\n  - y\n  c: 1\nd: 2\n", mapOf("a" to mapOf("b" to listOf("x", "y"), "c" to 1), "d" to 2))
+        // one in a mapping that is an item of a sequence
+        check("- a:\n  - x\n  b: 1\n- c: 2\n", listOf(mapOf("a" to listOf("x"), "b" to 1), mapOf("c" to 2)))
+        // an empty item
+        check("a:\n-\n- y\nb: 1\n", mapOf("a" to listOf(null, "y"), "b" to 1))
+        // an empty value before the next item of the enclosing sequence
+        check("- a:\n- c: 2\n", listOf(mapOf("a" to null), mapOf("c" to 2)))
+    }
+
+    @Test fun aKeyThatBeginsWithADashIsAKeyAndNotASequenceEntry() {
+        // a key that begins with a dash ends the sequence before it
+        check("a:\n- x\n-1: y\n", mapOf("a" to listOf("x"), "-1" to "y"))
+        // a key with no value, then a key that begins with a dash
+        check("a:\n-1: y\n", mapOf("a" to null, "-1" to "y"))
+        // a key that begins with a dash after a key
+        check("a: 1\n-1: y\n", mapOf("a" to 1, "-1" to "y"))
+        // a mapping whose first key begins with a dash
+        check("-1: y\n-2: z\n", mapOf("-1" to "y", "-2" to "z"))
+        // a nested mapping whose keys begin with a dash
+        check("a:\n  -1: y\n  -2: z\nb: 3\n", mapOf("a" to mapOf("-1" to "y", "-2" to "z"), "b" to 3))
+    }
+
+    @Test fun aQuotedScalarIsTheTextItEncodes() {
+        // an escaped quote
+        check("a: \"x\\\"y\"\n", mapOf("a" to "x\"y"))
+        // an escaped backslash
+        check("a: \"C:\\\\dir\\\\f\"\n", mapOf("a" to "C:\\dir\\f"))
+        // a newline and a tab
+        check("a: \"l1\\nl2\\tT\"\n", mapOf("a" to "l1\nl2\tT"))
+        // unicode escapes
+        check("a: \"caf\\u00e9 \\U0001F642 \\x41\"\n", mapOf("a" to "caf\u00E9 \uD83D\uDE42 A"))
+        // the rest of the escapes
+        check("a: \"\\0\\a\\b\\e\\f\\v\\r\\/\\ \\N\\_\\L\\P\"\n", mapOf("a" to "\u0000\u0007\u0008\u001B\u000C\u000B\r/ \u0085\u00A0\u2028\u2029"))
+        // a single quote doubled
+        check("a: 'it''s'\nb: 'say \"hi\"'\n", mapOf("a" to "it's", "b" to "say \"hi\""))
+        // a backslash in single quotes is a backslash
+        check("a: 'C:\\dir'\n", mapOf("a" to "C:\\dir"))
+        // in items of a sequence
+        check("a:\n  - \"x\\\"y\"\n  - 'it''s'\n", mapOf("a" to listOf("x\"y", "it's")))
+        // a shell command, as a hook of a config file has it
+        check("hooks:\n  - command: \"sh -c 'v=\\\"\${V:-}\\\"; [ -z \\\"\$v\\\" ] && exit 0'\"\n", mapOf("hooks" to listOf(mapOf("command" to "sh -c 'v=\"\${V:-}\"; [ -z \"\$v\" ] && exit 0'"))))
+    }
+
+    @Test fun aQuotedItemOfAFlowCollectionIsOneItemWhateverItHolds() {
+        // a comma in a quoted item of a flow sequence
+        check("a: [1, \"b, c\", 3]\n", mapOf("a" to listOf(1, "b, c", 3)))
+        // a comma in a quoted value of a flow mapping
+        check("a: {k: \"v, w\", n: 1}\n", mapOf("a" to mapOf("k" to "v, w", "n" to 1)))
+        // a bracket in a quoted item
+        check("a: [\"x]\", 'y}', 2]\n", mapOf("a" to listOf("x]", "y}", 2)))
+        // an escaped quote and a comma in an item
+        check("a: [\"p\\\", q\", r]\n", mapOf("a" to listOf("p\", q", "r")))
+        // a doubled quote and a comma in an item
+        check("a: ['p'', q', r]\n", mapOf("a" to listOf("p', q", "r")))
+    }
+
+    @Test fun whatWasReadAsPyyamlReadsItStillIs() {
+        // nesting and flow collections
+        check("a:\n  b:\n    c: 1\n  d: [1, 2]\nz: {k: v}\n", mapOf("a" to mapOf("b" to mapOf("c" to 1), "d" to listOf(1, 2)), "z" to mapOf("k" to "v")))
+        // the scalar types
+        check("i: 5\nf: 1.5\nt: true\nn: null\nt2: ~\ns: hello\ne:\n", mapOf("i" to 5, "f" to 1.5, "t" to true, "n" to null, "t2" to null, "s" to "hello", "e" to null))
+        // a sequence of mappings
+        check("a:\n  - k: 1\n    m: 2\n  - k: 3\n", mapOf("a" to listOf(mapOf("k" to 1, "m" to 2), mapOf("k" to 3))))
+        // a quoted key and a colon in a value
+        check("\"200\": ok\nurl: http://x.y:80/p\n", mapOf("200" to "ok", "url" to "http://x.y:80/p"))
+    }
+}
