@@ -1281,9 +1281,12 @@ class PatchWire(
             method == "POST" && p.startsWith("/api/projects/") && p.removePrefix("/api/projects/").substringAfter('/', "").startsWith("ingest/") -> {
                 val rest = p.removePrefix("/api/projects/")
                 val name = rest.substringBefore('/'); val id = java.net.URLDecoder.decode(rest.substringAfter("ingest/"), "UTF-8")
-                val provider = runCatching { parse(text)["decisionProvider"]?.let { DecisionProvider.of(it.toString()) }
+                // `"decisionProvider":"none"` curates and joins the document with no judgments: the books are scored later, by name.
+                val named = runCatching { parse(text)["decisionProvider"]?.toString() }.getOrElse { return json(mapOf("error" to it.message), 400) }
+                val unscored = named == "none"
+                val provider = if (unscored) null else runCatching { named?.let { DecisionProvider.of(it) }
                     ?: scopes.decisionProvider(name, id) }.getOrElse { return json(mapOf("error" to it.message), 400) }
-                if (provider != null || CurationIntake.explicitText(id)) return runCatching { scopes.admitDocument(name, id, provider) }.fold(
+                if (provider != null || unscored || CurationIntake.explicitText(id)) return runCatching { scopes.admitDocument(name, id, provider) }.fold(
                     { json(mapOf("verdict" to "queued", "project" to name, "id" to id,
                         "decisionProvider" to if (CurationIntake.explicitText(id)) null else provider?.id), 202) },
                     { json(mapOf("error" to it.message), 400) },
