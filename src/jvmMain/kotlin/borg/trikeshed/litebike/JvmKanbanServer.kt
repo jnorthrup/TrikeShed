@@ -117,9 +117,12 @@ class JvmKanbanServer(
         private val PROCESS_STARTING = setOf("/api/graal/capsule/spawn")
 
         /**
-         * GET routes that write something (rows S73, S76): the Origin rule asks for them as it does for a POST, because a page of another site can
-         * make the operator's browser send a GET without being able to read the answer. `GET /api/beliefs/render` rewrites `memories/MEMORY.md`;
-         * `GET /api/graal/strength?a=&b=` puts every line of the two blobs it grades into the primary CAS.
+         * GET routes that write something (rows S73, S76, S77): they are asked as a POST is, because a page of another site can make the operator's
+         * browser send a GET without being able to read the answer. A page names its `Origin` on a GET in CORS mode, and the Origin rule refuses that;
+         * a no-cors `fetch`, an `<img>` and a navigation name none, and [httpSiteAllowed] refuses those when the browser says `Sec-Fetch-Site:
+         * cross-site` or `same-site`. A browser that sends no `Sec-Fetch-Site`, and a client that is not a browser, are not refused.
+         * `GET /api/beliefs/render` rewrites `memories/MEMORY.md`; `GET /api/graal/strength?a=&b=` puts every line of the two blobs it grades into the
+         * primary CAS.
          */
         private val WRITING_GETS = setOf("/api/beliefs/render", "/api/graal/strength")
     }
@@ -459,8 +462,10 @@ class JvmKanbanServer(
     /**
      * Why a request is refused before any route sees it, or null. First its `Host` ([hostRefusal], S67). Then a request that can change
      * state, a GET of a route that writes ([WRITING_GETS], S73) and a CORS preflight are asked for their `Origin` (see [httpOriginAllowed]):
-     * one from a page of another site is refused whatever the route, because a cross-origin `text/plain` POST needs no preflight. Which page
-     * may read a reply is not decided here but where the reply is written ([httpCrossOriginLines], S51): an origin that passes the same rule
+     * one from a page of another site is refused whatever the route, because a cross-origin `text/plain` POST needs no preflight. A GET of a
+     * route that writes is asked once more: a page's no-cors `fetch`, `<img>` and navigation name no `Origin`, and are refused when the browser
+     * says they come from another site ([httpSiteAllowed], S77; a browser that sends no `Sec-Fetch-Site` is not caught). Which page may read a
+     * reply is not decided here but where the reply is written ([httpCrossOriginLines], S51): an origin that passes the same rule
      * is named in `Access-Control-Allow-Origin`, any other is named in none and its page cannot read the answer. A route that starts a
      * terminal is not served to a peer off this machine unless the operator opened the bind: with the loopback bind no such peer arrives,
      * so this holds when a listener was bound wider. The other reads are not asked for their `Origin`, so a panel of another local port
@@ -468,13 +473,13 @@ class JvmKanbanServer(
      */
     private fun refusal(payload: ByteArray, method: String, path: String, peer: String?): HttpResponse? {
         hostRefusal(payload)?.let { return it }
-        if ((method != "GET" && method != "HEAD" && method != "OPTIONS") || (method == "GET" && path.substringBefore('?') in WRITING_GETS) ||
-            (method == "OPTIONS" && httpIsPreflight(payload))
-        ) {
+        val writingGet = method == "GET" && path.substringBefore('?') in WRITING_GETS
+        if ((method != "GET" && method != "HEAD" && method != "OPTIONS") || writingGet || (method == "OPTIONS" && httpIsPreflight(payload))) {
             val end = indexOfHeaderBoundary(payload, payload.size)
             if (!httpOriginAllowed(payload.decodeToString(0, if (end < 0) payload.size else end), allowedOrigins))
                 return HttpResponse(403, """{"error":"origin_not_allowed"}""")
         }
+        if (writingGet && !httpSiteAllowed(payload)) return HttpResponse(403, """{"error":"cross_site_not_allowed"}""")
         if (peer != null && !remoteReach && path.substringBefore('?') in PROCESS_STARTING && !ListenAddress.isLoopback(peer))
             return HttpResponse(403, """{"error":"loopback_only"}""")
         return null

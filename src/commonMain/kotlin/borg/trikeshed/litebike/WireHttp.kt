@@ -113,6 +113,7 @@ fun httpOriginAllowed(head: String, allowed: String?): Boolean {
 
 private val ORIGIN_NAME = "origin".encodeToByteArray()
 private val HOST_NAME = "host".encodeToByteArray()
+private val FETCH_SITE_NAME = "sec-fetch-site".encodeToByteArray()
 private val REQUEST_METHOD_NAME = "access-control-request-method".encodeToByteArray()
 private val REQUEST_HEADERS_NAME = "access-control-request-headers".encodeToByteArray()
 private const val SP = ' '.code.toByte()
@@ -162,6 +163,19 @@ fun httpHostAllowed(request: ByteArray, allowed: String?): Boolean {
     val octets = host.split('.')
     if (octets.size == 4 && octets.all { it.length in 1..3 && it.all { c -> c in '0'..'9' } }) return true
     return allowed != null && allowed.split(',').any { authorityHost(it.trim().substringAfter("://", "").substringBefore('/')).equals(host, ignoreCase = true) }
+}
+
+/**
+ * False when [request] comes from a page of another origin and names no `Origin` (ledger row S77). A page names its `Origin` on a POST and on a GET in
+ * CORS mode only: `fetch(url, {mode: 'no-cors'})`, an `<img>` and a navigation carry none, so [httpOriginAllowed] passes them, and what the browser says
+ * of them is `Sec-Fetch-Site`: `cross-site`, or `same-site` for a page of another port of the same host name. A page cannot set that header.
+ * `same-origin` (the daemon's own page), `none` (an address typed, a bookmark) and no header (a client that is not a browser, or a browser that sends
+ * none) are not another page's; a request that names its `Origin` is [httpOriginAllowed]'s to answer.
+ */
+fun httpSiteAllowed(request: ByteArray): Boolean {
+    if (httpHeader(request, ORIGIN_NAME) != null) return true
+    val site = httpHeader(request, FETCH_SITE_NAME) ?: return true
+    return !site.equals("cross-site", ignoreCase = true) && !site.equals("same-site", ignoreCase = true)
 }
 
 /**
