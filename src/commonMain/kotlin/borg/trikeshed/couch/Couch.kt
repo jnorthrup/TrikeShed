@@ -85,6 +85,9 @@ class Couch(
 
     // ── documents ─────────────────────────────────────────────────
 
+    /** Every live document this database shows: not a tombstone, not hidden. What a reader that lists documents and does not name an id asks (S72). */
+    fun shown(): List<Document> = store.all().filter { !isTombstone(it) && hidden?.invoke(it.id) != true }
+
     /** The document as its 1.x JSON body, or null when absent/deleted. */
     fun docJson(id: String): Map<String, Any?>? {
         if (hidden?.invoke(id) == true) return null

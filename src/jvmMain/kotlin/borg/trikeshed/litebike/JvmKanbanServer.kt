@@ -414,8 +414,9 @@ class JvmKanbanServer(
         val payload = resp.payloadBytes
         val head = buildString {
             append("HTTP/1.1 ${resp.status} ${statusReason(resp.status)}\r\n")
-            // A 304 says only that the copy the client holds is current: it names no length and no type of its own.
-            if (resp.status != 304) {
+            // A 304 says only that the copy the client holds is current, and a 204 that there is nothing to send: neither names a length or a
+            // type of its own (RFC 9110 sections 8.6 and 15.4.5).
+            if (resp.status != 304 && resp.status != 204) {
                 append("Content-Length: ${payload.size}\r\n")
                 append("Content-Type: ${resp.contentType}\r\n")
             }
@@ -463,7 +464,9 @@ class JvmKanbanServer(
      */
     private fun refusal(payload: ByteArray, method: String, path: String, peer: String?): HttpResponse? {
         hostRefusal(payload)?.let { return it }
-        if ((method != "GET" && method != "HEAD" && method != "OPTIONS") || (method == "GET" && path.substringBefore('?') in WRITING_GETS)) {
+        if ((method != "GET" && method != "HEAD" && method != "OPTIONS") || (method == "GET" && path.substringBefore('?') in WRITING_GETS) ||
+            (method == "OPTIONS" && httpIsPreflight(payload))
+        ) {
             val end = indexOfHeaderBoundary(payload, payload.size)
             if (!httpOriginAllowed(payload.decodeToString(0, if (end < 0) payload.size else end), allowedOrigins))
                 return HttpResponse(403, """{"error":"origin_not_allowed"}""")
@@ -499,6 +502,9 @@ class JvmKanbanServer(
         val method = parts.getOrNull(0) ?: "GET"
         val path = parts.getOrNull(1) ?: "/"
         refusal(payload, method, path, peer)?.let { return it }
+        // A browser's preflight is answered here for every route (S58): whether the page may send what it asks about is the Origin rule that
+        // `refusal` has just applied, and which routes take which method is the route's to answer when the request itself comes.
+        if (method == "OPTIONS" && httpIsPreflight(payload)) return HttpResponse(204, "", headers = httpPreflightHeaders(payload))
         // KG source identities must name the original body bytes, never UTF-8 replacement text.
         if (method == "POST" && path.substringBefore('?') == "/api/beliefs/kg") {
             val boundary = indexOfHeaderBoundary(payload, payload.size)

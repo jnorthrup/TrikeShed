@@ -70,6 +70,17 @@ class JvmDocumentRefusalTest {
         }
     }
 
+    @Test fun aPreflightToTheDocumentsLaneIsAnsweredAsAnyPreflightIs(): Unit = serving { port ->
+        val reply = Socket("127.0.0.1", port).use { socket ->
+            socket.soTimeout = 5_000
+            val request = "OPTIONS $path HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost:8891\r\nAccess-Control-Request-Method: POST\r\nAccess-Control-Request-Headers: content-type\r\n\r\n"
+            socket.getOutputStream().apply { write(request.encodeToByteArray()); flush() }
+            socket.getInputStream().readAllBytes().decodeToString()
+        }
+        assertTrue(reply.startsWith("HTTP/1.1 204 "), "a request that is not an upload is not read as one: ${reply.take(80)}")
+        assertTrue("Access-Control-Allow-Origin: http://localhost:8891" in reply, reply)
+    }
+
     @Test fun aRefusalThatLingersHoldsNoDocumentSlot(): Unit = serving { port ->
         val tooLarge = head("Content-Length: ${DocumentBatch.BODY_BYTES + 1}\r\n")
         val lingering = List(DocumentBatch.IN_FLIGHT) {

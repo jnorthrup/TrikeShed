@@ -107,6 +107,10 @@ runs the launcher there and attaches on its loopback), or start the daemon with 
 local address; it prints the address it bound at boot. A page of another site cannot post to the board: a request that changes
 state and carries an `Origin` other than `localhost`, `127.0.0.1` or `[::1]` (any port) is refused with 403, and
 `TRIKESHED_ALLOWED_ORIGINS` (comma-separated `http://host:port`) lists the others. Clients that send no `Origin` (curl, SDKs) are not asked.
+A reply names the page that may read it (`Access-Control-Allow-Origin: <that origin>`, with `Vary: Origin`) when that origin passes the same rule,
+and names none otherwise; a browser's preflight (`OPTIONS` with `Access-Control-Request-Method`) is answered the same way, so a panel on another local
+port can post `application/json`. A daemon bound to the loopback also answers only a request whose `Host` is `localhost` or an IP address (or the host
+of a listed origin), which keeps a DNS-rebinding page out.
 
 **When it breaks — and somewhere it will — that's the good part:**
 

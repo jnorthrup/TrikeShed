@@ -56,7 +56,7 @@ interface ViewDocs {
          */
         fun of(db: borg.trikeshed.couch.Couch): ViewDocs = object : ViewDocs {
             override fun all(): List<Pair<String, Map<String, Any?>>> =
-                db.store.all().filter { !db.isTombstone(it) && !it.id.startsWith("_design/") }
+                db.shown().filter { !it.id.startsWith("_design/") }
                     .map { it.id to db.render(it, db.store.head.getRev(it.id)).filterKeys { k -> k != "_id" && k != "_rev" } }
 
             override fun body(id: String): Map<String, Any?>? = db.docJson(id)?.filterKeys { k -> k != "_id" && k != "_rev" }

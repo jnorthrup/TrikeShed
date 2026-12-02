@@ -1,8 +1,12 @@
 package borg.trikeshed.couch
 
+import borg.trikeshed.dag.ReteNetwork
 import borg.trikeshed.job.CasStore
+import borg.trikeshed.lib.view
 import borg.trikeshed.parse.reify
 import borg.trikeshed.parse.reifyMap
+import borg.trikeshed.relaxfactory.RelaxStore
+import borg.trikeshed.relaxfactory.ViewDocs
 import kotlinx.coroutines.test.runTest
 import kotlin.test.*
 
@@ -127,5 +131,43 @@ class CouchHiddenTest {
         assertEquals(201, status("PUT", "/db/another", """{"a":1}"""), "an id that is shown is written as before")
         val shown = reify(post("/db/_bulk_docs", """{"docs":[{"_id":"bulk-shown","a":1}]}""").bytes.decodeToString()) as List<*>
         assertEquals(true, (shown.single() as Map<*, *>)["ok"])
+    }
+
+    // What reads the store and not the Couch API: a daemon whose migration of the credentials failed (the private directory could not be made)
+    // keeps them live in this database, hidden from the API and not from these (ledger row S72).
+
+    @Test fun theFactTendonAssertsNoFactForAHiddenDocument() = runTest {
+        val shown = ReteNetwork()
+        CouchChangesFactElement(db, shown).drainFrames()
+        assertEquals(listOf("credential:groq", "plain", "source-credential:s1", "tail"), shown.snapshot().view.map { it.factId.b }.sorted(), "every live document until ids are hidden")
+        hide()
+        val rete = ReteNetwork()
+        CouchChangesFactElement(db, rete).drainFrames()
+        val facts = rete.snapshot().view.toList()
+        assertEquals(listOf("plain", "tail"), facts.map { it.factId.b }.sorted())
+        assertTrue(facts.none { fact -> fact.fields.values.any { it.toString().contains(secret) } }, "no fact holds the secret")
+    }
+
+    @Test fun anIncrementalViewMapsNoHiddenDocument() = runTest {
+        fun definition(name: String) = ViewDefinition("d", name, MapFunction.Emit(KeyExpr.JsPathExpr("key"), ValueExpr.Const(1)))
+        fun keys(view: IncrementalViewElement): List<String> = view.answer().let { answer -> List(answer.size) { answer[it].key.toString() } }
+        val before = IncrementalViewElement(db, definition("every"))
+        before.drainFrames()
+        assertTrue(keys(before).any { secret in it }, "the view emits the key of a live document until ids are hidden: ${keys(before)}")
+        hide()
+        val view = IncrementalViewElement(db, definition("shown"))
+        view.drainFrames()
+        assertEquals(2L, view.documentsMapped, "plain and tail: the documents that are shown")
+        assertTrue(keys(view).none { secret in it }, "the view holds no secret: ${keys(view)}")
+    }
+
+    @Test fun theViewDocumentsAndThePrefixListingDoNotShowAHiddenDocument() {
+        val everything = listOf("credential:groq", "plain", "source-credential:s1", "tail")
+        assertEquals(everything, ViewDocs.of(db).all().map { it.first }.sorted())
+        assertEquals(everything, RelaxStore.of(db).ids("").map { it.first }.sorted())
+        hide()
+        assertEquals(listOf("plain", "tail"), ViewDocs.of(db).all().map { it.first }.sorted())
+        assertEquals(listOf("plain", "tail"), RelaxStore.of(db).ids("").map { it.first }.sorted())
+        assertEquals(emptyList(), RelaxStore.of(db).ids("credential:"))
     }
 }

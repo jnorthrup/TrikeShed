@@ -113,6 +113,8 @@ fun httpOriginAllowed(head: String, allowed: String?): Boolean {
 
 private val ORIGIN_NAME = "origin".encodeToByteArray()
 private val HOST_NAME = "host".encodeToByteArray()
+private val REQUEST_METHOD_NAME = "access-control-request-method".encodeToByteArray()
+private val REQUEST_HEADERS_NAME = "access-control-request-headers".encodeToByteArray()
 private const val SP = ' '.code.toByte()
 private const val TAB = '\t'.code.toByte()
 
@@ -160,6 +162,29 @@ fun httpHostAllowed(request: ByteArray, allowed: String?): Boolean {
     val octets = host.split('.')
     if (octets.size == 4 && octets.all { it.length in 1..3 && it.all { c -> c in '0'..'9' } }) return true
     return allowed != null && allowed.split(',').any { authorityHost(it.trim().substringAfter("://", "").substringBefore('/')).equals(host, ignoreCase = true) }
+}
+
+/**
+ * True when [request] is a browser's CORS preflight (ledger row S58): an `OPTIONS` that names the `Origin` of the page and the method it will use
+ * (`Access-Control-Request-Method`). A page sends one before a request that is not a plain form post (`application/json`, a method past
+ * `POST`, an `Authorization` header) and sends the request itself only when the answer allows it. The caller has read the method.
+ */
+fun httpIsPreflight(request: ByteArray): Boolean =
+    httpHeader(request, ORIGIN_NAME) != null && httpHeader(request, REQUEST_METHOD_NAME) != null
+
+/**
+ * The `Access-Control-Allow-*` headers of the answer to a preflight whose origin the daemon has accepted ([httpOriginAllowed]); the origin itself is
+ * named by [httpCrossOriginLines] as in any reply. Every method of the daemon is allowed, since the route that gets the request answers it as it would
+ * any other. The request headers the page asked for are allowed as asked when they are a list of header names, and none otherwise (the browser then
+ * refuses the request). The answer is cached by the browser for ten minutes, so a change of the operator's list of origins shows within them.
+ */
+fun httpPreflightHeaders(request: ByteArray): Map<String, String> {
+    val headers = linkedMapOf("Access-Control-Allow-Methods" to "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS", "Access-Control-Max-Age" to "600")
+    val asked = httpHeader(request, REQUEST_HEADERS_NAME)
+    if (asked != null && asked.length <= 1024 && asked.any { it != ',' && it != ' ' } &&
+        asked.all { it == '-' || it == ',' || it == ' ' || (it.code < 128 && it.isLetterOrDigit()) }
+    ) headers["Access-Control-Allow-Headers"] = asked
+    return headers
 }
 
 /**

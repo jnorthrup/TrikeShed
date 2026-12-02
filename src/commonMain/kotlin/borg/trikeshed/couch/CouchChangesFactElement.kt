@@ -94,7 +94,8 @@ class CouchChangesFactElement(
 
     private suspend fun apply(f: CouchCommittedFrame) {
         report?.ingest(CouchReportEvent.Committed(f.docId, f.rev, f.sequence + 1, f.deleted))
-        if (!admit(f)) {
+        // A hidden id is never a fact (S72): the facts are read by `/api/rete/facts`, `/api/lcnc/facts` and `/api/facts/rdf`.
+        if (!admit(f) || db.hidden?.invoke(f.docId) == true) {
             // Admit-flip retraction: a doc we once admitted whose new revision the filter
             // refuses must LEAVE working memory — otherwise a stale version keeps matching
             // (retraction correctness, the industry's #1 sinkhole).

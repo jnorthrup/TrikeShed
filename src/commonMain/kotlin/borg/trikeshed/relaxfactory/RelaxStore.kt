@@ -142,7 +142,7 @@ private class CouchDatabaseRelaxStore(
     override fun delete(id: String, rev: String?): Map<String, Any?> = db.delete(id, rev)
 
     override fun ids(prefix: String): List<Pair<String, String?>> =
-        db.store.all().filter { !db.isTombstone(it) && it.id.startsWith(prefix) }
+        db.shown().filter { it.id.startsWith(prefix) }
             .map { it.id to db.store.head.getRev(it.id) }
 
     override val viewDocs: ViewDocs get() = ViewDocs.of(db)

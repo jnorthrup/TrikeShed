@@ -402,11 +402,12 @@ object JvmLitebikeBindAdapter {
             }
         }
 
-    /** Only the dedicated Documents route uses the bounded body contract. */
+    /** Only the dedicated Documents route uses the bounded body contract, and only an upload (a POST) is read as one: a preflight is not (S58). */
     private fun isDocumentRequest(bytes: ByteArray, size: Int): Boolean {
         var start = 0
         while (start < size && bytes[start] != ' '.code.toByte()) start++
         if (start == size) return false
+        if (start != 4 || bytes[0] != 'P'.code.toByte() || bytes[1] != 'O'.code.toByte() || bytes[2] != 'S'.code.toByte() || bytes[3] != 'T'.code.toByte()) return false
         start++
         var end = start
         while (end < size && bytes[end] != ' '.code.toByte() && bytes[end] != '?'.code.toByte() &&
