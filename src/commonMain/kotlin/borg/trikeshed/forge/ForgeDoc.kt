@@ -7,7 +7,6 @@ import borg.trikeshed.kanban.KanbanCard
 import borg.trikeshed.kanban.KanbanCardId
 import borg.trikeshed.kanban.KanbanColumn
 import borg.trikeshed.kanban.KanbanColumnId
-import borg.trikeshed.kanban.moveCard
 import borg.trikeshed.parse.jsonOf
 import borg.trikeshed.parse.reifyStrict
 import kotlinx.serialization.Serializable
@@ -73,10 +72,16 @@ data class ForgeDocument(
         return ForgeDoc.deleteBlock(this, blockId)
     }
 
+    /**
+     * Move the card whose heading block is [cardId] to [toColumnId]: its `kanban.column.id` and `kanban.status` change and
+     * nothing else does. A document holds more than cards (text, code, the page's own properties, the cursor), and a card
+     * the document does not hold is not moved; the round trip through [toKanbanBoard] and [toForgeDocument] keeps neither.
+     */
     fun moveCard(cardId: borg.trikeshed.kanban.KanbanCardId, toColumnId: borg.trikeshed.kanban.KanbanColumnId): ForgeDocument {
-        val board = this.toKanbanBoard()
-        val updated = board.moveCard(cardId, toColumnId)
-        return updated.toForgeDocument()
+        val card = block(ForgeBlockId(cardId.value)) ?: return this
+        if (card.kind != ForgeBlockKind.HEADING_1 && card.kind != ForgeBlockKind.HEADING_2 && card.kind != ForgeBlockKind.HEADING_3) return this
+        val placed = ForgeDoc.setProperty(this, card.id, "kanban.column.id", toColumnId.value)
+        return ForgeDoc.setProperty(placed, card.id, "kanban.status", kanbanStatusOf(toColumnId))
     }
 
     fun toMarkdown(): String {
@@ -227,7 +232,7 @@ object ForgeDoc {
 
         return doc.copy(
             blocks = survivingBlocks,
-            cursor = doc.cursor.copy(blockId = newFocus),
+            cursor = doc.cursor.copy(blockId = newFocus, textOffset = doc.requireBlock(newFocus).text.length),
         )
     }
 
@@ -398,8 +403,8 @@ private data class KanbanColumnRef(
     companion object {
         val ID_REGEX = Regex("\"id\"\\s*:\\s*(\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"|([0-9]+))")
         val NAME_REGEX = Regex("\"name\"\\s*:\\s*(\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"|([0-9]+))")
-        val ORDER_REGEX = Regex("\"order\"\\s*:\\s*(\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"|([0-9]+))")
-        val WIP_LIMIT_REGEX = Regex("\"wipLimit\"\\s*:\\s*(\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"|([0-9]+))")
+        val ORDER_REGEX = Regex("\"order\"\\s*:\\s*(\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"|(-?[0-9]+))")
+        val WIP_LIMIT_REGEX = Regex("\"wipLimit\"\\s*:\\s*(\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"|(-?[0-9]+))")
     }
 }
 
@@ -530,12 +535,15 @@ fun KanbanBoard.toForgeDocument(rootPageId: ForgeBlockId = ForgeBlockId(id.value
     return finalDoc
 }
 
+/** The `kanban.status` a column stands for: the canonical in-progress and done columns, and backlog for every other. */
+private fun kanbanStatusOf(columnId: KanbanColumnId): String = when (columnId.value) {
+    "col-inprogress" -> "in-progress"
+    "col-done" -> "done"
+    else -> "backlog"
+}
+
 private fun KanbanCard.toProperties(): Map<String, String> = buildMap {
-    val status = when (columnId.value) {
-        "col-inprogress" -> "in-progress"
-        "col-done" -> "done"
-        else -> "backlog"
-    }
+    val status = kanbanStatusOf(columnId)
     val priority = when (priority) {
         CardPriority.CRITICAL -> "critical"
         CardPriority.HIGH -> "high"
