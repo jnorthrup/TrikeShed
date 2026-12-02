@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 
 /** What a SELECT over two small tables answers for the expression forms a client writes: a sign, a parenthesis, an unknown or ambiguous name. */
 class SqlExpressionTest {
-    private val types = mapOf("id" to "bigint", "a" to "bigint", "b" to "double precision", "tid" to "bigint")
+    private val types = mapOf("id" to "bigint", "a" to "bigint", "b" to "double precision", "tid" to "bigint", "g" to "bigint", "v" to "text")
     private val surface = PostgrestSurface(Catalog(listOf({ listOf(
         CursorTable("t") { rowsCursor(listOf("id", "a", "b"), listOf(
             mapOf("id" to 1L, "a" to 10L, "b" to 1.5),
@@ -20,6 +20,10 @@ class SqlExpressionTest {
             mapOf("id" to 3L, "a" to -4L, "b" to null),
         ), types) },
         CursorTable("u") { rowsCursor(listOf("id", "tid"), listOf(mapOf("id" to 1L, "tid" to 1L)), types) },
+        CursorTable("d") { rowsCursor(listOf("g", "v"), listOf(
+            mapOf("g" to 1L, "v" to "x"), mapOf("g" to 1L, "v" to "x"), mapOf("g" to 2L, "v" to "y"),
+            mapOf("g" to 2L, "v" to "z"), mapOf("g" to null, "v" to "x"), mapOf("g" to null, "v" to "x"),
+        ), types) },
     ) })))
 
     /** The reply's cells row by row, numbers as Double. */
@@ -45,6 +49,70 @@ class SqlExpressionTest {
     @Test
     fun aSignBeforeALiteralOrAParenthesisIsStillANumber() {
         assertEquals(listOf(listOf(-1.0, -3.0, 1.0, 7.0, -7.0)), rows("select - 1, -(1 + 2), -(-1), 2 * (3 + 4) - 7, -(2 * 3 + 1)"))
+    }
+
+    @Test
+    fun aCommentIsWhitespaceAndOnlyAClosedOne() {
+        assertEquals(listOf(listOf(1.0), listOf(2.0), listOf(3.0)), rows("select id from t -- the rows\norder by id"))
+        assertEquals(listOf(listOf(2.0)), rows("select /* the key */ id from t where id = 2"))
+        assertEquals(listOf(listOf(1.0)), rows("-- first\nselect id from t where id = 1 /* last */"))
+        assertEquals(listOf(listOf(5.0)), rows("select 2 /* two */ + /* three */ 3 -- five"))
+        assertEquals(listOf(listOf(7.0)), rows("select 1 /* a /* nested */ still a comment */ + 6"), "block comments nest, as in pg")
+        assertEquals(listOf(listOf(5.0)), rows("select 5--2"), "two minus signs start a comment even before a digit")
+        assertEquals(listOf(listOf(3.0)), rows("select 1 --5\n+ 2"))
+        assertEquals(listOf(listOf(6.0)), rows("select 5 - -1"), "two minus signs with a space between are two signs")
+        assertEquals(listOf(listOf("a--b /* c */")), rows("select 'a--b /* c */'"), "a comment sign inside a string is text")
+        assertEquals(400, surface.sql("select 1 /* never closed").status, "an unclosed block comment is a syntax error, not the rest of the text")
+    }
+
+    @Test
+    fun betweenIsTwoComparisonsOverOneOperand() {
+        assertEquals(listOf(listOf(1.0), listOf(3.0)), rows("select id from t where a between -10 and 10 order by id"))
+        assertEquals(listOf(listOf(1.0), listOf(3.0)), rows("select id from t where a not between 0 and 5 order by id"), "null is neither between nor not between")
+        assertEquals(listOf(listOf(1.0, true), listOf(2.0, null), listOf(3.0, false)), rows("select id, a between 0 and 10 from t order by id"))
+        assertEquals(listOf(listOf(1.0)), rows("select id from t where a between 2 * 2 and 5 + 5 order by id"), "a bound is an expression")
+        assertEquals(listOf(listOf(1.0)), rows("select id from t where a between 0 and 10 and b > 1 order by id"), "the AND of BETWEEN is not the conjunction's")
+        assertEquals(listOf(listOf(1.0), listOf(2.0), listOf(3.0)), rows("select id from t where id between 1 and 2 or id = 3 order by id"))
+        assertEquals(emptyList(), rows("select id from t where id between 3 and 1"), "bounds are not swapped")
+        assertEquals(listOf(listOf(2.0)), rows("select id from t where id between 2 and 2"))
+    }
+
+    @Test
+    fun castIsTheDoubleColonForm() {
+        for ((x, type) in listOf("a" to "bigint", "a" to "float8", "a" to "text", "b" to "float8", "id" to "text", "'12'" to "bigint", "'1.5'" to "float8", "1" to "boolean"))
+            assertEquals(rows("select $x::$type from t order by id"), rows("select cast($x as $type) from t order by id"), "$x as $type")
+        assertEquals(listOf(listOf(10.0), listOf(null), listOf(-4.0)), rows("select cast(a as double precision) from t order by id"))
+        assertEquals(rows("select a::float8 from t order by id"), rows("select cast(a as double precision) from t order by id"))
+        assertEquals(rows("select id::varchar from t order by id"), rows("select cast(id as character varying) from t order by id"))
+        assertEquals(listOf(listOf(11.0), listOf(null), listOf(-3.0)), rows("select cast(a + 1 as bigint) from t order by id"), "the operand is an expression")
+        assertEquals(listOf(listOf(10.0), listOf(null), listOf(-4.0)), rows("select cast(cast(a as text) as bigint) from t order by id"))
+        assertEquals(400, surface.sql("select cast(a as nosuchtype) from t").status)
+        assertEquals(400, surface.sql("select cast(id as varchar(2)) from t").status, "a modifier is refused, not ignored: varchar(2) would cut the text")
+    }
+
+    @Test
+    fun selectDistinctKeepsOneRowPerOutputRowBeforeOrderAndLimit() {
+        assertEquals(listOf(listOf(1.0), listOf(2.0), listOf(null)), rows("select distinct g from d order by g"))
+        assertEquals(listOf(listOf(1.0, "x"), listOf(2.0, "y"), listOf(2.0, "z"), listOf(null, "x")), rows("select distinct g, v from d order by g, v"))
+        assertEquals(listOf(listOf(1.0, "x"), listOf(2.0, "y"), listOf(2.0, "z"), listOf(null, "x")), rows("select distinct * from d order by g, v"))
+        assertEquals(listOf(listOf("x"), listOf("y"), listOf("z")), rows("select distinct v from d order by v"))
+        assertEquals(listOf(listOf("y"), listOf("z")), rows("select distinct v from d where g is not null order by v limit 2 offset 1"), "limit and offset count distinct rows")
+        assertEquals(listOf(listOf(0.0), listOf(1.0)), rows("select distinct g % 2 from d where g is not null order by 1"))
+        assertEquals(listOf(listOf(2.0)), rows("select distinct count(*) from d group by g"))
+        assertEquals(rows("select id from t order by id"), rows("select distinct id from t order by id"), "nothing to drop")
+        assertEquals(listOf(listOf(1.0), listOf(2.0), listOf(3.0), listOf(null)), rows("select distinct g from d union select id from t order by 1"), "distinct on the head, then the union")
+    }
+
+    @Test
+    fun divisionByZeroIsPostgresqlsErrorAndANullOperandStaysNull() {
+        for (q in listOf("select 1 / 0", "select 7 % 0", "select id / 0 from t", "select 1.5 / 0", "select b / 0.0 from t where id = 1", "select 0 / 0", "select 1.0 / 0.0")) {
+            val reply = surface.sql(q)
+            assertEquals(400, reply.status, "$q: ${reply.body}")
+            assertTrue("\"22012\"" in reply.body && "division by zero" in reply.body, "$q: ${reply.body}")
+        }
+        assertEquals(listOf(listOf(null)), rows("select a / 0 from t where id = 2"), "a null operand: no division happens")
+        assertEquals(listOf(listOf(2.0, 1.0, 0.0)), rows("select 7 / 3, 7 % 3, 0 / 5"))
+        assertEquals(listOf(listOf(0.75)), rows("select 3 / 4.0"))
     }
 
     @Test
