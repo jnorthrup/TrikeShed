@@ -17,8 +17,12 @@ enum class TrackerEvent(val wire: String) { STARTED("started"), COMPLETED("compl
 /** Binary tracker responses stay bytes throughout HTX and bencode decoding. */
 class TrackerClient(private val timeoutMillis: Long = 15000) : CoroutineContext.Element {
     companion object Key : CoroutineContext.Key<TrackerClient> {
+        /** The longest answer an announce is parsed from; the HTX request carries it (plus [HEADER_ROOM]) so a tracker is not read past it. */
+        const val MAX_RESPONSE = 2 * 1048576
+        const val HEADER_ROOM = 64 * 1024
+
         fun parseResponse(bytes: ByteArray): TrackerAnnounce {
-            require(bytes.size <= 2 * 1048576) { "Tracker response too large" }
+            require(bytes.size <= MAX_RESPONSE) { "Tracker response too large" }
             val dict = TorrentBencode.decode(bytes, canonical = false) as? BencodeValue.Dictionary
                 ?: throw IllegalArgumentException("Tracker response must be a dictionary")
             (dict["failure reason"] as? BencodeValue.Bytes)?.let { throw IllegalStateException(it.text()) }
@@ -67,7 +71,7 @@ class TrackerClient(private val timeoutMillis: Long = 15000) : CoroutineContext.
             append("&left=").append(left).append("&compact=1&numwant=64")
             if (event.wire.isNotEmpty()) append("&event=").append(event.wire)
         }
-        val response = htx.request(parseHtxRequest(target, method = HtxMethod.GET))
+        val response = htx.request(parseHtxRequest(target, method = HtxMethod.GET).copy(maxResponseBytes = MAX_RESPONSE + HEADER_ROOM))
         check(response.status in 200..299) { "Tracker HTTP ${response.status}" }
         parseResponse(response.body.toArray())
     }
