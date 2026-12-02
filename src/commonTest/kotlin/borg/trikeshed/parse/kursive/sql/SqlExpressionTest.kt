@@ -101,6 +101,8 @@ class SqlExpressionTest {
         assertEquals(listOf(listOf(2.0)), rows("select distinct count(*) from d group by g"))
         assertEquals(rows("select id from t order by id"), rows("select distinct id from t order by id"), "nothing to drop")
         assertEquals(listOf(listOf(1.0), listOf(2.0), listOf(3.0), listOf(null)), rows("select distinct g from d union select id from t order by 1"), "distinct on the head, then the union")
+        // pg's DISTINCT ON (...) is a different operation (the first row of each group): refused as a syntax error, never read as a plain DISTINCT
+        surface.sql("select distinct on (g) g, v from d").let { assertEquals(400, it.status); assertTrue("\"42601\"" in it.body, it.body) }
     }
 
     @Test
