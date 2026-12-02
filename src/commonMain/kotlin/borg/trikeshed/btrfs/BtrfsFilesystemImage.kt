@@ -448,7 +448,8 @@ object BtrfsFilesystemImage {
         require(sb.sectorSize == SECTOR.toUInt()) { "Only 4096-byte Btrfs sectors are supported" }
         val supported = 1uL or 2uL or 4uL or 8uL or 16uL or 32uL or 64uL or 256uL or 512uL or 1024uL
         require(sb.incompatFlags and supported.inv() == 0uL) { "Unsupported Btrfs incompatibility flags: ${sb.incompatFlags}" }
-        require(sb.compatRoFlags and 3uL.inv() == 0uL) { "Unsupported Btrfs read-only compatibility flags: ${sb.compatRoFlags}" }
+        // FREE_SPACE_TREE, FREE_SPACE_TREE_VALID and BLOCK_GROUP_TREE, which btrfs-progs v7.1's mkfs sets by default: trees this reader never consults, and bits that bind only a writer.
+        require(sb.compatRoFlags and 11uL.inv() == 0uL) { "Unsupported Btrfs read-only compatibility flags: ${sb.compatRoFlags}" }
         require(sb.flags and 1uL.inv() == 0uL) { "Btrfs image has unsupported/error superblock flags" }
         require(sb.logRoot == 0uL && sb.logRootTransid == 0uL) { "Btrfs pending log replay is unsupported" }
         return Reader(volume, sb).also { it.load() }
@@ -472,7 +473,7 @@ object BtrfsFilesystemImage {
         val roots = source.walk(sb.root, sb.rootLevel, 1u)
         require(roots.none { it.key.type == 132.toUByte() && it.key.objectid in 256uL..(ULong.MAX_VALUE - 255uL) }) { "Additional Btrfs subvolumes and snapshots are unsupported" }
         require(roots.none { it.key.type == 132.toUByte() && it.key.objectid == 8uL }) { "Btrfs quota groups are unsupported" }
-        require(roots.filter { it.key.type == 132.toUByte() }.all { it.key.objectid in setOf(2uL, 4uL, 5uL, 7uL, 9uL, 10uL, RELOC) }) { "Unknown Btrfs root tree is unsupported" }
+        require(roots.filter { it.key.type == 132.toUByte() }.all { it.key.objectid in setOf(2uL, 4uL, 5uL, 7uL, 9uL, 10uL, 11uL, RELOC) }) { "Unknown Btrfs root tree is unsupported" }
         val fsRoot = roots.lastOrNull { it.key.objectid == 5uL && it.key.type == 132.toUByte() } ?: error("Missing Btrfs filesystem root")
         require(fsRoot.bytes.size >= 239) { "Truncated Btrfs root item" }
         require(BtrfsDisk.u64(fsRoot.bytes, 208) == 0uL) { "Btrfs subvolume flags are unsupported" }
