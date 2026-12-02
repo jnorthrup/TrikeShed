@@ -325,6 +325,9 @@ class LineCasIndex {
     /** Ingest a pre-built spine; returns spineCid. */
     fun ingestSpine(spine: LineSpine): ContentId {
         val doc = LineCas.spineCid(spine)
+        // A document the index already holds is not new lines: its postings went in when it first arrived, and a second
+        // ingest would count every line twice (categorical idempotency; MemoryStore.put guards the same at its call site).
+        if (doc.hex in docs) return doc
         docs[doc.hex] = spine
         for (i in 0 until spine.size) {
             val n = spine[i]
