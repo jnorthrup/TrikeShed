@@ -1028,7 +1028,7 @@ class KanbanModule : ForgeModule {
             val raw = runCatching { reify(body) as? Map<*, *> }.getOrNull()
                 ?: return@claim JvmKanbanServer.HttpResponse(400, """{"error":"bad_json"}""")
             borg.trikeshed.parse.ValueBudget().violation(raw)?.let { limit ->
-                return@claim JvmKanbanServer.HttpResponse(413, jsonOf(mapOf("error" to limit)))
+                return@claim JvmKanbanServer.HttpResponse(valueBudgetStatus(limit), jsonOf(mapOf("error" to limit)))
             }
             val req = if (case == null) raw else raw + ("case" to case)
             @Suppress("UNCHECKED_CAST")

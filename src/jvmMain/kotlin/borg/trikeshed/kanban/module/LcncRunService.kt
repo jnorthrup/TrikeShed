@@ -364,7 +364,7 @@ internal class LcncRunService(
             val entry = programKey?.takeIf { it.startsWith(LcncBlackboard.PROGRAM_PREFIX) }
                 ?.let { ctx.blackboard.snapshot().values[it] }
                 ?: return@withContext response(404, mapOf("error" to "content_not_found"))
-            ValueBudget().violation(entry)?.let { return@withContext response(413, mapOf("error" to it)) }
+            ValueBudget().violation(entry)?.let { return@withContext response(valueBudgetStatus(it), mapOf("error" to it)) }
             val program = LcncBlackboard.programOf(entry)
                 ?: return@withContext response(422, mapOf("error" to "content_not_program"))
             LcncProgramConfix.toJson(program).encodeToByteArray()
@@ -375,12 +375,12 @@ internal class LcncRunService(
         val value = runCatching { reify(text) }.getOrElse {
             return@withContext response(422, mapOf("error" to "content_not_json"))
         }
-        ValueBudget().violation(value)?.let { return@withContext response(413, mapOf("error" to it)) }
+        ValueBudget().violation(value)?.let { return@withContext response(valueBudgetStatus(it), mapOf("error" to it)) }
         if (view != "sheet") return@withContext HttpResponse(200, text)
         val doc = borg.trikeshed.parse.confix.confixDoc(bytes, borg.trikeshed.parse.confix.Syntax.JSON)
         val sheets = borg.trikeshed.forge.sheet.confixSheets(cid.value, cid.value, doc, maxRows = 512).map { it.toMap() }
         ValueBudget(maxNodes = 32768, maxChars = 131072).violation(sheets)?.let {
-            return@withContext response(413, mapOf("error" to it))
+            return@withContext response(valueBudgetStatus(it), mapOf("error" to it))
         }
         HttpResponse(200, jsonOf(sheets))
     }
@@ -422,7 +422,7 @@ internal class LcncRunService(
         // lamp and the button, where a 413 would leave the frame "Unavailable" with nothing to
         // press — on exactly the stale target the reader opened the page to rebuild.
         val fitted = LcncRunHead.fitToBudget(body)
-            ?: return@withContext response(413, mapOf("error" to (ValueBudget().violation(body) ?: "work_limit")))
+            ?: return@withContext (ValueBudget().violation(body) ?: "work_limit").let { response(valueBudgetStatus(it), mapOf("error" to it)) }
         response(200, fitted)
     }
 
@@ -641,8 +641,7 @@ internal class LcncRunService(
             val effective = if (evidence == null) inputs else inputs + ("evidence" to evidence.b)
             val selectedPulse = pulseAdmission(program, effective, request, retainedBase = retainedPulseBase)
             val retainedRequest = pulseRequest(request, selectedPulse)
-            if (evidence != null && ValueBudget().violation(effective) != null)
-                throw EvidenceFailure(413, "source_receipt_payload_limit")
+            if (evidence != null) ValueBudget().violation(effective)?.let { throw EvidenceFailure(valueBudgetStatus(it), sourceReceiptLimit(it)) }
             val bytes = LcncProgramConfix.toJson(program).encodeToByteArray()
             val cid = withContext(Dispatchers.IO) { ctx.casStore.put(bytes) }
             if (cid != ContentId.of(bytes)) throw QueueFailure(409, "queued_content_identity_mismatch")
@@ -980,8 +979,7 @@ internal class LcncRunService(
                         failure.status, failure.code)
                 }
                 val retainedRequest = pulseRequest(request, selectedPulse)
-                if (queued == null && evidence != null && ValueBudget().violation(effectiveInputs) != null)
-                    throw EvidenceFailure(413, "source_receipt_payload_limit")
+                if (queued == null && evidence != null) ValueBudget().violation(effectiveInputs)?.let { throw EvidenceFailure(valueBudgetStatus(it), sourceReceiptLimit(it)) }
                 // A run takes as long and walks as many statements as its work needs: a treatise or a
                 // dictionary curated whole is hours and tens of thousands of nodes. The caller sets them.
                 val timeoutMs = ((request["timeoutMs"] as? Number)?.toLong() ?: 120000L).coerceAtLeast(1L)
