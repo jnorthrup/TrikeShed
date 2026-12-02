@@ -340,6 +340,14 @@ class SqlParser(private val cs: CharSeries) {
         }
         parseStringLiteral()?.let { return parsePostfix(LitExpr(it)) }
         parseNumberLit()?.let { return parsePostfix(LitExpr(it)) }
+        // A sign before anything but a digit: `-a`, `-(a + 1)`, `- 1`. `+x` is `x`; `-x` is `0 - x`, so a null stays null and
+        // Long.MIN_VALUE still overflows, as bigint does. The operand is a term, so the sign binds tighter than `*` and looser than `::`.
+        if (peek() == '-' || peek() == '+') {
+            val negative = peek() == '-'
+            cs.pos++
+            val operand = parseTerm() ?: return null
+            return if (negative) BinaryExpr(LitExpr(NumericLiteral(0)), "-", operand) else operand
+        }
         if (matchKeyword("NULL")) return parsePostfix(LitExpr(NullLiteral))
         if (matchKeyword("TRUE")) return parsePostfix(LitExpr(BooleanLiteral(true)))
         if (matchKeyword("FALSE")) return parsePostfix(LitExpr(BooleanLiteral(false)))

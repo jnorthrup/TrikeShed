@@ -29,7 +29,7 @@ fun Series<CharSequence>.ordinalOf(name: CharSequence): Int {
     for (i in 0 until size) if (this[i].contentEquals(name)) return i
     var found = -1
     for (i in 0 until size) if (this[i].endsWithDot(name)) {
-        require(found < 0) { "column reference \"$name\" is ambiguous" }
+        require(found < 0) { "column reference \"${name.text()}\" is ambiguous" }
         found = i
     }
     if (found >= 0) return found
@@ -38,13 +38,16 @@ fun Series<CharSequence>.ordinalOf(name: CharSequence): Int {
     if (dot >= 0 && dot + 1 < name.length) {
         val last = name.window(dot + 1, name.length)
         for (i in 0 until size) if (this[i].contentEquals(last)) {
-            require(found < 0) { "column reference \"$name\" is ambiguous" }
+            require(found < 0) { "column reference \"${name.text()}\" is ambiguous" }
             found = i
         }
     }
-    require(found >= 0) { "column \"$name\" does not exist among ${(this α { it.toString() }).view.toList()}" }
+    require(found >= 0) { "column \"${name.text()}\" does not exist among ${(this α { it.toString() }).view.toList()}" }
     return found
 }
+
+/** The characters of this name: a CharSeries window prints as its debug summary, and an error message wants the text. */
+private fun CharSequence.text(): String { val n = length; return buildString(n) { for (i in 0 until n) append(this@text[i]) } }
 
 /** [from, to) of this text as a window, no copy. */
 private fun CharSequence.window(from: Int, to: Int): CharSequence = CharSeries(this).subSequence(from, to)
