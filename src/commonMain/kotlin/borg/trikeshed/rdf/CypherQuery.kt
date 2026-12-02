@@ -301,7 +301,11 @@ class CypherParser(val src: String, val namespace: String) {
                 val op = next().text
                 val right = additive()
                 val numeric = left.isNumeric() || right.isNumeric()
-                BinaryExpr(if (numeric) numeric(left) else stored(left), op, if (numeric) numeric(right) else stored(right))
+                when {
+                    numeric -> BinaryExpr(numeric(left), op, numeric(right))
+                    op in ORDERING_OPERATORS && left is ColumnRef && right is ColumnRef -> orderedReads(left, op, right)
+                    else -> BinaryExpr(stored(left), op, stored(right))
+                }
             }
             word("STARTS") -> { next(); expectWord("WITH"); like(left, "\"${needle()}%") }
             word("ENDS") -> { next(); expectWord("WITH"); like(left, "%${needle()}\"%") }
@@ -319,7 +323,7 @@ class CypherParser(val src: String, val namespace: String) {
         }
     }
 
-    fun needle(): String = ((primary() as? LitExpr)?.lit as? StringLiteral)?.asString()?.let { lexicalOf(it).replace("%", "\\%").replace("_", "\\_") } ?: fail("expected a string")
+    fun needle(): String = ((primary() as? LitExpr)?.lit as? StringLiteral)?.asString()?.let { likeLiteral(lexicalOf(it)) } ?: fail("expected a string")
     fun like(subject: Expr, pattern: String): Expr = BinaryExpr(subject, "LIKE", LitExpr(StringLiteral(pattern.toSeries())))
 
     fun additive(): Expr { var e = multiplicative(); while (punct("+") || punct("-")) { val op = next().text; e = BinaryExpr(numeric(e), op, numeric(multiplicative())) }; return e }
@@ -352,6 +356,7 @@ class CypherParser(val src: String, val namespace: String) {
         if (word("DISTINCT")) fail("$name(DISTINCT …) is not supported")
         val arg: Expr = if (take("*")) { if (name != "count") fail("$name(*) is not an aggregate"); Star } else expression()
         expectPunct(")")
+        if ((name == "min" || name == "max") && arg is ColumnRef) return extremumOf(name, arg)
         return Call(name, s_[if (name == "sum" || name == "avg") numeric(arg) else arg])
     }
 
