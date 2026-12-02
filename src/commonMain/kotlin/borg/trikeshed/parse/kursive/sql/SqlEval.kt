@@ -177,7 +177,11 @@ private const val REGEX_META = "\\^$.|?*+()[]{}"
 /** [c] as a literal regex character: backslash-escaped when it is a metacharacter. */
 private fun StringBuilder.appendLiteral(c: Char) { if (c in REGEX_META) append('\\'); append(c) }
 
-fun integral(value: Any?): Boolean = value is Long || value is Int || value is Short || value is Byte
+/**
+ * A whole number of the integral types. Kotlin/JS has one number type, so `0.5 is Int` is true there and `7 + 0.5` would truncate:
+ * an Int, Short or Byte is integral only when it has no fraction, which is always so off JS.
+ */
+fun integral(value: Any?): Boolean = value is Long || ((value is Int || value is Short || value is Byte) && (value as Number).toDouble().let { it == kotlin.math.floor(it) })
 
 /** Total order over non-null cells: numbers numerically, then strings, booleans, others by text. */
 fun compareCells(left: Any, right: Any): Int = when {
