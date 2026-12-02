@@ -81,4 +81,16 @@ class LcncSecretParamTest {
         val credential = output["credential"] as Map<*, *>
         assertEquals(listOf("probezz", "http://x.invalid", "openai"), listOf(credential["key_type"], credential["manualUrl"], credential["api_type"]))
     }
+
+    /** A program run by name reaches the node with the key blank (the document holds none): what was stored must stay. */
+    @Test fun aRunByNameWithTheKeyBlankLeavesWhatWasStored() = runTest {
+        val store = CouchKeyStore(Couch("credentials", CouchStoreFactory.inMemory(), CasStore.inMemory()))
+        val registry = BrainMuxNodes.registry(credStore = store)
+        registry.getValue("credential.enter").execute(entered, emptyMap())
+        val saved = LcncProgramConfix.fromJson("p", LcncProgramConfix.toJson(LcncProgram("p", _l[entered].toSeries(), emptySeriesOf())))
+        assertEquals("", saved.nodes[0].params["key"], "the saved node holds a key")
+        val output = registry.getValue("credential.enter").execute(saved.nodes[0], emptyMap())
+        assertEquals(probe, store.readCredential("probezz")?.get("key"), "a blank key overwrote the stored one")
+        assertEquals("probezz", (output["credential"] as Map<*, *>)["key_type"])
+    }
 }
