@@ -37,7 +37,7 @@ object LcncProgramConfix {
     private fun nodeMap(n: LcncNode): LinkedHashMap<String, Any?> = linkedMapOf(
         "id" to n.id,
         "type" to n.type,
-        "params" to n.params,
+        "params" to n.publicParams,
         "x" to n.x,
         "y" to n.y,
         "width" to n.width,

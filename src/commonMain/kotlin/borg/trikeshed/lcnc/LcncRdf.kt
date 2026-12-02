@@ -123,7 +123,7 @@ object LcncRdf {
                 // property path a query can state instead of a rule each caller
                 // re-implements.
                 parent?.let { out.add(RdfTriple(ni, pr("inScope"), nodeIri(it))) }
-                for ((k, v) in n.params) if (v.isNotEmpty()) out.add(RdfTriple(ni, pr("param_$k"), lit(v)))
+                for ((k, v) in n.publicParams) if (v.isNotEmpty()) out.add(RdfTriple(ni, pr("param_$k"), lit(v)))
                 // Layout rides along so the mapping round-trips a canvas, not just a graph.
                 out.add(RdfTriple(ni, pr("x"), lit(n.x.toString())))
                 out.add(RdfTriple(ni, pr("y"), lit(n.y.toString())))

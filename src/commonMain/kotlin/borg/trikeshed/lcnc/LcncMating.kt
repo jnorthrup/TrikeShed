@@ -50,6 +50,7 @@ object LcncMating {
                 val n = nodes[i]
                 if (n.type == type) {
                     for ((param, value) in n.params) {
+                        if (contract.params[param]?.secret == true) continue
                         val bucket = counts[param] ?: continue
                         bucket[value] = (bucket[value] ?: 0) + 1
                     }
