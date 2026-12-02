@@ -290,7 +290,7 @@ class JvmReadinessTest {
                 if (accepted >= 0) servers.add(accepted)
                 else {
                     assertEquals(-11, accepted)
-                    assertEquals(1, f.one { ring.prepPollAdd(listener, 1, it) } and 1)
+                    assertEquals(1, f.one { ring.prepPollAdd(listener, 1, it) })
                 }
             }
             val watches = LongArray(count) { f.next() }
@@ -306,7 +306,7 @@ class JvmReadinessTest {
             }
             val byte = arena.allocate(16).also { it.set(ValueLayout.JAVA_BYTE, 0, 7) }
             for (k in 0 until count) assertEquals(1, f.one { ring.prepSend(clients[k], byte.address(), 1, 0, it) })
-            for (token in watches) assertEquals(1, f.settle(token).getValue(token) and 1)
+            for (token in watches) assertEquals(1, f.settle(token).getValue(token))
             for (k in 0 until count) assertEquals(1, f.one { ring.prepRecv(servers[k], byte.address(), 16, 0, it) })
             // Re-armed: half removed (-ECANCELED, remover 0), one closed under its watch (-EBADF), the rest fire.
             val again = LongArray(count) { f.next() }
@@ -322,7 +322,7 @@ class JvmReadinessTest {
             assertEquals(0, f.one { ring.prepClose(servers[closed], it) })
             assertEquals(-9, f.settle(again[closed]).getValue(again[closed]))
             for (k in closed + 1 until count) assertEquals(1, f.one { ring.prepSend(clients[k], byte.address(), 1, 0, it) })
-            for (k in closed + 1 until count) assertEquals(1, f.settle(again[k]).getValue(again[k]) and 1)
+            for (k in closed + 1 until count) assertEquals(1, f.settle(again[k]).getValue(again[k]))
             if (readiness != null) {
                 assertEquals(0, readiness.watches)
                 if (crossover in 1 until count) assertTrue(readiness.switches >= 2, "switched ${readiness.switches} times")
