@@ -402,22 +402,57 @@ class HarnessSource(
 }
 
 /** Hermes dotenv parser — shared by [borg.trikeshed.agent.keymux.HarnessSource] and [borg.trikeshed.agent.keymux.HermesCredentialSource]
- *  (both walk the same $HERMES_HOME/.env → ~/.hermes/.env → profiles chain). */
+ *  (both walk the same $HERMES_HOME/.env → ~/.hermes/.env → profiles chain). It reads a file as Hermes reads it: the answer of
+ *  `agent/secret_scope.py` (`_parse_env_text`, its "THE .env tokenizer"), which python-dotenv, the loader of `hermes_cli/env_loader.py`,
+ *  gives too on every shape [DotenvTest] holds. A byte order mark is not part of the first name; an unquoted value ends at a `#` that
+ *  follows whitespace; a quoted value ends at its closing quote, whatever comment follows it; inside double quotes `\"` and `\\` stand
+ *  for `"` and `\` (what `hermes_cli/config.py` `_quote_env_value` writes). */
 internal fun parseDotenv(text: String): Map<String, String> {
     val out = LinkedHashMap<String, String>()
-    for (line in text.lineSequence()) {
+    for (line in text.removePrefix("\uFEFF").lineSequence()) {
         val t = line.trim()
         if (t.isEmpty() || t.startsWith("#")) continue
         val eq = t.indexOf('=')
         if (eq <= 0) continue
         val k = t.substring(0, eq).trim().removePrefix("export ").trim()
-        var v = t.substring(eq + 1).trim()
-        if (v.length >= 2 && ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith('\'') && v.endsWith('\'')))) {
-            v = v.substring(1, v.length - 1)
-        }
-        if (k.isNotEmpty()) out[k] = v
+        if (k.isNotEmpty()) out[k] = dotenvValue(t.substring(eq + 1))
     }
     return out
+}
+
+/** The text after `=` as Hermes' `_strip_inline_comment` then `_parse_env_value` read it. */
+private fun dotenvValue(raw: String): String {
+    val value = withoutComment(raw.trim()).trim()
+    val quote = value.firstOrNull()
+    if (value.length >= 2 && (quote == '"' || quote == '\'') && value.last() == quote) {
+        val inner = value.substring(1, value.length - 1)
+        return if (quote == '\'') inner else unescapeDoubleQuoted(inner)
+    }
+    return value
+}
+
+private fun withoutComment(value: String): String {
+    val quote = value.firstOrNull() ?: return value
+    if (quote == '"' || quote == '\'') {
+        var i = 1
+        while (i < value.length) {
+            if (quote == '"' && value[i] == '\\') { i += 2; continue }
+            if (value[i] == quote) return if (value.substring(i + 1).trimStart().startsWith("#")) value.substring(0, i + 1) else value
+            i++
+        }
+        return value // unterminated: as written
+    }
+    for (i in 1 until value.length) if (value[i] == '#' && value[i - 1].isWhitespace()) return value.substring(0, i).trimEnd()
+    return value
+}
+
+private fun unescapeDoubleQuoted(inner: String): String = buildString {
+    var i = 0
+    while (i < inner.length) {
+        val escaped = inner[i] == '\\' && i + 1 < inner.length && (inner[i + 1] == '"' || inner[i + 1] == '\\')
+        append(if (escaped) inner[i + 1] else inner[i])
+        i += if (escaped) 2 else 1
+    }
 }
 
 /** Builder arm: keys from environment AND the popular harnesses' credential stores. */
