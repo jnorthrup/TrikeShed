@@ -185,7 +185,10 @@ kotlin {
     }
 
     js {
-        nodejs()
+        nodejs {
+            // Mocha's default of 2 s fails a test that is only slow (13 of 913 here, 2.0 to 3.4 s); the JVM's ceiling on a hang is 120 s (C17).
+            testTask { useMocha { timeout = "120s" } }
+        }
         browser {
             testTask {
                 enabled = enableBrowserTests
