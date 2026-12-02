@@ -217,9 +217,15 @@ kotlin {
         binaries.executable(uringBenchmark)
     }
 
+    // The Node this plugin picks for Wasm (26.2.0) dies with "Fatal process out of memory: Zone" in V8's optimizing Wasm compiler (on a
+    // background thread, in its type analysis) after 233 to 352 of the 919 tests: 3 runs of 3 on wasmJs and 2 of 2 on wasmWasi, and 5 more on
+    // wasmJs with other V8 flags. Without loop peeling the 919 pass: 2 runs of 2 on wasmJs (42 s) and 1 on wasmWasi (22 s).
+    // Only the test tasks take the flag. A Node that does not know it refuses to start, so a Node that drops the flag needs this line gone.
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
     wasmJs {
-        nodejs()
+        nodejs {
+            testTask { nodeJsArgs.add("--no-wasm-loop-peeling") }
+        }
         browser {
             testTask {
                 enabled = enableBrowserTests
@@ -234,7 +240,9 @@ kotlin {
     // WASI preview 1 (wasmtime, node): files through the preopened directories, no sockets, no JS host.
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
     wasmWasi {
-        nodejs()
+        nodejs {
+            testTask { nodeJsArgs.add("--no-wasm-loop-peeling") }
+        }
         binaries.executable()
     }
     // compose-gradle-plugin 1.11.1 treats every JS-IR target as a web application and asks each of its binaries for a
