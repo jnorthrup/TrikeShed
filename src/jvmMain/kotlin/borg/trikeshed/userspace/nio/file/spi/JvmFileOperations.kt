@@ -224,6 +224,28 @@ class JvmFileOperations : FileOperations, BoundedFileReader, ChunkedFileReader, 
         }
     }
 
+    /**
+     * Append through a channel opened for it: the file is not read, replaced or truncated, and what a reader
+     * holds stays the same file. The bytes are forced before this returns, and the parent directory too when
+     * this call created the file, as [writeAtomically] does.
+     */
+    override fun append(filename: String, bytes: ByteArray) {
+        val target = pathOf(filename).toAbsolutePath().normalize()
+        val parent = requireNotNull(target.parent) {
+            "Append target has no parent: $target"
+        }
+        mkdirs(parent.toString())
+        val created = !NioFiles.exists(target)
+        FileChannel.open(target, StandardOpenOption.CREATE, StandardOpenOption.APPEND).use { channel ->
+            val buffer = ByteBuffer.wrap(bytes)
+            while (buffer.hasRemaining()) {
+                check(channel.write(buffer) > 0) { "Short append to $target" }
+            }
+            channel.force(true)
+        }
+        if (created) FileChannel.open(parent, StandardOpenOption.READ).use { it.force(true) }
+    }
+
     override fun write(filename: String, lines: List<String>) {
         NioFiles.write(pathOf(filename), lines, StandardCharsets.UTF_8)
     }
