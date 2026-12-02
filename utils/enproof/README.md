@@ -6,7 +6,7 @@ Good old-fashioned AI over the legal text itself. No generative model is involve
     plain fact file (your case)                          -> NAL leaf beliefs   > forward chaining -> proof trees
                                                                                   re-derived by `check()`
 
-- `enproof/nal.py` the truth functions of `NalTruthFunctions.kt` (deduction, induction, abduction, revision, intersection), floats.
+- `enproof/nal.py` the truth functions of `NalTruthFunctions.kt` (deduction, induction, abduction) and `revise` of `TruthCoord.kt`, plus intersection and negation, which Kotlin has no function for; floats. `fixtures/nal-truth.json` pins both lanes to the closed forms.
 - `enproof/lex.py` stemming, head nouns, party aliases (you -> user, we -> coinbase), matching with a stated cost per approximation.
 - `enproof/corpus.py` operator candidates -> source rules; fact file -> leaf beliefs.
 - `enproof/engine.py` the prover: strong rules always, weak rules (abduction, induction) only suggest. Same evidence is never added twice.

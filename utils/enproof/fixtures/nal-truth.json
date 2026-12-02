@@ -1,0 +1,19 @@
+{
+  "about": "NAL truth functions at horizon k = 1, closed forms. deduction: f = f1 f2, c = f1 f2 c1 c2. induction (M->P t1, M->S t2 |- S->P): w+ = f1 f2 c1 c2, w = f2 c1 c2. abduction (P->M t1, S->M t2 |- S->P): w+ = f1 f2 c1 c2, w = f1 c1 c2. A weak rule gives f = w+/w and c = w/(w+1). `w` is the evidence of the conclusion in observations (w = c/(1-c)). Read by utils/enproof/tests/test_nal_fixture.py (Python floats, 8 places) and by borg.trikeshed.narsese.NalTruthFixtureTest (Nal keeps evidence in milli-units, Nal.UNIT = 1000: confidence and expectation to 1e-3 on every row, frequency to 1e-3 from w >= 1, since below one observation the frequency is the milli-unit's).",
+  "rows": [
+    {"rule": "deduction", "t1": [0.9, 0.9], "t2": [0.8, 0.9], "truth": [0.72, 0.5832], "w": 1.399232},
+    {"rule": "deduction", "t1": [1.0, 0.9], "t2": [1.0, 0.9], "truth": [1.0, 0.81], "w": 4.263158},
+    {"rule": "deduction", "t1": [0.5, 0.9], "t2": [0.5, 0.9], "truth": [0.25, 0.2025], "w": 0.253918},
+    {"rule": "deduction", "t1": [1.0, 0.99], "t2": [1.0, 0.99], "truth": [1.0, 0.9801], "w": 49.251256},
+    {"rule": "deduction", "t1": [0.5, 0.5], "t2": [0.5, 0.5], "truth": [0.25, 0.0625], "w": 0.066667},
+    {"rule": "deduction", "t1": [0.9, 0.1], "t2": [0.9, 0.1], "truth": [0.81, 0.0081], "w": 0.008166},
+    {"rule": "induction", "t1": [0.9, 0.9], "t2": [0.8, 0.9], "truth": [0.9, 0.393203883], "w": 0.648},
+    {"rule": "induction", "t1": [1.0, 0.9], "t2": [0.5, 0.5], "truth": [1.0, 0.183673469], "w": 0.225},
+    {"rule": "induction", "t1": [0.3, 0.99], "t2": [0.7, 0.99], "truth": [0.3, 0.406904814], "w": 0.68607},
+    {"rule": "induction", "t1": [0.9, 0.1], "t2": [0.8, 0.1], "truth": [0.9, 0.007936508], "w": 0.008},
+    {"rule": "abduction", "t1": [0.9, 0.9], "t2": [0.8, 0.9], "truth": [0.8, 0.421631001], "w": 0.729},
+    {"rule": "abduction", "t1": [0.5, 0.5], "t2": [1.0, 0.9], "truth": [1.0, 0.183673469], "w": 0.225},
+    {"rule": "abduction", "t1": [0.7, 0.99], "t2": [0.3, 0.99], "truth": [0.3, 0.406904814], "w": 0.68607},
+    {"rule": "abduction", "t1": [0.8, 0.1], "t2": [0.9, 0.1], "truth": [0.9, 0.007936508], "w": 0.008}
+  ]
+}
