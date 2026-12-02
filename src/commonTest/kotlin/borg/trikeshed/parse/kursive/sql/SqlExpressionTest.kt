@@ -35,6 +35,23 @@ class SqlExpressionTest {
     }
 
     @Test
+    fun aFractionIsNeverTakenForAWholeNumberOnAnyTarget() {
+        // Kotlin/JS has one number type, so `0.5 is Int` is true there: `integral` asked the type, and `7 + 0.5` truncated, a sign
+        // truncated a fraction, and a fractional operand was cut to a Long against a whole-number column.
+        assertFalse(integral(0.5))
+        assertFalse(integral(-2.25f))
+        assertTrue(integral(7) && integral(7L) && integral(-3))
+        assertEquals(7.5, SqlRuntime.add(7, 0.5))
+        assertEquals(listOf(listOf(1.0), listOf(3.0)), rows("select id from t where a < 10.5 order by id"))
+        assertEquals(emptyList<List<Any?>>(), rows("select id from t where a >= 10.5 order by id"))
+        assertEquals(emptyList<List<Any?>>(), rows("select id from t where a = 10.5 order by id"))
+        assertEquals(listOf(listOf(1.0)), rows("select id from t where a > 9.5 order by id"))
+        // a bigint column without nulls takes the column kernels, which compare a Long: 1 >= 1.5 is false, not 1 >= 1
+        assertEquals(emptyList<List<Any?>>(), rows("select id from u where tid >= 1.5"))
+        assertEquals(listOf(listOf(1.0)), rows("select id from u where tid >= 0.5"))
+    }
+
+    @Test
     fun aSignBeforeAColumnOrAParenthesisNegatesOrKeeps() {
         assertEquals(listOf(listOf(-10.0), listOf(null), listOf(4.0)), rows("select -a from t order by id"))
         assertEquals(listOf(listOf(10.0), listOf(null), listOf(-4.0)), rows("select +a from t order by id"))
