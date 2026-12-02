@@ -215,20 +215,22 @@ fun CausalGraph.latestFor(workId: String): EventNode? {
  * Stays Series<EventNode>.
  */
 fun CausalGraph.ancestryOf(target: EventOrdinal): Series<EventNode> {
-    // Build the ordinal set by walking the parent chain
-    val chain = mutableSetOf(target)
-    var frontier = setOf(target)
-    while (frontier.isNotEmpty() && RootOrdinal !in frontier) {
-        val next = mutableSetOf<EventOrdinal>()
+    // An ordinal is its two numbers: Join compares by identity, so the chain is kept as the pairs, not as the instances a node holds.
+    fun EventOrdinal.key() = a to b
+    val root = RootOrdinal.key()
+    val chain = mutableSetOf(target.key())
+    var frontier = setOf(target.key())
+    while (frontier.isNotEmpty() && root !in frontier) {
+        val next = mutableSetOf<Pair<Long, Long>>()
         for (i in 0 until size) {
             val node = this[i]
-            if (node.ordinal in frontier) next.add(node.parentOrdinal)
+            if (node.ordinal.key() in frontier) next.add(node.parentOrdinal.key())
         }
         val fresh = next - chain
         chain.addAll(fresh)
         frontier = fresh
     }
-    val matches = (0 until size).filter { this[it].ordinal in chain }
+    val matches = (0 until size).filter { this[it].ordinal.key() in chain }
     return matches.size j { i -> this[matches[i]] }
 }
 
