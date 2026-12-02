@@ -111,6 +111,58 @@ fun httpOriginAllowed(head: String, allowed: String?): Boolean {
     return host.equals("localhost", ignoreCase = true) || host == "127.0.0.1" || host == "[::1]"
 }
 
+private val ORIGIN_NAME = "origin".encodeToByteArray()
+private const val SP = ' '.code.toByte()
+private const val TAB = '\t'.code.toByte()
+
+/**
+ * The `Origin` the request in [request] names (a head, or a whole request: a line in its body is not read), or null when it names none.
+ * The head is scanned in place, so the usual request, from no other site, costs no allocation.
+ */
+fun httpRequestOrigin(request: ByteArray): String? {
+    val boundary = indexOfHeaderBoundary(request, request.size)
+    val end = if (boundary < 0) request.size else boundary
+    var line = 0
+    while (line < end) {
+        var next = line
+        while (next < end && request[next] != LF) next++
+        if (next - line > ORIGIN_NAME.size && request[line + ORIGIN_NAME.size] == ':'.code.toByte() &&
+            ORIGIN_NAME.indices.all { (request[line + it].toInt() or 0x20).toByte() == ORIGIN_NAME[it] }
+        ) {
+            var from = line + ORIGIN_NAME.size + 1
+            var to = if (request[next - 1] == CR) next - 1 else next
+            while (from < to && (request[from] == SP || request[from] == TAB)) from++
+            while (to > from && (request[to - 1] == SP || request[to - 1] == TAB)) to--
+            return request.decodeToString(from, to)
+        }
+        line = next + 1
+    }
+    return null
+}
+
+/**
+ * The cross-origin lines of a reply to a request from [origin] (see [httpRequestOrigin]), each ending CRLF: the origin is named in
+ * `Access-Control-Allow-Origin` when [httpOriginAllowed] passes it, and no origin is named otherwise; either way the reply varies with it.
+ * A page of another site that is told nothing cannot read the reply, which is what a browser does with one that does not name it.
+ */
+fun httpCrossOriginLines(origin: String?, allowed: String?): String =
+    if (origin != null && origin.none { it < ' ' || it == '\u007f' } && httpOriginAllowed("Origin: $origin", allowed))
+        "Access-Control-Allow-Origin: $origin\r\nVary: Origin\r\n"
+    else "Vary: Origin\r\n"
+
+/**
+ * [chunk], the first bytes a streaming route wrote for [request]: when they open a response head, the route's own
+ * `Access-Control-Allow-Origin` (a route does not know the policy) is replaced by [httpCrossOriginLines]. Any other bytes are returned as they are.
+ */
+fun httpCrossOriginHead(chunk: ByteArray, request: ByteArray, allowed: String?): ByteArray {
+    if (chunk.size < 12 || chunk[0] != 'H'.code.toByte() || chunk[1] != 'T'.code.toByte() || chunk[2] != 'T'.code.toByte() || chunk[3] != 'P'.code.toByte()) return chunk
+    val end = indexOfHeaderBoundary(chunk, chunk.size)
+    if (end < 0) return chunk
+    val kept = chunk.decodeToString(0, end).split("\r\n").filterNot { it.startsWith("Access-Control-Allow-Origin:", ignoreCase = true) }
+    val head = kept.joinToString("\r\n") + "\r\n" + httpCrossOriginLines(httpRequestOrigin(request), allowed) + "\r\n"
+    return head.encodeToByteArray() + chunk.copyOfRange(end + 4, chunk.size)
+}
+
 /**
  * True when [bytes] open a response whose body ends only when its sender ends it: a status line and a head that name neither
  * Content-Length nor Transfer-Encoding (an event stream, a changes feed). A complete reply, or a piece of a body, is not, and neither is

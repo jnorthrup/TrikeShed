@@ -309,7 +309,12 @@ class JvmKanbanServer(
                 if (isExtraStream) {
                     // Extension streams (/blackboard/facts, /api/vm/events, _changes?feed=): the route writes its own headers and events.
                     var wrote = false
-                    val respond: suspend (ByteArray) -> Unit = { bytes -> wrote = true; msg.respond?.invoke(bytes) }
+                    val respond: suspend (ByteArray) -> Unit = { bytes ->
+                        val first = !wrote
+                        wrote = true
+                        // The route writes its own head, and a route does not know which page may read it: the first bytes get the decision of httpCrossOriginLines (S51).
+                        msg.respond?.invoke(if (first) httpCrossOriginHead(bytes, payload, allowedOrigins) else bytes)
+                    }
                     scope.launch {
                         var failure: Throwable? = null
                         var result: HttpResponse? = null
@@ -411,8 +416,10 @@ class JvmKanbanServer(
             // ConnectionRegistry.write closes the socket after this reply; announce it (RFC 9112 §9.6), or an
             // HTTP/1.1 client pools the closed connection and its next request meets a reset.
             if (resp.headers.keys.none { it.equals("Connection", ignoreCase = true) }) append("Connection: close\r\n")
-            for ((k, v) in resp.headers) append("$k: ${v.replace("\r", "").replace("\n", "")}\r\n")
-            append("Access-Control-Allow-Origin: *\r\n\r\n")
+            for ((k, v) in resp.headers) if (!k.equals("Access-Control-Allow-Origin", ignoreCase = true)) append("$k: ${v.replace("\r", "").replace("\n", "")}\r\n")
+            // Which page may read this reply is decided here, for every route (S51): see httpCrossOriginLines.
+            append(httpCrossOriginLines(httpRequestOrigin(msg.payload), allowedOrigins))
+            append("\r\n")
         }.toByteArray(StandardCharsets.UTF_8)
         // The answer to a HEAD is the head of the answer to a GET, and no body (RFC 9110 section 9.3.2).
         runCatching { msg.respond?.invoke(if (headOnly) head else head + payload) }

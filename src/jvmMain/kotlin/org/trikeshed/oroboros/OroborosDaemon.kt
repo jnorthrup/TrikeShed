@@ -1756,7 +1756,8 @@ object OroborosDaemon {
         // ── BrainClient decomposition as LCNC: credential.enter → prompt.chat →
         //    result.confirm. CouchKeyStore backs the credential persistence;
         //    the chatFn uses the daemon's HTX client (200/non-200 patchpoints).
-        val couchKeyStore = couchKeyStore(couchDb, keyMux)
+        val credentials = credentialStore(Files.resolvePath(oroborosDir, "private"), couchDb, keyMux)
+        val couchKeyStore = credentials.keys
         // ModelMux for the mux.* LCNC nodes: built from the brain's full
         // provider ROSTER (the static table, un-gated) over the daemon's
         // shared KeyMux — so the panel reflects every provider this machine
@@ -2531,6 +2532,7 @@ object OroborosDaemon {
                 muxReactor.close()
                 try { htxElement.close() } catch (_: Exception) {}
                 try { torrentElement.close() } catch (_: Exception) {}
+                runCatching { credentials.close() }
                 runCatching { couchStorage.close() }
                 try { nioSupervisor.close() } catch (_: Exception) {}
             }
@@ -2862,29 +2864,50 @@ object OroborosDaemon {
         )
     }
 
-    private suspend fun couchKeyStore(couchDb: borg.trikeshed.couch.Couch, keyMux: borg.trikeshed.agent.keymux.KeyMux): borg.trikeshed.agent.keymux.CouchKeyStore {
-        val couchKeyStore = borg.trikeshed.agent.keymux.CouchKeyStore(couchDb)
-        // Seed CouchKeyStore from the daemon's KeyMux so the prefill
-        // dropdown resolves real keys from env/hermes/harness stores.
+    /**
+     * The daemon's provider keys: a database of their own in [privatePath] (files this user alone can read) that no route serves.
+     * Until S65 they were `credential:*` documents of the primary Couch, and `/<db>/_all_docs`, `/api/rete/facts`, `/api/lcnc/facts`
+     * and `/api/facts/rdf` answered every one of them with its key. Such a document an earlier daemon left in [publicDb] is moved
+     * here and deleted there (its old revisions stay in that database's append-only CAS; a key that was ever served is worth rotating).
+     * Then the key [keyMux] resolves for each provider of the roster is stored, so the prefill dropdown resolves real keys from the
+     * env, hermes and harness stores.
+     */
+    internal suspend fun credentialStore(
+        privatePath: String,
+        publicDb: borg.trikeshed.couch.Couch,
+        keyMux: borg.trikeshed.agent.keymux.KeyMux,
+    ): borg.trikeshed.lcnc.HeadhunterCredentials {
+        java.nio.file.Files.createDirectories(
+            java.nio.file.Path.of(privatePath),
+            java.nio.file.attribute.PosixFilePermissions.asFileAttribute(java.nio.file.attribute.PosixFilePermissions.fromString("rwx------")),
+        )
+        val credentials = withContext(borg.trikeshed.userspace.nio.file.spi.fileIoContext) {
+            borg.trikeshed.lcnc.HeadhunterCredentials.open(privatePath, "$privatePath/credentials.cas", "$privatePath/credentials.wal")
+        }
+        val keys = credentials.keys
+        for (row in publicDb.allDocs(prefix = "credential:", includeDocs = true)["rows"] as List<*>) {
+            val doc = (row as Map<*, *>)["doc"] as? Map<*, *> ?: continue
+            val id = doc["_id"] as String
+            val provider = doc["provider"] as? String ?: id.removePrefix("credential:")
+            val key = doc["key"] as? String
+            if (!key.isNullOrBlank() && keys.readCredential(provider) == null) {
+                keys.storeCredential(provider, key, doc["base_url"] as? String ?: "", doc["api_type"] as? String ?: "openai")
+            }
+            publicDb.delete(id, doc["_rev"] as String)
+        }
         runCatching {
             for (i in 0 until borg.trikeshed.agent.keymux.HarnessRegistry.providers.size) {
                 val p = borg.trikeshed.agent.keymux.HarnessRegistry.providers[i]
-                val k = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                    keyMux.get("llm.${p.id}.key")
-                }
-                val u = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                    keyMux.get("llm.${p.id}.base_url")
-                }
+                val k = withContext(Dispatchers.IO) { keyMux.get("llm.${p.id}.key") }
+                val u = withContext(Dispatchers.IO) { keyMux.get("llm.${p.id}.base_url") }
                 if (!k.isNullOrBlank()) {
-                    couchKeyStore.storeCredential(
-                        p.id, k,
-                        u ?: p.defaultBaseUrl ?: "",
-                        "openai",
-                    )
+                    val baseUrl = u ?: p.defaultBaseUrl ?: ""
+                    val stored = keys.readCredential(p.id)
+                    if (stored?.get("key") != k || stored?.get("base_url") != baseUrl) keys.storeCredential(p.id, k, baseUrl, "openai")
                 }
             }
         }
-        return couchKeyStore
+        return credentials
     }
 
     private fun memoryStore(
