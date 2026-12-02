@@ -297,11 +297,22 @@ class SqlParser(private val cs: CharSeries) {
         if (!seen) {
             cs.pos = start; return null
         }
+        // An exponent needs a digit (`1e3`, `1.5E-2`); an `e` with none after it is not the number's, as before.
+        var exponent = false
+        if (cs.pos < cs.limit && (cs[cs.pos] == 'e' || cs[cs.pos] == 'E')) {
+            var at = cs.pos + 1
+            if (at < cs.limit && (cs[at] == '+' || cs[at] == '-')) at++
+            if (at < cs.limit && cs[at].isDigit()) {
+                while (at < cs.limit && cs[at].isDigit()) at++
+                cs.pos = at
+                exponent = true
+            }
+        }
         val slice: Series<Char> = cs[start until cs.pos]
 
-        // An integer that fits a Long stays one; a fraction, or an integer past a Long, is a Double with its canonical lexeme in
-        // the text (as PostgreSQL reads the latter as a numeric): it is never wrapped.
-        val whole = if (fraction) null else slice.parseLongOrNull()
+        // An integer that fits a Long stays one; a fraction, an exponent, or an integer past a Long, is a Double (with its canonical
+        // lexeme in the text when it is a plain decimal, as PostgreSQL reads a numeric): it is never wrapped.
+        val whole = if (fraction || exponent) null else slice.parseLongOrNull()
         val num: Number = whole ?: slice.parseDoubleOrNull() ?: return null.also { cs.pos = start }
         val value = if (num is Long && num in Int.MIN_VALUE..Int.MAX_VALUE) num.toInt() else num
         return NumericLiteral(value, if (num is Double) numberText(slice) else null)

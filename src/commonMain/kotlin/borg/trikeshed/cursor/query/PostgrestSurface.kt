@@ -152,6 +152,7 @@ class PostgrestSurface(
             e is UndefinedTable -> PostgrestError(404, "42P01", message)
             e is SparqlError -> PostgrestError(400, "42601", message)
             message.startsWith("invalid input syntax for type") -> PostgrestError(400, "22P02", message)
+            message.startsWith("bigint out of range") -> PostgrestError(400, "22003", message)
             message.startsWith("column \"") && "does not exist" in message ->
                 PostgrestError(400, "42703", message.substringBefore(" among "))
             message.startsWith("column reference \"") -> PostgrestError(400, "42702", message)
