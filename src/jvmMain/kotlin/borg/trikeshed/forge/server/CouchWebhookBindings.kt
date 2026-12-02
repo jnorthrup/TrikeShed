@@ -1,6 +1,6 @@
 package borg.trikeshed.forge.server
 
-import borg.trikeshed.parse.reify
+import borg.trikeshed.parse.reifyStrict
 import borg.trikeshed.parse.jsonOf
 
 import borg.trikeshed.couch.CouchStore
@@ -52,7 +52,7 @@ fun lcncHookIntake(
         val node = target ?: return@runCatching mapOf("status" to "no-such-node")
         val runner = runners[node.type]
             ?: return@runCatching mapOf("status" to "no-runner", "type" to node.type)
-        val payload = runCatching { reify(e.body) }.getOrElse { e.body }
+        val payload = runCatching { reifyStrict(e.body) }.getOrElse { e.body }
         val outputs = runner.run(node, mapOf(e.port to payload))
         mapOf(
             "status" to "ran",

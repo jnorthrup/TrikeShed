@@ -3,6 +3,7 @@ package borg.trikeshed.export
 import borg.trikeshed.lib.*
 import borg.trikeshed.parse.jsonOf
 import borg.trikeshed.parse.reify
+import borg.trikeshed.parse.reifyStrict
 import kotlin.math.abs
 
 /**
@@ -75,8 +76,11 @@ class AgentExport(
 
     /** One A2A JSON-RPC request document in, one response document out. */
     suspend fun a2a(request: String): String {
-        val document = runCatching { reify(request) }.getOrNull() as? Map<*, *>
-            ?: return failure(null, -32700, "the request is not a JSON object")
+        // JSON-RPC 2.0: text that is not JSON is -32700 (Parse error); JSON that is not a request object is -32600 (Invalid Request). Batches are not offered.
+        val read = runCatching { reifyStrict(request) }
+        if (read.isFailure) return failure(null, -32700, "the request is not JSON: ${read.exceptionOrNull()?.message}")
+        val document = read.getOrNull() as? Map<*, *>
+            ?: return failure(null, -32600, "the request is not a JSON object")
         val id = when (val raw = document["id"]) {
             is String -> raw
             is Number -> raw.toDouble().takeIf { it % 1.0 == 0.0 && abs(it) <= 9.007199254740991E15 }?.toLong()

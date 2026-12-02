@@ -1,6 +1,7 @@
 package borg.trikeshed.lcnc
 
 import borg.trikeshed.parse.reify
+import borg.trikeshed.parse.reifyStrict
 import borg.trikeshed.parse.jsonOf
 
 import borg.trikeshed.lib.*
@@ -116,7 +117,9 @@ object LcncProgramConfix {
 
     /** Tolerant of the shapes JSON parsing actually produces (Double vs Int, missing optional fields). */
     fun fromJson(name: String, json: String): LcncProgram {
-        val parsed = reify(json) as? Map<*, *> ?: error("not a program document: $name")
+        // Whole or not at all: the lenient reader loads a document that stops after any element as a program with the elements before it.
+        val parsed = (try { reifyStrict(json) } catch (e: Exception) { throw IllegalArgumentException("not a program document: $name: ${e.message}", e) }) as? Map<*, *>
+            ?: error("not a program document: $name")
         val nodes = childList(parsed["nodes"], "$name.nodes").mapIndexed { index, raw -> nodeFrom(raw, "$name.nodes[$index]") }
         // A malformed cable is CORRUPT DATA, not an absent one. Dropping it silently
         // meant a document could execute with wires the author wrote and the engine
