@@ -43,8 +43,8 @@ class ByteBufferDifferentialTest {
         fun bytes(n: Int) = ByteArray(n) { random.nextInt(256).toByte() }
         val other = pool[random.nextInt(pool.size)]
         return when (random.nextInt(58)) {
-            0, 1 -> index().let { p -> Op("position($p)", ours = { it.position(p) }, jdk = { it.position(p) }) }
-            2, 3 -> index().let { l -> Op("limit($l)", ours = { it.limit(l) }, jdk = { it.limit(l) }) }
+            0, 1 -> index().let { p -> Op("position(p)", ours = { it.position(p) }, jdk = { it.position(p) }) }
+            2, 3 -> index().let { l -> Op("limit(l)", ours = { it.limit(l) }, jdk = { it.limit(l) }) }
             4 -> Op("mark()", ours = { it.mark() }, jdk = { it.mark() })
             5 -> Op("reset()", ours = { it.reset() }, jdk = { it.reset() })
             6 -> Op("clear()", ours = { it.clear() }, jdk = { it.clear() })
@@ -83,7 +83,7 @@ class ByteBufferDifferentialTest {
             48 -> index().let { i -> random.nextInt().let { v -> Op("putInt(i, v)", ours = { it.putInt(i, v) }, jdk = { it.putInt(i, v) }) } }
             49 -> index().let { i -> random.nextLong().let { v -> Op("putLong(i, v)", ours = { it.putLong(i, v) }, jdk = { it.putLong(i, v) }) } }
             50 -> index().let { i -> random.nextInt().toShort().let { v -> Op("putShort(i, v)", ours = { it.putShort(i, v) }, jdk = { it.putShort(i, v) }) } }
-            51 -> random.nextBoolean().let { big -> Op("order($big)", ours = { it.order(if (big) ByteOrder.BIG_ENDIAN else ByteOrder.LITTLE_ENDIAN) }, jdk = { it.order(if (big) JdkOrder.BIG_ENDIAN else JdkOrder.LITTLE_ENDIAN) }) }
+            51 -> random.nextBoolean().let { big -> Op("order(big)", ours = { it.order(if (big) ByteOrder.BIG_ENDIAN else ByteOrder.LITTLE_ENDIAN) }, jdk = { it.order(if (big) JdkOrder.BIG_ENDIAN else JdkOrder.LITTLE_ENDIAN) }) }
             52 -> Op("duplicate()", derives = true, ours = { it.duplicate().order(ByteOrder.BIG_ENDIAN) }, jdk = { it.duplicate().order(JdkOrder.BIG_ENDIAN) })
             53 -> Op("slice()", derives = true, ours = { it.slice().order(ByteOrder.BIG_ENDIAN) }, jdk = { it.slice().order(JdkOrder.BIG_ENDIAN) })
             54 -> Op("asReadOnlyBuffer()", derives = true, ours = { it.asReadOnlyBuffer().order(ByteOrder.BIG_ENDIAN) }, jdk = { it.asReadOnlyBuffer().order(JdkOrder.BIG_ENDIAN) })
@@ -136,7 +136,7 @@ class ByteBufferDifferentialTest {
                     else -> differ(pool, oursArray, jdkArray)?.let { "after it, $it" }
                 }
                 if (problem != null) {
-                    kinds.getOrPut(op.name.substringBefore('(') + "(" + op.name.substringAfter('(').let { if (it.length > 12) "..." else it }) { ArrayList() }.add("$where: $problem")
+                    kinds.getOrPut(op.name) { ArrayList() }.add("$where: $problem")
                     break
                 }
                 if (op.derives && o !== Threw && pool.size < 6) pool += Twin(oursResult as ByteBuffer, jdkResult as Jdk)

@@ -44,9 +44,10 @@ public open class ByteBuffer protected constructor(
         return base + index
     }
 
+    /** An absolute access of [size] bytes at [index] lies below the limit, as java.nio bounds it; the capacity is only the most the limit can be. */
     private fun requireIndex(index: Int, size: Int = 1) {
         require(index >= 0) { "index must be non-negative" }
-        require(index + size <= capacity) { "index out of bounds" }
+        require(size >= 0 && index <= limit0 - size) { "index out of bounds" }
     }
 
     private fun requireReadable(count: Int) {
@@ -74,13 +75,17 @@ public open class ByteBuffer protected constructor(
         backing[absoluteIndex(index)] = value
     }
 
-    /** NIO get by int index. */
-    override protected fun nioGet(index: Int): Byte = backing[absoluteIndex(index)]
+    /** NIO get by int index: below the limit, as java.nio bounds it. The MetaSeries view above is the whole capacity. */
+    override protected fun nioGet(index: Int): Byte {
+        require(index in 0 until limit0) { "index out of bounds: $index" }
+        return backing[base + index]
+    }
 
-    /** NIO put by int index. */
+    /** NIO put by int index: below the limit. */
     override protected fun nioPut(index: Int, value: Byte) {
         requireWritable()
-        backing[absoluteIndex(index)] = value
+        require(index in 0 until limit0) { "index out of bounds: $index" }
+        backing[base + index] = value
     }
 
     // ── Array access ───────────────────────────────────────────────
@@ -149,7 +154,7 @@ public open class ByteBuffer protected constructor(
 
     public fun put(index: Int, src: ByteBuffer, srcOffset: Int, length: Int): ByteBuffer {
         requireWritable()
-        require(srcOffset >= 0 && length >= 0 && srcOffset + length <= src.capacity) { "source out of bounds" }
+        require(srcOffset >= 0 && length >= 0 && srcOffset <= src.limit() - length) { "source out of bounds" }
         requireIndex(index, length)
         src.backing.copyInto(backing, destinationOffset = absoluteStart(index, length), startIndex = src.base + srcOffset, endIndex = src.base + srcOffset + length)
         return this
