@@ -600,7 +600,7 @@ object SubVmLegos {
             // thrown from inside a guest script where the cause is invisible.
             throw IllegalStateException(
                 "vm lego '${node.id}': guest module '$module' is not installed. " +
-                    "Run: ./gradlew -p utils/subvm install${module.replaceFirstChar { it.uppercase() }}" +
+                    "Run: ./gradlew -p utils/subvm ${borg.trikeshed.graal.subvm.GuestModules.installTask(module)}" +
                     (borg.trikeshed.graal.subvm.GuestModules.root()?.let { " (modules root: $it)" }
                         ?: " (no utils/subvm directory found from ${System.getProperty("user.dir")})"),
             )
