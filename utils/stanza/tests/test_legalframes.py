@@ -380,5 +380,33 @@ class DurationTests(unittest.TestCase):
                                            word(4, '.', '.', 'PUNCT', '.', 2, 'punct', 14)]), [])
 
 
+class FramesOfTests(unittest.TestCase):
+    """One sentence the rules raise on is refused and listed; every other sentence is framed as it would have been alone."""
+
+    def records(self):
+        first = sentence(HOLD, HOLD_WORDS)
+        broken = {'index': 1, 'section': 'II', 'u16Begin': 40, 'u16End': 52, 'quote': 'A broken one', 'begin': 40, 'end': 52}
+        return first, broken, dict(first, index=2)
+
+    def test_a_sentence_that_raises_is_refused_whole_and_the_others_are_framed_as_before(self):
+        first, broken, third = self.records()
+        framed, refused = fr.frames_of([first, broken, third], HOLD)
+        self.assertEqual(framed, fr.frames(first, HOLD) + fr.frames(third, HOLD))
+        self.assertTrue(any(f['sentence'] == 2 for f in framed), 'the sentence after the refused one has its frames')
+        self.assertEqual(refused, [{'sentence': 1, 'section': 'II', 'u16Begin': 40, 'u16End': 52, 'quote': 'A broken one',
+                                    'error': "KeyError: 'words'"}])
+
+    def test_where_nothing_raises_the_frames_are_the_ones_of_each_sentence_in_order(self):
+        first, _, third = self.records()
+        self.assertEqual(fr.frames_of([first, third], HOLD), (fr.frames(first, HOLD) + fr.frames(third, HOLD), []))
+
+    def test_a_sentence_that_reads_a_refused_neighbour_is_refused_with_the_reason(self):
+        first, broken, _ = self.records()
+        alias = dict(first, index=2, quote='(“Coinbase,” “we,” “us,” and “our”). This applies.')
+        framed, refused = fr.frames_of([broken, alias], HOLD)
+        self.assertEqual(framed, [])
+        self.assertEqual([(r['sentence'], r['error']) for r in refused], [(1, "KeyError: 'words'"), (2, "KeyError: 'words'")])
+
+
 if __name__ == '__main__':
     unittest.main()

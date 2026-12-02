@@ -69,22 +69,18 @@ def main():
         rec = cached_parse(cache, src['id'], sha(src['text']))
         source = {k: v for k, v in src.items() if k != 'text'}
         source['textSha256'] = rec['source']['textSha256']
-        fs, prev = [], None
-        for s in rec['sentences']:
-            fs.extend(fr.leading_alias(s, prev, text))
-            fs.extend(fr.frames(s, text))
-            prev = s
-        loaded.append((source, text, rec, fs))
+        fs, refused = fr.frames_of(rec['sentences'], text)
+        loaded.append((source, text, rec, fs, refused))
 
     sumo = load_sumo(sumo_root, cache)
     lex = Lexicon(maps, nltk_dir)
     typer = Typer(sumo, lex)
     definitions = Definitions()
-    for source, _, _, fs in loaded:
+    for source, _, _, fs, _ in loaded:
         definitions.add(source, fs)
 
     all_ops, logic_rows, mask_rows, per_source = [], [], [], []
-    for source, text, rec, fs in loaded:
+    for source, text, rec, fs, refused in loaded:
         ctx = Context(fs, definitions)
         u16 = utf16_offsets(text)
         by_sentence = {}
@@ -105,8 +101,10 @@ def main():
             n += len(found)
         per_source.append({'id': source['id'], 'sentences': len(rec['sentences']), 'operators': n,
                            'parties': {k: v['name'] for k, v in sorted(ctx.parties.items())},
-                           'textSha256': source['textSha256']})
-        print(f"{source['id']}: {len(rec['sentences'])} sentences, {n} operators", flush=True)
+                           'textSha256': source['textSha256'],
+                           **({'refused': [r['sentence'] for r in refused]} if refused else {})})
+        print(f"{source['id']}: {len(rec['sentences'])} sentences, {n} operators"
+              + (f", {len(refused)} sentences without frames (refused: see run.py's gaps.json)" if refused else ''), flush=True)
 
     body = '\n'.join(dump(op) for op in all_ops) + '\n'
     with open(os.path.join(out, 'operators.jsonl'), 'w', encoding='utf-8') as f:

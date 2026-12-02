@@ -16,6 +16,7 @@ from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 MEANING = {
+    'refused': 'The frame rules raised on the sentence: it has no frame, and the run went on without it.',
     'bearer-type': 'The bearer of a duty or right does not type as SUMO requires (holdsObligation and holdsRight take a CognitiveAgent).',
     'grantee-type': 'The party granted a right does not type as confersRight requires (arg 2 CognitiveAgent).',
     'assenting-party-type': 'The party who agrees, represents or acknowledges does not type as confersObligation requires.',
@@ -34,7 +35,7 @@ MEANING = {
     'grantee-unexpressed': 'The authorization names an act, not the party authorized.',
     'status-disjoint': 'A copular claim joins two classes SUMO declares disjoint.',
 }
-ORDER = ['bearer-type', 'grantee-type', 'assenting-party-type', 'role-holder-type', 'incoherent-class', 'possessed-type',
+ORDER = ['refused', 'bearer-type', 'grantee-type', 'assenting-party-type', 'role-holder-type', 'incoherent-class', 'possessed-type',
          'relation-gap', 'constitutive-rule', 'event-sense-gap', 'noun-sense-gap', 'act-without-process-class',
          'lexical-gap', 'defined-term-gap', 'status-disjoint', 'event-first-sense-misfit', 'bearer-unexpressed',
          'grantee-unexpressed']
