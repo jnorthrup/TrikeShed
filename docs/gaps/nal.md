@@ -491,7 +491,7 @@ run over 468 rows it was 228 differences, 52 of them a token sent where Hermes s
 that were run hid the rest. N92 was filed "left until a config needs it" without reading who calls the derivation. N90's 46 sites could not be reproduced
 as a count (a single-line scan gives 34 at `8e0a5f720`); its decision "one each" was left for a pass that read the sites' own words, which found eight. Errors of this pass: the commit message of `bbb5fbdc4` says 13 token shapes and 13 x 13 pairs (14 and 14 x 14), `7826b703a` says 41
 sites remain (29 by the scan, 3 direct readers more changed), `1f8dadf5c` says the usage file is rewritten while read (class 60); the rows carry the
-figures the commands printed. Not checked in this pass: N107's rules run (read only), N111's candidate order and N112's differences run (read only), `CcekNodes` and
+figures the commands printed. Not checked in this pass: the commonMain and commonTest changes were compiled and run on the JVM only (no `js` or native task was run; they use common APIs only, `kotlin.time.Instant` and `Clock`, `kotlin.io.encoding.Base64` and `Regex`, and no `String.format`), N107's rules run (read only), N111's candidate order and N112's differences run (read only), `CcekNodes` and
 `BreadcrumbReel` run (N94: read only), the 29 sites kept, the surrogate cuts (N100) and the sixth pass's scans (nothing under `utils/` changed:
 `git diff --stat 8e0a5f720 HEAD -- utils` is empty, so the Python lanes were not re-run).
 
