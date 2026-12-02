@@ -1,5 +1,6 @@
 package borg.trikeshed.forge.server
 
+import borg.trikeshed.job.CasStore
 import borg.trikeshed.job.ContentId
 import borg.trikeshed.graal.ConfixBlackboard
 import borg.trikeshed.lcnc.*
@@ -457,6 +458,33 @@ class CurationIntakeTest {
             release.complete(Unit)
             intake.drain()
         }
+    }
+
+    @Test
+    fun aRefusedProviderDefersScoringAndTheDocumentIsStillRead(): Unit = runBlocking {
+        // No key (or an airgap) must never refuse a document: it is read and joined without judgments, which are asked later by name.
+        val home = Files.createTempDirectory("deferred-scoring").toFile()
+        val nodes = ConstellationNodes(home, ConfixBlackboard.empty(), scope = this, cas = CasStore.inMemory())
+        val events = mutableListOf<String>()
+        val dispatched = mutableListOf<String?>()
+        val scored = mutableListOf<String>()
+        val runners = _m[
+            ConstellationNodes.CURATE j LcncNodeRunner { node, inputs ->
+                events.add("curate"); dispatched.add(node.params["decisionProvider"]); _m["book" j inputs.getValue("text")] },
+            ConstellationNodes.JOIN j LcncNodeRunner { node, _ -> events.add("join"); dispatched.add(node.params["decisionProvider"]); emptyMap() },
+        ]
+        val intake = CurationIntake(Corpus(), { runners }, { nodes }, this, { _, _ -> DecisionProvider.JEV },
+            score = { _, book -> scored.add(book) })
+        try {
+            intake.offer("project", "book.pdf")
+            intake.drain()
+            assertEquals(listOf("curate", "join"), events)
+            assertEquals(listOf<String?>(null, null), dispatched, "the nodes run without a provider once its access was refused")
+            assertEquals(emptyList(), scored)
+            val status = intake.status().getValue("project") as Map<*, *>
+            assertEquals(1, status["curated"]); assertEquals(0, status["failed"]); assertEquals(0, status["pending"])
+            assertTrue((status["note"] as String).contains("book.pdf: scoring deferred: "), "the intake says why: ${status["note"]}")
+        } finally { intake.drain(); nodes.drain() }
     }
 
     @Test
