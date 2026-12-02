@@ -67,7 +67,7 @@ class JvmSocketRingTest {
                 val results = admitted.await()
                 val cqe = (0 until results.a).map { results[it] }.first { it.userData == 0L }
                 assertEquals(0L, cqe.userData)
-                assertEquals(1, cqe.res and 1)
+                assertEquals(UringOp.POLLIN, cqe.res)
                 assertTrue(ring.wait(0).isEmpty(), "a one-shot poll cannot complete twice")
             } finally { ring.drain() }
         }
@@ -100,7 +100,7 @@ class JvmSocketRingTest {
                 val settled = results.await()
                 val byToken = (0 until settled.a).associate { settled[it].userData to settled[it].res }
                 assertEquals(-125, byToken.getValue(0L), "removed poll settles ECANCELED")
-                assertEquals(UringOp.POLLIN, byToken.getValue(1L) and UringOp.POLLIN, "the surviving poll completes on actual data")
+                assertEquals(UringOp.POLLIN, byToken.getValue(1L), "the surviving poll completes on actual data")
                 assertEquals(0, byToken.getValue(2L), "POLL_REMOVE itself completes successfully")
                 assertTrue(ring.wait(0).isEmpty(), "every token accounted for exactly once")
             } finally { peer.shutdownOutput(); ring.drain() }
@@ -126,7 +126,7 @@ class JvmSocketRingTest {
                 draining.await()
                 val completion = pending.await()[0]
                 assertEquals(7L, completion.userData)
-                assertEquals(UringOp.POLLIN, completion.res and UringOp.POLLIN)
+                assertEquals(UringOp.POLLIN, completion.res)
                 assertTrue(FileImpl(fd).isOpen(), "the caller owns the socket after ring drain")
                 assertTrue(backend.reapCompletions(0).isEmpty(), "the readiness settles once")
                 // A separate ring may use the same live descriptor after the first ring joins and closes.
@@ -169,7 +169,7 @@ class JvmSocketRingTest {
                 assertFalse(second.isCompleted, "cancelling one request must not drain the ring")
                 assertEquals(UringCompletion(21, -2, 0), cancel(17, 21), "a settled token cannot complete again")
                 peer.write(java.nio.ByteBuffer.wrap(byteArrayOf(7)))
-                assertEquals(UringOp.POLLIN, second.await()[0].res and UringOp.POLLIN)
+                assertEquals(UringOp.POLLIN, second.await()[0].res)
                 assertEquals(UringCompletion(22, -2, 0), cancel(18, 22), "readiness already won the cancellation race")
                 assertTrue(ring.peek().isEmpty())
                 assertTrue(FileImpl(fd).isOpen())
@@ -215,7 +215,8 @@ class JvmSocketRingTest {
                 peer.write(java.nio.ByteBuffer.wrap(byteArrayOf(42)))
                 val next = JvmUserspaceChannelBackend()
                 try {
-                    assertEquals(UringOp.POLLIN, next.execute(UringOp.Companion.Submissions.pollAdd(fd, UringOp.POLLIN, 23)) and UringOp.POLLIN)
+                    assertTrue(next.submitBatch(listOf(UringOp.Companion.Submissions.pollAdd(fd, UringOp.POLLIN, 23))).isEmpty())
+                    assertEquals(listOf(SelectionResult(UringOp.POLLIN, 23)), next.reapCompletions(1, 10_000_000_000L))
                     val received = ByteBuffer(1)
                     assertEquals(1, next.execute(UringSubmission(UringOp.READ, fd, 0, 1, -1, buffer = received)))
                     assertEquals(42, received.get(0).toInt())
