@@ -319,4 +319,127 @@ class CryptoDifferentialTest {
             assertFalse(RS256.verify(public, byteArrayOf(1), foreign), "$label another key's signature")
         }
     }
+
+    private fun jdkEcdsaVerifies(publicKey: java.security.PublicKey, digest: ByteArray, signature: ByteArray): Boolean =
+        try { Signature.getInstance("NONEwithECDSA").also { it.initVerify(publicKey); it.update(digest) }.verify(signature) } catch (_: java.security.SignatureException) { false }
+
+    private fun derInteger(v: BigInteger): ByteArray = v.toByteArray().let { byteArrayOf(2, it.size.toByte()) + it }
+
+    private fun derSignature(r: BigInteger, s: BigInteger): ByteArray = (derInteger(r) + derInteger(s)).let { byteArrayOf(0x30, it.size.toByte()) + it }
+
+    /**
+     * What a random digest and a random signature never reach. A signature whose s is not below n is refused though s - n is the s of a valid one: with
+     * r = x(kG) mod n and the digest e = k - r d mod n, the pair (r, 1) is valid (u1 = e, u2 = r, e G + r Q = k G), and (r, n + 1) is the same signature
+     * written a second way. And a digest of n or more (one in 2^32 for a random one under P-256) verifies as the JDK's signature of it does; the subtraction
+     * of n before the product is not what makes it so, so this part pins the answer and no line: `Montgomery.mul(a, b)` is right for an `a` below R when `b`
+     * is below n (the sum before its last step is below 2n, and the last step subtracts n once), and with the line removed 400 digests per curve from the
+     * whole zone [n, 2^bits) verified alike.
+     */
+    @Test
+    fun ecdsaReadsADigestPastNLikeTheJdkAndRefusesAnSThatIsNotBelowN() {
+        val random = Random(20261209)
+        for ((curve, jdkName, size) in listOf(Triple(WeierstrassCurve.P256, "secp256r1", 32), Triple(WeierstrassCurve.P384, "secp384r1", 48))) {
+            val n = ecParameters(jdkName).order
+            val pair = KeyPairGenerator.getInstance("EC").also { it.initialize(ECGenParameterSpec(jdkName)) }.generateKeyPair()
+            val d = (pair.private as java.security.interfaces.ECPrivateKey).s
+            val q = uncompressed((pair.public as ECPublicKey).w, size)
+            for ((label, digest) in listOf("all ones" to ByteArray(size) { -1 }, "n - 1" to fixed(n - BigInteger.ONE, size), "n" to fixed(n, size), "n + 1" to fixed(n + BigInteger.ONE, size))) {
+                val signature = Signature.getInstance("NONEwithECDSA").also { it.initSign(pair.private); it.update(digest) }.sign()
+                assertTrue(curve.verify(q, digest, signature), "$jdkName a digest of $label")
+            }
+            repeat(3) { round ->
+                val k = BigInteger(1, random.nextBytes(size)).mod(n - BigInteger.ONE) + BigInteger.ONE
+                val r = BigInteger(1, curve.publicKey(fixed(k, size)).copyOfRange(1, 1 + size)).mod(n)
+                val digest = fixed((k - r * d).mod(n), size)
+                val label = "$jdkName round $round"
+                assertTrue(jdkEcdsaVerifies(pair.public, digest, derSignature(r, BigInteger.ONE)), "$label: the JDK takes (r, 1)")
+                assertTrue(curve.verify(q, digest, fixed(r, size), fixed(BigInteger.ONE, size)), "$label: (r, 1)")
+                for ((what, s) in listOf("n" to n, "n + 1" to n + BigInteger.ONE)) {
+                    assertFalse(jdkEcdsaVerifies(pair.public, digest, derSignature(r, s)), "$label: the JDK refuses s = $what")
+                    assertFalse(curve.verify(q, digest, fixed(r, size), fixed(s, size)), "$label: s = $what")
+                    assertFalse(curve.verify(q, digest, derSignature(r, s)), "$label: s = $what in DER")
+                }
+            }
+        }
+    }
+
+    /**
+     * verify_strict refuses an R of small order and a key of small order, each by itself, though the plain equation [S]B = R + [k]A holds for both. In the first
+     * signature R is the identity and S = k a mod L, under a key [a]B; in the second the key is the identity, R = [a]B and S = a mod L, for any message. Neither
+     * was made by signing, and a verifier that checks the equation and no more takes both.
+     */
+    @Test
+    fun ed25519RefusesASmallOrderRAndASmallOrderKeyEachByItself() {
+        val random = Random(20261210)
+        val identity = ByteArray(32).also { it[0] = 1 }
+        repeat(4) { round ->
+            val seed = random.nextBytes(32)
+            val message = random.nextBytes(round * 17)
+            val publicKey = Ed25519.publicKey(seed)
+            val scalar = Ed25519.secretScalar(Sha512Pure.digest(seed))
+            val k = Ed25519.reduce(Sha512Pure.digest(identity, publicKey, message))
+            assertFalse(Ed25519.verify(publicKey, message, identity + Ed25519.mulAdd(k, scalar, ByteArray(32))), "round $round: R of small order")
+            val other = random.nextBytes(32)
+            val otherScalar = Ed25519.secretScalar(Sha512Pure.digest(other))
+            assertFalse(Ed25519.verify(identity, message, Ed25519.publicKey(other) + Ed25519.mulAdd(otherScalar, ByteArray(32).also { it[0] = 1 }, ByteArray(32))), "round $round: a key of small order")
+        }
+    }
+
+    /**
+     * A signature that is one of the key's, on an encoding wrong in one byte: it is made by hand, with the private exponent, because a flipped bit of a signature
+     * garbles the whole encoding and never reaches the byte a check is for. PKCS#1 v1.5: every position of the encoding of a message, one at a time; PSS: a separator
+     * that is not 0x01 and a padding byte that is not zero, the hash in it the right one. And a key too small to hold the encoding of a hash answers false, not an exception.
+     */
+    @Test
+    fun rsaRefusesAnEncodingWrongInOneByteAndAKeyTooSmallToHoldOne() {
+        val random = Random(20261211)
+        val pair = KeyPairGenerator.getInstance("RSA").also { it.initialize(RSAKeyGenParameterSpec(2048, BigInteger.valueOf(65537))) }.generateKeyPair()
+        val jdkPublic = pair.public as JdkRsaPublicKey
+        val jdkPrivate = pair.private as java.security.interfaces.RSAPrivateKey
+        val public = RSAPublicKey(stripSign(jdkPublic.modulus.toByteArray()), stripSign(jdkPublic.publicExponent.toByteArray()))
+        val hash: (ByteArray) -> ByteArray = { Sha256Pure.digest(it) }
+        val emLen = 256
+        fun sign(em: ByteArray): ByteArray = fixed(BigInteger(1, em).modPow(jdkPrivate.privateExponent, jdkPrivate.modulus), emLen)
+        fun jdkPkcs1Verifies(message: ByteArray, signature: ByteArray) =
+            try { Signature.getInstance("SHA256withRSA").also { it.initVerify(pair.public); it.update(message) }.verify(signature) } catch (_: java.security.SignatureException) { false }
+        fun jdkPssVerifies(message: ByteArray, signature: ByteArray) = try {
+            Signature.getInstance("RSASSA-PSS").also { it.setParameter(PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32, 1)); it.initVerify(pair.public); it.update(message) }.verify(signature)
+        } catch (_: java.security.SignatureException) { false }
+        repeat(3) { round ->
+            val message = random.nextBytes(round * 29)
+            val label = "round $round"
+            // PKCS#1 v1.5: 0x00 0x01 FF.. 0x00 DigestInfo digest; the 19 bytes of DigestInfo and the 32 of the digest end the encoding
+            val encoding = RS256.emsa(message, emLen)
+            assertTrue(RS256.verify(public, message, sign(encoding)), "$label: the encoding, signed by hand")
+            for (at in listOf(0, 1, 2, 100, emLen - 52, emLen - 51, emLen - 40, emLen - 32, emLen - 1)) {
+                val wrong = sign(encoding.copyOf().also { it[at] = (it[at].toInt() xor 1).toByte() })
+                assertFalse(jdkPkcs1Verifies(message, wrong), "$label: the JDK refuses byte $at wrong")
+                assertFalse(RS256.verify(public, message, wrong), "$label: byte $at of the encoding wrong")
+            }
+            // PSS: DB = PS | separator | salt, masked with MGF1(H), the top bit cleared (emBits = 2047), then H and the trailer 0xbc
+            val salt = random.nextBytes(32)
+            val h = hash(ByteArray(8) + hash(message) + salt)
+            fun pss(separator: Int, paddingAt: Int): ByteArray {
+                val db = ByteArray(emLen - 32 - 1)
+                db[db.size - 32 - 1] = separator.toByte()
+                if (paddingAt >= 0) db[paddingAt] = 0x5a
+                salt.copyInto(db, db.size - 32)
+                val mask = RSASSA_PSS.mgf1(hash, h, db.size)
+                val masked = ByteArray(db.size) { (db[it].toInt() xor mask[it].toInt()).toByte() }
+                masked[0] = (masked[0].toInt() and 0x7f).toByte()
+                return sign(masked + h + byteArrayOf(0xbc.toByte()))
+            }
+            val wellFormed = pss(1, -1)
+            assertTrue(jdkPssVerifies(message, wellFormed), "$label: the JDK takes the PSS signature made by hand")
+            assertTrue(RSASSA_PSS.verify(public, hash, message, wellFormed), "$label: the PSS signature made by hand")
+            for ((what, wrong) in listOf("a separator of 0x00" to pss(0, -1), "a separator of 0x02" to pss(2, -1), "a padding byte that is not zero, first" to pss(1, 1), "a padding byte that is not zero, last" to pss(1, emLen - 32 - 1 - 32 - 2))) {
+                assertFalse(jdkPssVerifies(message, wrong), "$label: the JDK refuses $what")
+                assertFalse(RSASSA_PSS.verify(public, hash, message, wrong), "$label: $what")
+            }
+        }
+        // a key of 256 bits cannot hold the 62 bytes of the encoding of a SHA-256 digest: false for a signature below the modulus, and no exception
+        val tiny = BigInteger.probablePrime(128, java.util.Random(7)) * BigInteger.probablePrime(128, java.util.Random(8))
+        val tinyKey = RSAPublicKey(stripSign(tiny.toByteArray()), byteArrayOf(1, 0, 1))
+        repeat(3) { assertFalse(RS256.verify(tinyKey, random.nextBytes(8), fixed(BigInteger(1, random.nextBytes(31)), 32)), "a key of 256 bits") }
+    }
 }
