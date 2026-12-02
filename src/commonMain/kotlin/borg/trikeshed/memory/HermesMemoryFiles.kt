@@ -24,6 +24,9 @@ import borg.trikeshed.narsese.SemanticSignal
  *     and recorded as THE snapshot for the session. Mid-session belief changes
  *     hit the bag+WAL only — the file (and the prompt prefix built from it)
  *     stays frozen until next session.
+ *
+ * A render replaces the file, so [renderTo] first ingests what the file holds that the last render
+ * did not (after step 1 that adds no evidence: the bag counts the same observation once): an edit is never written over unread.
  */
 class HermesMemoryFiles(
     private val bag: BeliefBagElement,
@@ -78,8 +81,9 @@ class HermesMemoryFiles(
         return deltas
     }
 
-    /** Render the bag's top-k into the file; returns the frozen-snapshot identity. */
-    fun renderTo(fileName: String = "MEMORY.md", cap: Int = BeliefRender.MEMORY_CAP, k: Int = 64): RenderedMemory {
+    /** Render the bag's top-k into the file; returns the frozen-snapshot identity. What the file holds that the last render did not is ingested first, so the write replaces nothing unread. */
+    suspend fun renderTo(fileName: String = "MEMORY.md", cap: Int = BeliefRender.MEMORY_CAP, k: Int = 64): RenderedMemory {
+        ingestUserEdits(fileName)
         val rendered = BeliefRender.render(bag.recallTop(k), gloss = { s -> glossTable[s.angular] }, cap = cap)
         memoriesDir.mkdirs()
         memoriesDir.resolve(fileName).writeText(rendered.text)
