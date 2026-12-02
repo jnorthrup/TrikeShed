@@ -1756,8 +1756,9 @@ object OroborosDaemon {
         // ── BrainClient decomposition as LCNC: credential.enter → prompt.chat →
         //    result.confirm. CouchKeyStore backs the credential persistence;
         //    the chatFn uses the daemon's HTX client (200/non-200 patchpoints).
-        val credentials = credentialStore(Files.resolvePath(oroborosDir, "private"), couchDb, keyMux)
-        val couchKeyStore = credentials.keys
+        val credentials = runCatching { credentialStore(Files.resolvePath(oroborosDir, "private"), couchDb, keyMux) }
+            .onFailure { HostSystem.err("[OROBOROS] credential store unavailable, so no provider key is stored: ${it.message}") }.getOrNull()
+        val couchKeyStore = credentials?.keys
         // Nothing listens yet: from here the primary Couch shows no credential, whatever an older daemon's log still holds (S65).
         couchDb.hidden = ::isCredentialId
         // ModelMux for the mux.* LCNC nodes: built from the brain's full
@@ -2534,7 +2535,7 @@ object OroborosDaemon {
                 muxReactor.close()
                 try { htxElement.close() } catch (_: Exception) {}
                 try { torrentElement.close() } catch (_: Exception) {}
-                runCatching { credentials.close() }
+                runCatching { credentials?.close() }
                 runCatching { couchStorage.close() }
                 try { nioSupervisor.close() } catch (_: Exception) {}
             }

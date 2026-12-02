@@ -83,7 +83,7 @@ class JvmLitebikeStreamTest {
         }
     }
 
-    private fun get(path: String) = "GET $path HTTP/1.1\r\nHost: x\r\n\r\n"
+    private fun get(path: String) = "GET $path HTTP/1.1\r\nHost: localhost\r\n\r\n"
 
     @Test fun aStreamRouteLearnsThatItsClientLeft(): Unit = serving { port ->
         withContext(Dispatchers.IO) {

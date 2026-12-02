@@ -112,6 +112,7 @@ fun httpOriginAllowed(head: String, allowed: String?): Boolean {
 }
 
 private val ORIGIN_NAME = "origin".encodeToByteArray()
+private val HOST_NAME = "host".encodeToByteArray()
 private const val SP = ' '.code.toByte()
 private const val TAB = '\t'.code.toByte()
 
@@ -119,17 +120,20 @@ private const val TAB = '\t'.code.toByte()
  * The `Origin` the request in [request] names (a head, or a whole request: a line in its body is not read), or null when it names none.
  * The head is scanned in place, so the usual request, from no other site, costs no allocation.
  */
-fun httpRequestOrigin(request: ByteArray): String? {
+fun httpRequestOrigin(request: ByteArray): String? = httpHeader(request, ORIGIN_NAME)
+
+/** The value of the header [name] (lower case) in the head of [request], or null. */
+private fun httpHeader(request: ByteArray, name: ByteArray): String? {
     val boundary = indexOfHeaderBoundary(request, request.size)
     val end = if (boundary < 0) request.size else boundary
     var line = 0
     while (line < end) {
         var next = line
         while (next < end && request[next] != LF) next++
-        if (next - line > ORIGIN_NAME.size && request[line + ORIGIN_NAME.size] == ':'.code.toByte() &&
-            ORIGIN_NAME.indices.all { (request[line + it].toInt() or 0x20).toByte() == ORIGIN_NAME[it] }
+        if (next - line > name.size && request[line + name.size] == ':'.code.toByte() &&
+            name.indices.all { (request[line + it].toInt() or 0x20).toByte() == name[it] }
         ) {
-            var from = line + ORIGIN_NAME.size + 1
+            var from = line + name.size + 1
             var to = if (request[next - 1] == CR) next - 1 else next
             while (from < to && (request[from] == SP || request[from] == TAB)) from++
             while (to > from && (request[to - 1] == SP || request[to - 1] == TAB)) to--
@@ -138,6 +142,24 @@ fun httpRequestOrigin(request: ByteArray): String? {
         line = next + 1
     }
     return null
+}
+
+/** The host of an authority (`host`, `host:port`, `[v6]:port`): the part a name server is asked about. */
+private fun authorityHost(authority: String): String =
+    if (authority.startsWith("[")) authority.substringBefore(']') + "]" else authority.substringBefore(':')
+
+/**
+ * True when the request in [request] may be answered by a daemon that listens on the loopback only: its `Host` is `localhost`, an IP literal,
+ * or the host of one of the comma-separated origins in [allowed]; a request with no `Host` (HTTP/1.0) passes. A DNS-rebinding page is served from a
+ * name its author owns and then has that name answer with `127.0.0.1`; the browser takes the page for the daemon's own and sends no `Origin` with
+ * a read, so the name in `Host` is all that tells it from the board's own page. An address cannot be such a name: no DNS answers for it.
+ */
+fun httpHostAllowed(request: ByteArray, allowed: String?): Boolean {
+    val host = authorityHost(httpHeader(request, HOST_NAME) ?: return true).lowercase()
+    if (host == "localhost" || host.startsWith("[") && host.endsWith("]")) return true
+    val octets = host.split('.')
+    if (octets.size == 4 && octets.all { it.length in 1..3 && it.all { c -> c in '0'..'9' } }) return true
+    return allowed != null && allowed.split(',').any { authorityHost(it.trim().substringAfter("://", "").substringBefore('/')).equals(host, ignoreCase = true) }
 }
 
 /**

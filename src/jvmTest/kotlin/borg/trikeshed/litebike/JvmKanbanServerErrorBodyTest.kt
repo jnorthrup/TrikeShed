@@ -14,7 +14,7 @@ class JvmKanbanServerErrorBodyTest {
     private val plan = "6. Work packages\n\nA1 — First package\nDo the first thing.\n\nA2 — Second package\nDepends on: A1\nDo the second thing.\n\n7. Next steps\n"
 
     private fun get(path: String, home: Path = directory) = runBlocking {
-        JvmKanbanServer(stateDir = home.toFile()).routeHttp("GET $path HTTP/1.1\r\nHost: x\r\n\r\n".encodeToByteArray())
+        JvmKanbanServer(stateDir = home.toFile()).routeHttp("GET $path HTTP/1.1\r\nHost: localhost\r\n\r\n".encodeToByteArray())
     }
 
     private fun post(path: String, body: String, home: Path = directory) = runBlocking {

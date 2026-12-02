@@ -307,6 +307,7 @@ class JvmKanbanServer(
 
                 val isExtraStream = reqParts.getOrNull(0) == "GET" && isStreamingRequest(reqPath)
                 if (isExtraStream) {
+                    hostRefusal(payload)?.let { refused -> answer(msg, refused); continue }
                     // Extension streams (/blackboard/facts, /api/vm/events, _changes?feed=): the route writes its own headers and events.
                     var wrote = false
                     val respond: suspend (ByteArray) -> Unit = { bytes ->
@@ -441,6 +442,13 @@ class JvmKanbanServer(
     private val remoteReach = !ListenAddress.isLoopback(bind)
 
     /**
+     * A daemon that listens on the loopback only answers a request whose `Host` is the machine itself or an address (see [httpHostAllowed]): a
+     * DNS-rebinding page reads the board as if it were its own, with no `Origin` to refuse (S67). Every route is asked, streams included.
+     */
+    private fun hostRefusal(payload: ByteArray): HttpResponse? =
+        if (remoteReach || httpHostAllowed(payload, allowedOrigins)) null else HttpResponse(403, """{"error":"host_not_allowed"}""")
+
+    /**
      * Why a request is refused before any route sees it, or null. A request that can change state and comes from a page of another
      * site (its `Origin`, see [httpOriginAllowed]) is refused whatever the route: a cross-origin `text/plain` POST needs no preflight,
      * and every reply says `Access-Control-Allow-Origin: *`. A route that starts a terminal is not served to a peer off this machine
@@ -448,6 +456,7 @@ class JvmKanbanServer(
      * Reads are not asked, so a panel of another local port still reads the board.
      */
     private fun refusal(payload: ByteArray, method: String, path: String, peer: String?): HttpResponse? {
+        hostRefusal(payload)?.let { return it }
         if (method != "GET" && method != "HEAD" && method != "OPTIONS") {
             val end = indexOfHeaderBoundary(payload, payload.size)
             if (!httpOriginAllowed(payload.decodeToString(0, if (end < 0) payload.size else end), allowedOrigins))
