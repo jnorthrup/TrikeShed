@@ -63,18 +63,32 @@ class LineCasOverlapTest {
         val b: LineSpine = spine.size j { i: Int -> reads++; spine[i] }
         LineCas.overlapCounts(a, b)
         // a spine is a function of its index: the lines of a posted document are rebuilt, a stamp and its checks, on every read
-        assertTrue(reads <= 2 * (a.size + b.size), "$reads reads of two spines of ${a.size} lines")
+        assertEquals(a.size + b.size, reads, "reads of two spines of ${a.size} lines")
         reads = 0
         LineCas.proximity(a, b)
-        assertTrue(reads <= 2 * (a.size + b.size), "$reads reads for the proximity of two spines of ${a.size} lines")
+        assertEquals(a.size + b.size, reads, "reads for the proximity of two spines of ${a.size} lines")
+    }
+
+    @Test
+    fun anOverlapOfExactlyTheLargestIntIsAnsweredAndNotRefused() {
+        // 46,340 x 46,340 + 1 x 88,047 = 2,147,483,647 pairs, every one LINKED: the largest count an Int holds
+        val brace = LineNode(LineCas.contentOf("}"), NeighborStamp("aabb"), 0)
+        val other = LineNode(LineCas.contentOf("{"), NeighborStamp("aabb"), 0)
+        val a: LineSpine = 46_341 j { i: Int -> if (i < 46_340) brace else other }
+        val b: LineSpine = 134_387 j { i: Int -> if (i < 46_340) brace else other }
+        assertEquals(OverlapCounts(Int.MAX_VALUE, 0, 0), LineCas.overlapCounts(a, b))
     }
 
     @Test
     fun anOverlapOfMoreThanAnIntOfPairsIsAnErrorAndNotAWrappedCount() {
+        // 50,000 x 50,000 = 2,500,000,000 pairs of one content, past 2^31 = 2,147,483,648, graded each way in turn
         val brace = LineNode(LineCas.contentOf("}"), NeighborStamp("aabb"), 0)
         val spine: LineSpine = 50_000 j { _: Int -> brace }
-        // 50,000 x 50,000 = 2,500,000,000 pairs of one content and one stamp: all LINKED, 2^31 is 2,147,483,648
-        val refused = assertFailsWith<ArithmeticException> { LineCas.overlapCounts(spine, spine) }
-        assertTrue("2500000000" in refused.message.orEmpty(), "the message names the count: ${refused.message}")
+        for ((grade, stamp) in listOf("LINKED" to "aabb", "PARTIAL" to "aacc", "CONTENT_ONLY" to "ccdd")) {
+            val node = LineNode(LineCas.contentOf("}"), NeighborStamp(stamp), 0)
+            val other: LineSpine = 50_000 j { _: Int -> node }
+            val refused = assertFailsWith<ArithmeticException>("the $grade pairs") { LineCas.overlapCounts(spine, other) }
+            assertTrue("2500000000" in refused.message.orEmpty(), "the message names the count of the $grade pairs: ${refused.message}")
+        }
     }
 }
