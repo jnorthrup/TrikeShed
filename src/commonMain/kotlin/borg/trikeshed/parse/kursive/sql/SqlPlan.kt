@@ -57,6 +57,7 @@ fun SelectStmt.plan(
     statement: String? = null,
 ): QueryCursor {
     if (union.size > 0) return planUnion(resolve, ops, compiler, provenance, prelude, statement)
+    if (distinct) return planDistinct(resolve, ops, compiler, provenance, prelude, statement)
     val table = from
     // A FROM-less SELECT (`SELECT 1`, `SELECT version()`) reads the one-row, no-column relation, as pg's Result node does.
     val (source, itemPlan) = if (table == null) UNIT j emptySeriesOf<QueryK<Cursor>>() else fromItem(table, resolve)
@@ -235,22 +236,49 @@ fun SelectStmt.planUnion(
     val outputs: List<String> by lazy { if (star) head.names.view.map { it.toString() } else columns.view.map(::displayName) }
     val stages = mutableListOf<QueryK<Cursor>>(QueryK.Combine(arms.toSeries()))
     if (union.view.any { !it.a }) stages += QueryK.Aggregate(outputs.toSeries(), emptySeriesOf())
-    if (orderBy.size > 0 || limit != null || offset != null) {
-        val axis = orderBy.view.map { o -> unionOrderSource(o.expr, outputs) }
-        stages += QueryK.Order(
+    stages += orderStages(outputs, "a UNION")
+    val tables = (listOf(this) + union.view.map { it.b }).flatMap { s -> listOfNotNull(s.from?.scanName()) + s.joins.view.mapNotNull { it.table.scanName() } }
+    return QueryCursor(head, stages.toSeries(), ops, compiler, statement ?: render(), tables.associateWith(provenance))
+}
+
+/**
+ * `SELECT DISTINCT`: the statement without its DISTINCT, ORDER BY, LIMIT and OFFSET, then one row per distinct output row (a grouping on
+ * every output column, as a UNION does), then the ORDER BY, LIMIT and OFFSET over those rows, which name output columns or their positions.
+ */
+fun SelectStmt.planDistinct(
+    resolve: (String) -> Cursor,
+    ops: ColumnOperations,
+    compiler: ExprCompiler,
+    provenance: (String) -> borg.trikeshed.job.ContentId?,
+    prelude: List<QueryK<Cursor>>,
+    statement: String?,
+): QueryCursor {
+    val head = copy(distinct = false, orderBy = emptySeriesOf(), limit = null, offset = null).plan(resolve, ops, compiler, provenance, prelude)
+    val star = columns.size == 1 && columns[0].isStar()
+    val outputs: List<String> = if (star) head.names.view.map { it.toString() } else columns.view.map(::displayName)
+    val stages = mutableListOf<QueryK<Cursor>>(QueryK.Aggregate(outputs.toSeries(), emptySeriesOf()))
+    stages += orderStages(outputs, "SELECT DISTINCT")
+    val tables = listOfNotNull(from?.scanName()) + joins.view.mapNotNull { it.table.scanName() }
+    return QueryCursor(head, stages.toSeries(), ops, compiler, statement ?: render(), tables.associateWith(provenance))
+}
+
+/** The ORDER BY, LIMIT and OFFSET of a statement whose rows are its outputs already (a union, a DISTINCT): one Order stage, or none. */
+private fun SelectStmt.orderStages(outputs: List<String>, owner: String): List<QueryK<Cursor>> {
+    if (orderBy.size == 0 && limit == null && offset == null) return emptyList()
+    val axis = orderBy.view.map { o -> unionOrderSource(o.expr, outputs, owner) }
+    return listOf(
+        QueryK.Order(
             axis.toSeries(),
             BooleanArray(orderBy.size) { orderBy[it].descending },
             limit ?: -1,
             offset ?: 0,
             BooleanArray(orderBy.size) { orderBy[it].nullsFirst ?: orderBy[it].descending },
-        )
-    }
-    val tables = (listOf(this) + union.view.map { it.b }).flatMap { s -> listOfNotNull(s.from?.scanName()) + s.joins.view.mapNotNull { it.table.scanName() } }
-    return QueryCursor(head, stages.toSeries(), ops, compiler, statement ?: render(), tables.associateWith(provenance))
+        ),
+    )
 }
 
-/** A union's ORDER BY item: a 1-based output position or an output column's name; pg allows nothing else. */
-fun unionOrderSource(expr: Expr, outputs: List<String>): String {
+/** A union's or a DISTINCT's ORDER BY item: a 1-based output position or an output column's name; pg allows nothing else. */
+fun unionOrderSource(expr: Expr, outputs: List<String>, owner: String = "a UNION"): String {
     val lit = (expr as? LitExpr)?.lit
     if (lit is NumericLiteral) {
         val k = lit.value.toInt()
@@ -258,7 +286,7 @@ fun unionOrderSource(expr: Expr, outputs: List<String>): String {
         return outputs[k - 1]
     }
     val text = expr.render()
-    require(text in outputs) { "ORDER BY on a UNION names an output column or its position: $text" }
+    require(text in outputs) { "ORDER BY on $owner names an output column or its position: $text" }
     return text
 }
 

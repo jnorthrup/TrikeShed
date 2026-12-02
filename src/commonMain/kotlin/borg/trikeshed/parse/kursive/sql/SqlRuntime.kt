@@ -179,18 +179,28 @@ object SqlRuntime {
         return r
     }
 
+    /** pg raises on a zero divisor, integral or fractional, once both operands are known: a null operand answers null before it can. */
     @JvmStatic fun div(a: Any?, b: Any?): Any? {
         if (a !is Number || b !is Number) return null
-        if (!integral(a) || !integral(b)) return a.toDouble() / b.toDouble()
+        if (!integral(a) || !integral(b)) return a.toDouble() / nonZero(b.toDouble())
         val x = a.toLong()
         val y = b.toLong()
+        if (y == 0L) throw ArithmeticException("division by zero")
         if (x == Long.MIN_VALUE && y == -1L) throw ArithmeticException("bigint out of range")
         return x / y
     }
 
     @JvmStatic fun mod(a: Any?, b: Any?): Any? {
         if (a !is Number || b !is Number) return null
-        return if (integral(a) && integral(b)) a.toLong() % b.toLong() else a.toDouble() % b.toDouble()
+        if (!integral(a) || !integral(b)) return a.toDouble() % nonZero(b.toDouble())
+        val y = b.toLong()
+        if (y == 0L) throw ArithmeticException("division by zero")
+        return a.toLong() % y
+    }
+
+    private fun nonZero(divisor: Double): Double {
+        if (divisor == 0.0) throw ArithmeticException("division by zero")
+        return divisor
     }
 
     /** pgvector `<=>`: 1 − cosine similarity (a zero vector is similarity 0). Dimensions must agree. */

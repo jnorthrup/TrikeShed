@@ -325,7 +325,7 @@ fun plainDecimal(d: Double): String {
  * printer is.
  */
 fun SelectStmt.render(): String = buildString {
-    append("SELECT ")
+    append(if (distinct) "SELECT DISTINCT " else "SELECT ")
     append(columns.view.joinToString(", ") { c -> c.expr.render() + (c.alias?.let { " AS " + it.asString() } ?: "") })
     from?.let { t -> append(" FROM ").append(t.render()) }
     for (j in joins.view) {

@@ -137,6 +137,8 @@ data class SelectStmt(
     val limit: Int? = null,
     val offset: Int? = null,
     val union: Series<Join<Boolean, SelectStmt>> = emptySeriesOf(),
+    /** `SELECT DISTINCT`: one row per distinct output row, before this statement's ORDER BY, LIMIT and OFFSET. */
+    val distinct: Boolean = false,
 ) : SqlNode
 
 /**
@@ -172,8 +174,32 @@ class SqlParser(private val cs: CharSeries) {
         private val COMPARE_OPS = arrayOf("!=", "<>", ">=", "<=", "=", ">", "<", "@@")
     }
 
+    /** Whitespace and comments: `--` to the end of the line, and `/* ... */`, which nests as in pg; a block comment that never closes is left unread. */
     fun skipWs() {
-        while (cs.pos < cs.limit && cs[cs.pos].isWhitespace()) cs.pos++
+        while (cs.pos < cs.limit) {
+            val c = cs[cs.pos]
+            when {
+                c.isWhitespace() -> cs.pos++
+                c == '-' && cs.pos + 1 < cs.limit && cs[cs.pos + 1] == '-' -> while (cs.pos < cs.limit && cs[cs.pos] != '\n') cs.pos++
+                c == '/' && cs.pos + 1 < cs.limit && cs[cs.pos + 1] == '*' -> if (!skipBlockComment()) return
+                else -> return
+            }
+        }
+    }
+
+    /** From a `/*`: past the `*/` that closes it, true; false with the position kept when none does. */
+    private fun skipBlockComment(): Boolean {
+        var at = cs.pos + 2
+        var depth = 1
+        while (at < cs.limit) {
+            val two = at + 1 < cs.limit
+            when {
+                two && cs[at] == '/' && cs[at + 1] == '*' -> { depth++; at += 2 }
+                two && cs[at] == '*' && cs[at + 1] == '/' -> { at += 2; if (--depth == 0) { cs.pos = at; return true } }
+                else -> at++
+            }
+        }
+        return false
     }
 
     fun peek(): Char = if (cs.pos < cs.limit) cs[cs.pos] else '\u0000'
@@ -338,6 +364,23 @@ class SqlParser(private val cs: CharSeries) {
             cs.pos++
             return parsePostfix(Subselect(parseParenthesisedSelect() ?: return null, array = true))
         }
+        // `CAST(expr AS type)`, the standard spelling of `expr::type`; a column that happens to be named cast is not followed by `(`
+        val beforeCast = cs.pos
+        if (matchKeyword("CAST")) {
+            skipWs()
+            if (peek() == '(') {
+                cs.pos++
+                val operand = parseExpr() ?: return null
+                skipWs()
+                if (!matchKeyword("AS")) return null
+                val type = parseTypeName() ?: return null
+                skipWs()
+                if (peek() != ')') return null
+                cs.pos++
+                return parsePostfix(Cast(operand, type))
+            }
+            cs.pos = beforeCast
+        }
         parseStringLiteral()?.let { return parsePostfix(LitExpr(it)) }
         parseNumberLit()?.let { return parsePostfix(LitExpr(it)) }
         // A sign before anything but a digit: `-a`, `-(a + 1)`, `- 1`. `+x` is `x`; `-x` is `0 - x`, so a null stays null and
@@ -398,8 +441,23 @@ class SqlParser(private val cs: CharSeries) {
             }
             if (!matchSymbol("::")) { cs.pos = save; return left }
             skipWs()
-            val type = parseIdentifier() ?: run { cs.pos = save; return left }
-            left = parsePath(Cast(left, type.name.catalogName()))
+            val type = parseTypeName() ?: run { cs.pos = save; return left }
+            left = parsePath(Cast(left, type))
+        }
+    }
+
+    /**
+     * A type name as the cast knows it: one word, or pg's two-word spellings `double precision` and `character varying`
+     * (as `float8` and `varchar`). A modifier such as `(10)` is not read, so `varchar(2)` is refused rather than taken for `varchar`.
+     */
+    fun parseTypeName(): String? {
+        val name = (parseIdentifier() ?: return null).name.catalogName()
+        val save = cs.pos
+        skipWs()
+        return when {
+            name == "double" && matchKeyword("PRECISION") -> "float8"
+            (name == "character" || name == "char") && matchKeyword("VARYING") -> "varchar"
+            else -> { cs.pos = save; name }
         }
     }
 
@@ -564,6 +622,17 @@ class SqlParser(private val cs: CharSeries) {
         val save = cs.pos
         skipWs()
         val negated = matchKeyword("NOT").also { skipWs() }
+        // `x [NOT] BETWEEN lo AND hi` is `x >= lo AND x <= hi`, as pg's parser writes it; the bounds are `+ - * /` expressions, so the AND is this one's
+        if (matchKeyword("BETWEEN")) {
+            skipWs()
+            val low = parseVector() ?: run { cs.pos = save; return left }
+            skipWs()
+            if (!matchKeyword("AND")) { cs.pos = save; return left }
+            skipWs()
+            val high = parseVector() ?: run { cs.pos = save; return left }
+            val both = BinaryExpr(BinaryExpr(left, ">=", low), "AND", BinaryExpr(left, "<=", high))
+            return if (negated) Not(both) else both
+        }
         if (matchKeyword("IN")) {
             skipWs()
             if (peek() != '(') { cs.pos = save; return left }
@@ -747,6 +816,9 @@ class SqlParser(private val cs: CharSeries) {
         skipWs()
         if (!matchKeyword("SELECT")) return null
         skipWs()
+        // `SELECT DISTINCT`; pg's `DISTINCT ON (...)` is not read
+        val distinct = matchKeyword("DISTINCT")
+        if (distinct) { skipWs(); if (matchKeyword("ON")) return null }
         val cols = parseSelectList()
         skipWs()
         var from: TableRef? = null
@@ -803,7 +875,7 @@ class SqlParser(private val cs: CharSeries) {
             union += all j (parseSelectBody(tail = false) ?: return null)
             skipWs()
         }
-        if (!tail) return SelectStmt(cols, from, where, joins.drain(), groupBy.drain(), having)
+        if (!tail) return SelectStmt(cols, from, where, joins.drain(), groupBy.drain(), having, distinct = distinct)
         val orderBy = SeriesBuffer<OrderItem>()
         if (matchKeyword("ORDER")) {
             skipWs()
@@ -830,6 +902,6 @@ class SqlParser(private val cs: CharSeries) {
         val limit = if (matchKeyword("LIMIT")) { skipWs(); parseNumberLit()?.value?.toInt() } else null
         skipWs()
         val offset = if (matchKeyword("OFFSET")) { skipWs(); parseNumberLit()?.value?.toInt() } else null
-        return SelectStmt(cols, from, where, joins.drain(), groupBy.drain(), having, orderBy.drain(), limit, offset, union.drain())
+        return SelectStmt(cols, from, where, joins.drain(), groupBy.drain(), having, orderBy.drain(), limit, offset, union.drain(), distinct)
     }
 }
