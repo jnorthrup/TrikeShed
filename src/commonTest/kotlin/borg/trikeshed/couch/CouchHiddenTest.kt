@@ -1,6 +1,7 @@
 package borg.trikeshed.couch
 
 import borg.trikeshed.job.CasStore
+import borg.trikeshed.parse.reify
 import borg.trikeshed.parse.reifyMap
 import kotlinx.coroutines.test.runTest
 import kotlin.test.*
@@ -67,5 +68,64 @@ class CouchHiddenTest {
         hide()
         db.delete("credential:groq", db.store.head.getRev("credential:groq"))
         assertEquals(listOf("plain", "tail"), db.framesSince(0).map { it.docId })
+    }
+
+    private suspend fun post(path: String, json: String): WireReply = checkNotNull(router.handle("POST", path, json.encodeToByteArray()))
+
+    private suspend fun status(method: String, path: String, json: String = ""): Int = checkNotNull(router.handle(method, path, json.encodeToByteArray())).status
+
+    private fun rows(reply: WireReply): List<Map<*, *>> = (reifyMap(reply.bytes.decodeToString())["rows"] as List<*>).map { it as Map<*, *> }
+
+    @Test fun anIdAskedByKeyIsNotFoundAsAnyUnknownIdIs() = runTest {
+        db.delete("credential:groq", db.store.head.getRev("credential:groq"))
+        val asked = """{"keys":["credential:groq","source-credential:s1","plain","never-written"]}"""
+        val before = rows(post("/db/_all_docs", asked))
+        assertEquals(true, (before[0]["value"] as Map<*, *>)["deleted"], "a deleted document names its tombstone until it is hidden")
+        assertNotNull((before[1]["value"] as Map<*, *>)["rev"])
+        hide()
+        val after = rows(post("/db/_all_docs", asked))
+        assertEquals(listOf("credential:groq", "source-credential:s1", "plain", "never-written"), after.map { it["key"] })
+        for (index in listOf(0, 1, 3)) {
+            assertEquals("not_found", after[index]["error"], "row $index")
+            assertNull(after[index]["value"], "row $index")
+            assertNull(after[index]["id"], "row $index")
+        }
+        assertNotNull((after[2]["value"] as Map<*, *>)["rev"], "an id that is shown keeps its row")
+    }
+
+    @Test fun aRevisionOfAHiddenIdIsMissingAsOneOfAnUnknownIdIs() {
+        val rev = db.store.head.getRev("credential:groq")!!
+        val plain = db.store.head.getRev("plain")!!
+        val offered = mapOf("credential:groq" to listOf(rev), "plain" to listOf(plain))
+        assertEquals(emptyMap<String, Any?>(), db.revsDiff(offered), "a revision the database holds is not missing")
+        hide()
+        assertEquals(mapOf("credential:groq" to mapOf("missing" to listOf(rev))), db.revsDiff(offered))
+        assertEquals(db.revsDiff(mapOf("never-written" to listOf(rev))).values.single(), db.revsDiff(mapOf("credential:groq" to listOf(rev))).values.single())
+    }
+
+    @Test fun theCountOfDocumentsDoesNotCountWhatIsHidden() {
+        assertEquals(4, db.info()["doc_count"])
+        hide()
+        assertEquals(2, db.info()["doc_count"])
+    }
+
+    @Test fun aWriteToAHiddenIdIsRefusedWhateverTheWayItComes() = runTest {
+        hide()
+        val sequence = db.store.changes.lastCommittedSequence
+        val revision = db.store.head.getRev("credential:groq")
+        assertEquals(403, status("PUT", "/db/credential:new", """{"a":1}"""), "an id nobody wrote")
+        assertEquals(403, status("PUT", "/db/credential:groq", """{"a":1}"""), "an id an older daemon wrote, with no revision: not a conflict, which would say it exists")
+        assertEquals(403, status("DELETE", "/db/credential:groq?rev=$revision"))
+        for (newEdits in listOf("true", "false")) {
+            val answered = reify(post("/db/_bulk_docs", """{"new_edits":$newEdits,"docs":[{"_id":"credential:bulk","_rev":"1-sha256:00","a":1}]}""").bytes.decodeToString()) as List<*>
+            assertEquals("forbidden", (answered.single() as Map<*, *>)["error"], "new_edits=$newEdits")
+        }
+        assertEquals(sequence, db.store.changes.lastCommittedSequence, "no frame was written")
+        assertEquals(revision, db.store.head.getRev("credential:groq"), "the hidden document is as it was")
+        assertNull(db.store.head.getRev("credential:new"))
+        assertNull(db.store.head.getRev("credential:bulk"))
+        assertEquals(201, status("PUT", "/db/another", """{"a":1}"""), "an id that is shown is written as before")
+        val shown = reify(post("/db/_bulk_docs", """{"docs":[{"_id":"bulk-shown","a":1}]}""").bytes.decodeToString()) as List<*>
+        assertEquals(true, (shown.single() as Map<*, *>)["ok"])
     }
 }

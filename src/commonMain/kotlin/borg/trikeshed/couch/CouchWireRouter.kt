@@ -441,9 +441,9 @@ class CouchWireRouter(
             "PUT" -> {
                 val doc = parseMap(body) ?: return WireReply.badRequest("Document must be a JSON object")
                 val r = db.put(id, doc, query["rev"] ?: doc["_rev"] as? String)
-                WireReply.json(if (r["ok"] == true) 201 else 409, r)
+                WireReply.json(if (r["ok"] == true) 201 else if (r["error"] == "forbidden") 403 else 409, r)
             }
-            "DELETE" -> db.delete(id, query["rev"]).let { WireReply.json(if (it["ok"] == true) 200 else if (it["error"] == "not_found") 404 else 409, it) }
+            "DELETE" -> db.delete(id, query["rev"]).let { WireReply.json(if (it["ok"] == true) 200 else if (it["error"] == "not_found") 404 else if (it["error"] == "forbidden") 403 else 409, it) }
             else -> WireReply.methodNotAllowed(m)
         }
     }
