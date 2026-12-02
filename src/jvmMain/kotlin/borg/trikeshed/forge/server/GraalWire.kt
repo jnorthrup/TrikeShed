@@ -620,6 +620,9 @@ class GraalWire(
                 "byteLinks" to byteSurface?.links?.size,
                 "pdfLane" to (pdfText != null),
             )))
+        } catch (e: borg.trikeshed.graal.subvm.GuestModuleUnavailable) {
+            // a capability this host lacks (install it and retry), not a fault of the request or of the server
+            JvmKanbanServer.HttpResponse(503, jsonOf(mapOf("error" to e.message)))
         } catch (t: Throwable) {
             JvmKanbanServer.HttpResponse(500, jsonOf(mapOf("error" to (t.message ?: t.toString()))))
         }
