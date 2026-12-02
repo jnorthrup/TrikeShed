@@ -106,7 +106,6 @@ def main():
     manifest = json.load(open(a.manifest))
     sumo_root, maps, nltk_dir = default_paths()
 
-    t0 = time.time()
     nlp = pipeline(use_gpu=not a.cpu)
     meta_parser = parser_metadata(nlp)
     sources_frames = []
@@ -132,13 +131,14 @@ def main():
 
     sumo = load_sumo(sumo_root, cache)
     lex = Lexicon(maps, nltk_dir)
+    t_inference = time.time()  # the stage the line below names: from here (parse and framing are done), not from the start of the process
     meta = {'parser': meta_parser, 'sources': parse_stats,
             'sumo': {'root': sumo_root, 'files': len(sumo.files), 'terms': len(sumo.known),
                      'pins': pin_lines(sumo_root)},
             'wordnet': lex.sources, 'generativeModels': 0}
     results = run_inference(sources_frames, sumo, lex)
     gaps, summary = write_outputs(a.out, '', results, meta)
-    print(f'inference: {len(results)} frames, {len(gaps)} gap groups, {time.time() - t0:.1f}s', flush=True)
+    print(f'inference: {len(results)} frames, {len(gaps)} gap groups, {time.time() - t_inference:.1f}s', flush=True)
 
     if a.overlay:
         extended = copy.deepcopy(sumo)
