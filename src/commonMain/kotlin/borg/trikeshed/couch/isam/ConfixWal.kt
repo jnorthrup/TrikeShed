@@ -6,9 +6,6 @@ import borg.trikeshed.parse.confix.ConfixDoc
 import borg.trikeshed.parse.confix.src
 import borg.trikeshed.parse.confix.Syntax
 import borg.trikeshed.lib.toArray
-import borg.trikeshed.userspace.nio.file.Files
-import borg.trikeshed.userspace.nio.file.Path
-import borg.trikeshed.userspace.nio.file.StandardOpenOption
 import borg.trikeshed.userspace.nio.ByteBuffer
 
 /**
@@ -21,6 +18,8 @@ class ConfixWal(
 ) {
     private var sequenceNumber: Long = 0L
 
+    /** The log as this writer last left it, or null until it has read what the file already holds (the first append, or a replay). It is the log's only writer. */
+    private var image: ByteArray? = null
     /**
      * Appends a document mutation to the WAL.
      * @param id The document ID (e.g. CID or user key)
@@ -43,22 +42,15 @@ class ConfixWal(
         out.put(docBytes)
         out.flip()
 
-        // Use NIO Files API for true append instead of O(N^2) FileOperations mock
-        try {
-            val path = Path.of(walFileLocation)
-            val channel = Files.newByteChannel(path, StandardOpenOption.CREATE, StandardOpenOption.APPEND, StandardOpenOption.WRITE)
-            channel.use { ch ->
-                while (out.hasRemaining()) {
-                    ch.write(out)
-                }
-            }
-        } catch (e: Exception) {
-            // Fallback for non-NIO environments (e.g. JS/Browser) using FileOperations
-            val bytes = out.array().sliceArray(0 until out.limit())
-            val existing = if (fileOps.exists(walFileLocation)) fileOps.readAllBytes(walFileLocation) else ByteArray(0)
-            fileOps.write(walFileLocation, existing + bytes)
-        }
-
+        // FileOperations has no append, and the NIO `Path.of` this used to try first throws on every target ("NIO common stub": the branch could never run,
+        // and its catch hid that), so the log is replaced whole on each append. Two things follow. The replacement must be atomic: `write` truncates before
+        // it writes, so a crash inside it left a log without its earlier frames. And the log is read once and kept, not on every append, since this writer is
+        // its only one (the sequence number is its own). The cost of an append is still the size of the log, until the SPI has an append.
+        val bytes = out.array().sliceArray(0 until out.limit())
+        val current = image ?: (if (fileOps.exists(walFileLocation)) fileOps.readAllBytes(walFileLocation) else ByteArray(0))
+        val next = current + bytes
+        fileOps.writeAtomically(walFileLocation, next)
+        image = next
         sequenceNumber++
         return sequenceNumber
     }
@@ -92,6 +84,7 @@ class ConfixWal(
         }
         for ((seq, identity, source) in frames) bridge.put(seq, identity.first, identity.second, source, syntax)
         sequenceNumber = previous + 1
+        image = bytes
     }
 
     /**
@@ -99,6 +92,7 @@ class ConfixWal(
      */
     fun checkpoint() {
         sequenceNumber = 0L
+        image = null
         if (fileOps.exists(walFileLocation)) {
             fileOps.deleteRecursively(walFileLocation)
         }
