@@ -5,7 +5,8 @@ package borg.trikeshed.nlp.lemma
  *
  * `observations.tsv` — one aggregated observation per line:
  *     word <TAB> prevLemma <TAB> nextLemma <TAB> lemma <TAB> count
- * where an absent neighbor (sentence edge) is the literal `-`. Lines starting with `#` are comments.
+ * where an absent neighbor (sentence edge) is the literal `-`. A comment is a `#` and a space, or a `#` alone: a word that
+ * begins with `#` (the token `#`, `##`, `#blackboard`) is an observation, and its line begins with `#` and a tab.
  *
  * Resource location: `nlp/lemma/en/observations.tsv` under commonMain resources. Reading the resource
  * is the caller's platform concern (classloader on JVM, fetch on JS); this object only parses text, so
@@ -19,7 +20,7 @@ object LemmaDictionary {
         val out = ArrayList<LemmaObservation>()
         for (raw in tsv.lineSequence()) {
             val line = raw.trimEnd()
-            if (line.isEmpty() || line.startsWith("#")) continue
+            if (line.isEmpty() || line == "#" || line.startsWith("# ")) continue
             val cols = line.split('\t')
             if (cols.size < 4) continue
             out += LemmaObservation(
