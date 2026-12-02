@@ -143,11 +143,6 @@ class HermesCredentialSource(
                     ?: str(config["key_env"])?.let { envOrDotenv(it) }
                 if (key != null) return key
             }
-            val host = endpoint?.substringAfter("://")?.substringBefore('/')?.substringBefore(':')
-            if (!host.isNullOrBlank()) {
-                val variable = "HERMES_CUSTOM_" + host.uppercase().map { if (it.isLetterOrDigit()) it else '_' }.joinToString("") + "_API_KEY"
-                envOrDotenv(variable)?.let { return it }
-            }
         }
         val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
         val expiry = long(entry["expires_at_ms"]).takeIf { it > 0L } ?: epochMs(entry["expires_at"])
