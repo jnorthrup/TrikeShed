@@ -848,22 +848,23 @@ class ModelMux internal constructor(
         }
         val respBody = resp.body.toArray().decodeToString()
 
-        if (reactor != null) {
-            reactor.recordProviderHealth(
-                provider = card.id,
-                success = resp.status in 200..299,
-                latencyMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds() - t0
-            )
-            if (resp.status in 200..299 && !providerOnly(card)) {
-                for ((_, id) in cacheIds.view) {
-                    reactor.cacheApiCall(provider = card.id, modelId = modelId, requestHash = id, ttlMs = 3600_000, payload = respBody)
-                }
-            }
-        }
+        reactor?.recordProviderHealth(
+            provider = card.id,
+            success = resp.status in 200..299,
+            latencyMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds() - t0
+        )
         if (resp.status !in 200..299) {
             throw IllegalStateException("ModelMux embed failed with HTTP ${resp.status}: ${respBody.take(500)}")
         }
-        return parseEmbeddings(respBody, texts)
+        // A reply is kept only once it reads as an embedding reply, as chat() keeps a reply only once it decodes:
+        // a 200 that is an error body would otherwise answer every identical call for the hour.
+        val embeddings = parseEmbeddings(respBody, texts)
+        if (reactor != null && !providerOnly(card)) {
+            for ((_, id) in cacheIds.view) {
+                reactor.cacheApiCall(provider = card.id, modelId = modelId, requestHash = id, ttlMs = 3600_000, payload = respBody)
+            }
+        }
+        return embeddings
     }
 
     /** List available model cards, optionally filtered by capability */
@@ -997,10 +998,11 @@ class ModelMux internal constructor(
             ((row["index"] as? Number)?.toInt() ?: position) to requireNotNull(row["embedding"] as? List<*>) { "Embedding reply item has no vector" }
         }.sortedBy { it.first }
         check(items.size == texts.size) { "Embedding reply holds ${items.size} vectors for ${texts.size} texts" }
-        return items.size j { i: Int ->
-            val values = items[i].second
-            texts[i] j (values.size j { k: Int -> requireNotNull(values[k] as? Number) { "Embedding is not numeric" }.toDouble() })
+        // Read every value now: a reply is kept only once it has been read whole, and a Series of lazy reads would refuse later, where nothing can retract it.
+        val rows = items.map { (_, values) ->
+            DoubleArray(values.size) { k -> requireNotNull(values[k] as? Number) { "Embedding is not numeric" }.toDouble() }
         }
+        return rows.size j { i: Int -> texts[i] j rows[i].toSeries() }
     }
 
     /**
