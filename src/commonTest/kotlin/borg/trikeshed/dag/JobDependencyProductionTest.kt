@@ -64,6 +64,12 @@ class JobDependencyProductionTest {
         assertEquals(JobDependencyProduction.BLOCK_RULE, next.ruleId)
         assertEquals("b", next.bindings["jobId"])
         assertNull(net.agenda.popNext())
+
+        // as the reducer blocks a submit whose dependency has failed, whether or not another dependency is known yet
+        val partial = ReteNetwork()
+        partial.put("a", "failed", 3)
+        partial.put("b", "submitted", 1, listOf("a", "c"))
+        assertEquals(JobDependencyProduction.BLOCK_RULE, assertNotNull(partial.agenda.popNext(), "c is unknown, a failed").ruleId)
     }
 
     @Test
