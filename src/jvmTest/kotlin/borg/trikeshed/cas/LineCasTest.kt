@@ -108,6 +108,24 @@ class LineCasTest {
     }
 
     @Test
+    fun aDocumentIngestedTwiceIsHeldAndCountedOnce() {
+        val text = "alpha\nbeta\ngamma\n"
+        val once = LineCasIndex().also { it.ingest(text) }
+        val twice = LineCasIndex().also { it.ingest(text); it.ingest(text) }
+        val probe = LineCas.spine(text)
+        fun density(ix: LineCasIndex) = ix.linkDensity(probe).let { d -> List(d.size) { d[it].a.hex to d[it].b } }
+        assertEquals(density(once), density(twice))
+        for (i in 0 until probe.size) assertEquals(
+            once.linkMatch(probe[i], MatchGrade.CONTENT_ONLY).size, twice.linkMatch(probe[i], MatchGrade.CONTENT_ONLY).size, "hits of line $i",
+        )
+        assertEquals(once.snapshot(), twice.snapshot())
+        // the same spine through the other entry point, with its zoom codes minted: still one document
+        val third = LineCasIndex().also { it.ingest(text); it.ingestSpine(LineCas.spineInto(CasStore.inMemory(), text)) }
+        assertEquals(density(once), density(third))
+        assertEquals(1, third.documentCount)
+    }
+
+    @Test
     fun aSnapshotRestoresToTheSameSnapshotAndTheSameAnswers() {
         val random = Random(13)
         val index = LineCasIndex()
