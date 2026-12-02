@@ -165,4 +165,35 @@ class ProjectionMarkupTest {
         }
         assertTrue(Projection.mdView("[x](/a)").contains(">x</a>"), "the label is the link's text")
     }
+
+    private val endpointAttributes = setOf("style", "href", "target", "rel", "type", "checked", "disabled", "data-uname", "data-flag", "data-del")
+
+    /** The KeyMux dialog of Panels and Harness (ledger row S90): a user declares an endpoint with any text, and discovery fills in a provider's model ids. */
+    @Test fun anEndpointRowShowsWhatTheStoreHoldsAsText() {
+        for (text in hostile) for (user in listOf(false, true)) {
+            val row = Projection.endpointRow(text, "http://127.0.0.1:9/$text", text, text, user, keyPresent = true, discovered = true, enabled = true, preferred = false)
+            val expected = listOf("div", "b", "a", "label", "input", "label", "input", "span") + if (user) listOf("s") else emptyList()
+            assertOnly(row, expected, endpointAttributes, if (user) "user endpoint row" else "built-in endpoint row")
+        }
+        assertTrue(Projection.endpointRow("n", "http://a", "<img src=x>", "E", false, false, false, true, false).contains("&lt;img src=x>"), "a model's < is text")
+    }
+
+    @Test fun aUserEndpointIsReadBackByItsName() {
+        for (name in hostile) {
+            val row = Projection.endpointRow(name, "http://x.example", "m", "", user = true, keyPresent = false, discovered = false, enabled = true, preferred = false)
+            val read = tags(row)
+            assertEquals(name, read.first { it.name == "div" }.value("data-uname"), row)
+            assertEquals(name, read.first { it.name == "s" }.value("data-del"), row)
+        }
+    }
+
+    @Test fun anEndpointAddressIsALinkOnlyWhenItIsHttpAPathOrAFragment() {
+        val quoted = tags(Projection.endpointRow("n", "http://x\" onmouseover=\"y", "m", "", false, false, false, true, false)).single { it.name == "a" }
+        assertEquals(listOf("href", "target", "rel", "style"), quoted.names, "an address cannot add an attribute to its link")
+        assertEquals("http://x\" onmouseover=\"y", quoted.value("href"), "the quote stayed inside the one href")
+        for (base in listOf("javascript:window.__p7.push(1)", "JaVaScRiPt:1", "//evil.example/x", "/\\evil.example/x", "data:text/html,x", "")) {
+            val row = Projection.endpointRow("n", base, "m", "", false, false, false, true, false)
+            assertTrue(tags(row).none { it.name == "a" }, "no link to $base: $row")
+        }
+    }
 }

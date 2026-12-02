@@ -93,6 +93,33 @@ object Projection {
     fun pointcutRow(route: String, facet: String, className: String, methodName: String, bci: String, property: String, value: String): String =
         "<tr><td>" + esc(route) + "</td><td>" + esc(facet) + "</td><td>" + esc(className) + "." + esc(methodName) + "@" + esc(bci) + "</td><td>" + esc(property) + "</td><td>" + esc(value) + "</td></tr>"
 
+    private const val ENDPOINT_ROW = "display:flex;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--line)"
+    private const val ENDPOINT_LINK = "color:var(--wire);font-size:10px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
+
+    private fun endpointFlag(label: String, on: Boolean, disabled: Boolean, attribute: String = ""): String =
+        "<label style=\"display:inline-flex;align-items:center;gap:4px;margin-right:10px;font-size:10px;color:var(--dim)\"><input type=\"checkbox\" " +
+            (if (on) "checked " else "") + (if (disabled) "disabled " else "") + attribute + ">" + label + "</label>"
+
+    /**
+     * One row of the KeyMux dialog (Panels and Harness show the same one). [name], [base], [model] and [envVar] are text the daemon's store holds: a user
+     * declares an endpoint with any text for its address and its model, and a provider's discovery fills in the model ids of the rest. Each is escaped for the
+     * place it lands, the name is read back through `data-uname` and `data-del`, and the address is a link only when [safeLink] passes (`javascript:` is text).
+     * A [user] row can be switched and removed; a built-in one only shows whether its key is present.
+     */
+    fun endpointRow(name: String, base: String, model: String, envVar: String, user: Boolean, keyPresent: Boolean, discovered: Boolean, enabled: Boolean, preferred: Boolean): String {
+        val address = esc(base + "/" + model)
+        val link = safeLink(base)?.let { "<a href=\"" + it + "\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"" + ENDPOINT_LINK + "\">" + address + "</a>" }
+            ?: ("<span style=\"" + ENDPOINT_LINK + "\">" + address + "</span>")
+        val env = "<span style=\"color:var(--dim);font-size:9px\">" + esc(envVar) + "</span>"
+        return if (user)
+            "<div data-uname=\"" + attrEsc(name) + "\" style=\"" + ENDPOINT_ROW + "\"><b style=\"font-family:var(--mono);font-size:11px;flex:0 0 175px;color:var(--graal)\">" + esc(name) + "</b>" +
+                link + endpointFlag("enabled", enabled, false, "data-flag=\"enabled\"") + endpointFlag("preferred", preferred, false, "data-flag=\"preferred\"") + env +
+                "<s data-del=\"" + attrEsc(name) + "\" style=\"cursor:pointer;color:var(--err);text-decoration:none\">✕</s></div>"
+        else
+            "<div style=\"" + ENDPOINT_ROW + "\"><b style=\"font-family:var(--mono);font-size:11px;flex:0 0 175px\">" + esc(name) + "</b>" +
+                link + endpointFlag("key", keyPresent, true) + endpointFlag("discovered", discovered, true) + env + "</div>"
+    }
+
     private val STR = Regex("(&quot;|\")((?:[^\"\\\\]|\\\\.)*?)(\")")
     private val COM = Regex("(//.*$|#.*$)")
     private val KW = Regex("\\b(fun|val|var|class|object|interface|override|suspend|return|if|else|when|for|while|import|package|private|public|internal|data|companion|def|lambda|function|const|let|new|static|void|int|long|boolean|public|final|try|catch|finally|throw|async|await)\\b")
