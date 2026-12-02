@@ -41,7 +41,6 @@ fun shapeStripHtml(text: String): String = Projection.shapeStripHtml(text, true,
 fun bytesOf(b: ArrayBuffer): ByteArray = Int8Array(b).unsafeCast<ByteArray>()
 fun classCard(b: ArrayBuffer): String? = Projection.classCard(bytesOf(b), Terrain::fmtBytes)
 fun hexHead(b: ArrayBuffer, n: Int): String = Projection.hexHead(bytesOf(b), n, Terrain::fmtBytes, Projection::esc)
-private fun jsStringQuote(id: String): String = id.replace("'", "\\'")
 
 /** productDocs: synthetic id → renderable payload (the forge PRODUCT, not the harness). */
 val productDocs = HashMap<String, dynamic>()
@@ -81,8 +80,7 @@ fun GraalConsole.buildNotion() {
         "<th onclick=\"nSort={col:" + i + ",dir:nSort.col===" + i + "?-nSort.dir:-1};buildNotion()\">" + c.first + (if (col == i) (if (dir < 0) " ↓" else " ↑") else "") + "</th>"
     }.joinToString("") + "</tr>" +
         cap.joinToString("") { l ->
-            "<tr onclick=\"openDoc('" + jsStringQuote(l.id!!) + "')\"><td>" + esc(l.id) + "</td><td>" + esc(l.id!!.split('/')[0]) + "</td><td style=\"text-align:right\">" + loc(l.bytes) +
-                "</td><td style=\"text-align:right\">" + l.seq + "</td><td style=\"text-align:right\">" + l.gen + "</td><td style=\"text-align:right\">" + str(kPct(l)) + "</td></tr>"
+            Projection.notionRow(l.id!!, l.id!!.split('/')[0], loc(l.bytes), str(l.seq), str(l.gen), str(kPct(l)))
         } + "</table>" +
         (if (rows.size > cap.size) "<div style=\"color:var(--dim);padding:6px 0\">…" + loc(rows.size - cap.size) + " more — filter or scope tighter</div>" else "")
 }
@@ -154,8 +152,7 @@ private suspend fun GraalConsole.openStoreDoc(id: String) {
     if (truthy(att) && previewBlocked) proj.textContent = "content preview blocked for credential-bearing document"
     else if (truthy(att)) {
         val ct = s0(orr(att.content_type, "")).lowercase(); val ext = Projection.extOf(id); val big = num(orr(att.length, 0)) > 1500000
-        if (big) proj.innerHTML = "<button style=\"background:none;border:none;padding:0;font:inherit;cursor:pointer;color:var(--commit)\" onclick=\"this.parentElement.textContent='…';projectBytes('" +
-            jsStringQuote(id) + "')\">" + fmtBytes(num(att.length)) + " — project anyway</button>"
+        if (big) proj.innerHTML = Projection.projectAnywayButton(id, fmtBytes(num(att.length)))
         else projectBytes(id, ct, ext)
     } else (document.getElementById("proj") as HTMLElement).textContent = if (previewBlocked) "content preview blocked for credential-bearing document" else ""
     // ── dag edges ──
@@ -167,7 +164,7 @@ private suspend fun GraalConsole.openStoreDoc(id: String) {
         if (selEdges.isNotEmpty()) {
             val div = document.createElement("div") as HTMLElement
             div.innerHTML = "<div style=\"margin-top:6px;color:var(--dim)\">dag edges (" + selEdges.size + "):</div>" +
-                selEdges.take(20).mapIndexed { i, e -> "<span class=\"dagchip\" onclick=\"openDoc(selEdges[" + i + "].id)\">" + e.kind + " → …" + esc(e.id.takeLast(38)) + "</span>" }.joinToString("")
+                selEdges.take(20).mapIndexed { i, e -> Projection.dagChip(i, e.kind, e.id) }.joinToString("")
             q("docBody").appendChild(div)
         }
         // Breakage: what depends on this document, ring by ring. Off until checked; the choice persists.
@@ -470,8 +467,8 @@ fun GraalConsole.treeSheet() {
     window.asDynamic()._sheetRows = rows.map { r -> val o: dynamic = newObject(); o.node = r.node; o }.toTypedArray()
     q("sheetBody").innerHTML = "<table><tr><th>territory</th><th>docs</th><th>bytes</th><th>share</th></tr>" +
         rows.mapIndexed { i, r ->
-            "<tr><td style=\"cursor:pointer\" onclick=\"flyTo(window._sheetRows[" + i + "].node);\">" + r.ind + "</td><td>" + loc(r.docs) + "</td><td>" + fmtBytes(r.bytes) + "</td><td>" +
-                (if (n.bytes != 0.0) str(borg.trikeshed.web.graal.jsRound(100 * r.bytes / n.bytes)) + "%" else "") + "</td></tr>"
+            Projection.treeSheetRow(i, r.ind, loc(r.docs), fmtBytes(r.bytes),
+                if (n.bytes != 0.0) str(borg.trikeshed.web.graal.jsRound(100 * r.bytes / n.bytes)) + "%" else "")
         }.joinToString("") + "</table>"
     show("sheet")
 }
@@ -488,8 +485,7 @@ fun GraalConsole.ledger() {
     q("ledgerBody").innerHTML = "<table><tr><th>#</th><th>entry</th><th>bytes</th><th>balance</th></tr>" +
         cap.mapIndexed { i, x ->
             run += x.bytes
-            "<tr><td>" + (i + 1) + "</td><td style=\"cursor:pointer\" onclick=\"openDoc('" + jsStringQuote(x.id!!) + "')\">" + x.id + "</td><td style=\"text-align:right\">" + loc(x.bytes) +
-                "</td><td style=\"text-align:right\">" + loc(run) + "</td></tr>"
+            Projection.ledgerRow(i + 1, x.id!!, loc(x.bytes), loc(run))
         }.joinToString("") +
         "</table>" + (if (leaves.size > cap.size) "<div style=\"color:var(--dim);margin-top:4px\">…" + loc(leaves.size - cap.size) + " more entries (zoom to a smaller territory)</div>" else "")
     show("ledger")

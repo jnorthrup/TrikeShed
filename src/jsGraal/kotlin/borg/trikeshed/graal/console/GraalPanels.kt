@@ -308,9 +308,7 @@ fun GraalConsole.zoomGo() {
             val reps = orr(r.representatives, js("[]")).unsafeCast<Array<dynamic>>()
             var h = "<div style=\"color:var(--dim);margin-bottom:4px\">ring8 " + str(r.ring8) + " · " + str(r.docs) + " docs · top " + reps.size + " reps</div>"
             for (x in reps.take(24)) {
-                h += "<div style=\"padding:2px 0;border-bottom:1px solid var(--line)\"><span class=\"hashchip\" title=\"" + esc(x.id) + "\" onclick=\"navigator.clipboard&&navigator.clipboard.writeText(this.title)\">" + esc(str(x.id).take(44)) + "…</span> " +
-                    (if (truthy(x.structuralKey)) "<span style=\"color:var(--dim)\">" + esc(str(x.structuralKey).take(28)) + "</span>" else "") +
-                    "<a style=\"color:var(--commit);margin-left:6px\" href=\"" + str(x.cas) + "\" target=\"_blank\" rel=\"noopener\">bytes</a></div>"
+                h += Projection.zoomRepresentative(str(x.id), if (truthy(x.structuralKey)) str(x.structuralKey) else null, str(x.cas))
             }
             q("zoomOut").innerHTML = h
         } catch (e: Throwable) { q("zoomOut").textContent = "zoom fetch failed: " + errText(e) }
@@ -359,8 +357,7 @@ fun vmOut(x: dynamic) { (document.getElementById("vmOut") as HTMLElement).textCo
 val vmLog = ArrayList<dynamic>()
 
 private fun vmLogHtml(): String = vmLog.joinToString("") { x ->
-    "<div class=\"vmline " + str(x.vmKind) + "\"><span class=\"t\">" + timeHms(orr(x.at, js("Date.now()"))) + "</span><span class=\"k\">" + str(x.vmKind) + "</span><span>" + esc(orr(x.vmId, "")) +
-        "</span><span style=\"color:var(--dim)\">" + esc(vmDetail(x)) + "</span></div>"
+    Projection.vmLogLine(str(x.vmKind), timeHms(orr(x.at, js("Date.now()"))), str(orr(x.vmId, "")), vmDetail(x))
 }
 
 fun vmLine(m: dynamic) {
@@ -421,7 +418,7 @@ fun GraalConsole.renderVms() {
                 rows.joinToString("") { r ->
                     val id: dynamic = r[0]
                     "<tr>" + r.joinToString("") { v -> "<td>" + esc(s0(v).take(26)) + "</td>" } +
-                        "<td><a class=\"vmbtn\" href=\"/vm-terminal?id=" + encUri(str(id)) + "\">terminal</a> <button class=\"vmbtn\" onclick=\"vmEval('" + esc(id) + "')\">eval</button> <button class=\"vmbtn\" onclick=\"vmRevoke('" + esc(id) + "')\">revoke</button></td></tr>"
+                        "<td><a class=\"vmbtn\" href=\"/vm-terminal?id=" + encUri(str(id)) + "\">terminal</a> " + Projection.vmButtons(str(id)) + "</td></tr>"
                 } + "</table>"
             else "<i style=\"color:var(--dim)\">no generic guests — Hermes has its own xterm256 panel</i>") +
             "<div class=\"vmctl\" style=\"margin-top:8px\"><textarea id=\"vmSrc\" placeholder=\"source to eval on a guest…\"></textarea><span id=\"vmSpinner\" class=\"vmspin\" style=\"display:none\" title=\"run in flight\"></span></div>" +
@@ -547,8 +544,7 @@ fun GraalConsole.togglePoints() {
             q("pointsBody").innerHTML = if (routes.isNotEmpty())
                 "<table><tr><th>route</th><th>facet</th><th>class.method@bci</th><th>prop</th><th>value</th></tr>" +
                     routes.joinToString("") { x ->
-                        "<tr><td>" + str(x.route) + "</td><td>" + s0(orr(x.facet, "")) + "</td><td>" + s0(orr(x.className, "")) + "." + s0(orr(x.methodName, "")) + "@" + s0(orr(x.bci, "")) +
-                            "</td><td>" + s0(orr(x.property, "")) + "</td><td>" + s0(orr(x.value, "")) + "</td></tr>"
+                        Projection.pointcutRow(str(x.route), s0(orr(x.facet, "")), s0(orr(x.className, "")), s0(orr(x.methodName, "")), s0(orr(x.bci, "")), s0(orr(x.property, "")), s0(orr(x.value, "")))
                     } + "</table>"
             else "<i>no pointcut landings yet — the routes appear as the instrumented code runs</i>"
         } catch (e: Throwable) { q("pointsBody").textContent = "fetch failed: " + errText(e) }
