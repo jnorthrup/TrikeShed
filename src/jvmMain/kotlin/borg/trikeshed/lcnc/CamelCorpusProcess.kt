@@ -158,9 +158,11 @@ class CamelCorpusProcess private constructor(
             }
             s_[CamelCorpusProcess::class.java, fixture, worker].view.forEach { paths.add(File(it.protectionDomain.codeSource.location.toURI()).path) }
             requireNotNull(JvmSystem.getProperty("java.class.path")) { "Deployment classpath is unavailable" }.split(File.pathSeparator).filter(String::isNotBlank).forEach(paths::add)
-            // Gradle's test classpath also names an output directory nothing was written to and the .pom of a POM-only
-            // dependency: neither can load a class, so neither is part of the closure the child is pinned to.
-            val cp = paths.map(files::canonicalPath).distinct().filter { files.isDir(it) || files.isFile(it) && !it.endsWith(".pom") }
+            // Gradle's test classpath also names an output directory nothing was written to, the .pom of a POM-only
+            // dependency, and the worker jar that launched this JVM and holds no manifest: none of them loads a class
+            // the child needs, so none is part of the closure it is pinned to.
+            val cp = paths.map(files::canonicalPath).distinct()
+                .filter { (files.isDir(it) || files.isFile(it) && !it.endsWith(".pom")) && File(it).name != "gradle-worker.jar" }
             require(cp.size in 1..256)
             val dirs = cp.filter(files::isDir).toSet()
             require(cp.all { it in dirs || files.isFile(it) && it.endsWith(".jar") })
