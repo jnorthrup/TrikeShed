@@ -279,17 +279,43 @@ fun formulaTokens(formula: String): List<FormulaToken> {
     return tokens
 }
 
-/** `workbookNumber`: finite numbers pass, booleans are 1/0, blank is 0, numeric strings parse, else throw. */
+/**
+ * JS `Number(text)`: the text without its white space (JavaScript's, which includes the byte order mark) is `0` when empty, `Infinity`
+ * and `-Infinity` by name, a `0x`, `0o` or `0b` integer, or a decimal `[+-]digits[.digits][e[+-]digits]`, and `NaN` for anything else. Java's
+ * `toDouble` also reads `5d`, `1F`, `NaN`, `Infinity` and `0x1p3`, which JavaScript does not.
+ */
+fun jsNumber(text: String): Double {
+    val t = text.trim { it.isWhitespace() || it == '\uFEFF' }
+    if (t.isEmpty()) return 0.0
+    if (t.length > 2 && t[0] == '0') {
+        val radix = when (t[1]) { 'x', 'X' -> 16; 'o', 'O' -> 8; 'b', 'B' -> 2; else -> 0 }
+        if (radix != 0) {
+            var value = 0.0
+            for (c in t.substring(2)) {
+                val digit = if (c.code < 128) c.digitToIntOrNull(radix) else null
+                if (digit == null) return Double.NaN
+                value = value * radix + digit
+            }
+            return value
+        }
+    }
+    return when {
+        t == "Infinity" || t == "+Infinity" -> Double.POSITIVE_INFINITY
+        t == "-Infinity" -> Double.NEGATIVE_INFINITY
+        JS_DECIMAL.matches(t) -> t.toDouble()
+        else -> Double.NaN
+    }
+}
+
+private val JS_DECIMAL = Regex("[+-]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
+
+/** `workbookNumber`: finite numbers pass, booleans are 1/0, blank is 0, numeric strings parse as JavaScript parses them, else throw. */
 fun workbookNumber(value: Any?): Double = when (value) {
     is Double -> if (value.isFinite()) value else throw IllegalArgumentException("not numeric")
     is Number -> value.toDouble()
     is Boolean -> if (value) 1.0 else 0.0
     null -> 0.0
-    is String -> {
-        if (value.trim().isEmpty()) 0.0
-        else value.toDoubleOrNull() ?: throw IllegalArgumentException("not numeric")
-    }
-    else -> value.toString().toDoubleOrNull() ?: throw IllegalArgumentException("not numeric")
+    else -> jsNumber(value.toString()).takeIf { it.isFinite() } ?: throw IllegalArgumentException("not numeric")
 }
 
 /** `workbookTruthy`. */
@@ -308,8 +334,8 @@ fun workbookFunction(name: String, args: List<Any?>): Any? {
         when (value) {
             null -> null
             is Number -> value.toDouble().takeIf { it.isFinite() }
-            is String -> if (value.trim().isEmpty()) null else value.toDoubleOrNull()
-            else -> value.toString().toDoubleOrNull()
+            is String -> if (value.trim().isEmpty()) null else jsNumber(value).takeIf { it.isFinite() }
+            else -> jsNumber(value.toString()).takeIf { it.isFinite() }
         }
     }
     return when (name.uppercase()) {
