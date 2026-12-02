@@ -1056,6 +1056,20 @@ val sumoFrozenJar = tasks.register<Jar>("sumoFrozenJar") {
     archiveClassifier.set("sumo-frozen")
 }
 
+// The frozen image on the jvmTest class path. SumoHyperarchyTest (11 tests), StoreClassesTest and TransferSceneTest skip without it
+// ("the frozen SUMO image is not on the test classpath"), so an ordinary run never checked the hyperarchy. An ordinary test run
+// downloads nothing (see sumoFullTest), so the image is built only when every pinned file of the full corpus is already in the cache.
+val sumoFullCached = file("utils/sumo/sumo-full-corpus.pins").readLines()
+    .map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
+    .map { it.split(Regex("""\s+"""), limit = 2) }
+    .all { (sha, path) -> File(gradle.gradleUserHomeDir, "trikeshed/sumo/$sha/${path.substringAfterLast('/')}").isFile }
+tasks.named<Test>("jvmTest") {
+    if (sumoFullCached) {
+        dependsOn(freezeSumo)
+        classpath += files(sumoFrozenDir)
+    }
+}
+
 val stageDaemonLib = tasks.register<Sync>("stageDaemonLib") {
     group = "oroboros"
     description = "Copy the JVM runtime classpath jars into build/staging/lib/ for debug-friendly launchers."
