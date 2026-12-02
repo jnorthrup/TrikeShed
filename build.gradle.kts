@@ -877,6 +877,9 @@ tasks.withType<Test>().configureEach {
 }
 
 tasks.named<Test>("jvmTest") {
+    // A POM-only dependency (the GraalVM python, js and llvm meta-packages) resolves to its .pom, which is no class path entry:
+    // the test JVM ignores it, and a test that hands its class path to a child process (CamelCorpusProcess) refuses it.
+    classpath = classpath.filter { it.isDirectory || it.name.endsWith(".jar") }
     // Native integration is explicit; SDK paths and content pins are test inputs, never credentials.
     val nativeTest = listOf("mlnix", "mlnix.sha256", "adapter", "datalog").associateWith { field ->
         val name = "trikeshed.native.$field"
