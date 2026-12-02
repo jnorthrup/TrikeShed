@@ -21,14 +21,80 @@ private fun parseScalar(raw: Series<Char>?): Any? {
     if (value.isEmpty() || value.matches("~") || value.matches("null")) return null
     if (value.matches("true")) return true
     if (value.matches("false")) return false
-    if (value.isQuoted('"') || value.isQuoted('\'')) {
-        return value.slice(1, value.size - 1).asString()
-    }
+    if (value.isQuoted('"')) return unescapeDoubleQuoted(value.slice(1, value.size - 1).asString())
+    if (value.isQuoted('\'')) return value.slice(1, value.size - 1).asString().replace("''", "'")
     value.toIntOrNull()?.let { return it }
     value.toLongOrNull()?.let { return it }
     value.toDoubleOrNull()?.let { return it }
     return value.asString()
 }
+
+/**
+ * The text a double-quoted scalar encodes: its backslash escapes read as YAML reads them (`\"`, `\\`, `\/`, `\n`, `\t`, `\r`, `\0`, `\a`, `\b`,
+ * `\e`, `\f`, `\v`, `\ `, `\N`, `\_`, `\L`, `\P`, `\xNN`, `\uNNNN`, `\UNNNNNNNN`). An escape YAML has no meaning for stays as written.
+ */
+internal fun unescapeDoubleQuoted(body: String): String {
+    if (body.indexOf('\\') < 0) return body
+    val out = StringBuilder(body.length)
+    var i = 0
+    while (i < body.length) {
+        val c = body[i++]
+        if (c != '\\' || i >= body.length) { out.append(c); continue }
+        val e = body[i++]
+        val simple = when (e) {
+            '0' -> "\u0000"; 'a' -> "\u0007"; 'b' -> "\b"; 't' -> "\t"; 'n' -> "\n"; 'v' -> "\u000B"; 'f' -> "\u000C"; 'r' -> "\r"; 'e' -> "\u001B"
+            ' ' -> " "; '"' -> "\""; '/' -> "/"; '\\' -> "\\"; 'N' -> "\u0085"; '_' -> "\u00A0"; 'L' -> "\u2028"; 'P' -> "\u2029"
+            else -> null
+        }
+        if (simple != null) { out.append(simple); continue }
+        val width = when (e) { 'x' -> 2; 'u' -> 4; 'U' -> 8; else -> 0 }
+        val code = if (width > 0 && i + width <= body.length) body.substring(i, i + width).toIntOrNull(16) else null
+        if (code != null && code in 0..0x10FFFF) {
+            if (code <= 0xFFFF) out.append(code.toChar()) else { val v = code - 0x10000; out.append((0xD800 + (v shr 10)).toChar()).append((0xDC00 + (v and 0x3FF)).toChar()) }
+            i += width
+        } else out.append('\\').append(e)
+    }
+    return out.toString()
+}
+
+/**
+ * Which chars of [text] lie inside a quoted scalar, the quotes included. A quote opens a scalar only where one can begin: at the start, or
+ * after `-`, `:`, `,`, `[` or `{` (and the white space after them), so the apostrophe of `it's` opens nothing. A double-quoted scalar
+ * closes at a quote no backslash escapes; a single-quoted one at a quote that is not doubled.
+ */
+internal fun quotedMask(text: CharSequence): BooleanArray {
+    val inside = BooleanArray(text.length)
+    var quote = '\u0000'
+    var opens = true
+    var i = 0
+    while (i < text.length) {
+        val c = text[i]
+        if (quote != '\u0000') {
+            inside[i] = true
+            when {
+                quote == '"' && c == '\\' && i + 1 < text.length -> { i++; inside[i] = true }
+                quote == '\'' && c == '\'' && i + 1 < text.length && text[i + 1] == '\'' -> { i++; inside[i] = true }
+                c == quote -> quote = '\u0000'
+            }
+        } else if (opens && (c == '"' || c == '\'')) {
+            quote = c
+            inside[i] = true
+        }
+        if (quote == '\u0000' && c != ' ' && c != '\t') opens = c == ':' || c == ',' || c == '[' || c == '{' || (c == '-' && (i == 0 || text[i - 1] == ' '))
+        i++
+    }
+    return inside
+}
+
+/** Where the comment of [text] begins, or -1: a `#` that starts the text or follows white space, outside a quoted scalar. */
+internal fun commentStart(text: String): Int {
+    val inside = quotedMask(text)
+    for (i in text.indices) if (text[i] == '#' && !inside[i] && (i == 0 || text[i - 1] == ' ' || text[i - 1] == '\t')) return i
+    return -1
+}
+
+/** A `-` that begins a sequence entry: alone, or before white space (`-1` and `---` are text). */
+internal fun isSequenceEntry(content: String): Boolean = content == "-" || content.startsWith("- ") || content.startsWith("-\t")
 
 /** A mapping key as YAML reads it: a quoted key (`"200":`, `'404':`) loses its quotes, as a quoted scalar does. */
 val Series<Char>.yamlKey: String
@@ -112,6 +178,7 @@ fun parse(text: String): Map<String, Any?> {
 class DirectYamlParser(val lines: List<String>) {
     var lineIdx = 0
 
+    /** [lineNum] counts from 1, so it is also the index of the line after this one: a line is taken by `lineIdx = lineNum`, which moves past the blank and comment lines [peekLine] skipped to reach it. */
     data class LineInfo(val lineNum: Int, val indent: Int, val content: String)
 
     fun peekLine(): LineInfo? {
@@ -124,14 +191,14 @@ class DirectYamlParser(val lines: List<String>) {
                 continue
             }
             val indent = line.length - line.trimStart().length
-            return LineInfo(idx + 1, indent, trimmed)
+            return LineInfo(idx + 1, indent, commentStart(trimmed).let { if (it < 0) trimmed else trimmed.substring(0, it).trimEnd() })
         }
         return null
     }
 
     fun parseBlock(indent: Int): YamlNode {
         val firstLine = peekLine() ?: return YamlScalarNode(null, lines.size j lines.size)
-        if (firstLine.content.startsWith("-")) {
+        if (isSequenceEntry(firstLine.content)) {
             return parseSequence(firstLine.indent)
         }
         val colonIdx = findColon(firstLine.content)
@@ -173,14 +240,14 @@ class DirectYamlParser(val lines: List<String>) {
             val line = peekLine() ?: break
             if (line.indent < indent) break
             if (line.indent > indent) {
-                lineIdx++
+                lineIdx = line.lineNum
                 endLine = line.lineNum
                 continue
             }
             val colonIdx = findColon(line.content)
             if (colonIdx < 0) break
             
-            lineIdx++
+            lineIdx = line.lineNum
             endLine = line.lineNum
             
             val keyStr = line.content.substring(0, colonIdx).trim()
@@ -204,7 +271,8 @@ class DirectYamlParser(val lines: List<String>) {
                 }
             } else {
                 val nextLine = peekLine()
-                if (nextLine != null && nextLine.indent > indent) {
+                // a block sequence may sit at its key's own indent: `a:` and then `- x` in the same column
+                if (nextLine != null && (nextLine.indent > indent || (nextLine.indent == indent && isSequenceEntry(nextLine.content)))) {
                     valNode = parseBlock(nextLine.indent)
                     endLine = valNode.span.b
                 } else {
@@ -224,9 +292,9 @@ class DirectYamlParser(val lines: List<String>) {
         while (true) {
             val line = peekLine() ?: break
             if (line.indent < indent) break
-            if (!line.content.startsWith("-")) break
+            if (!isSequenceEntry(line.content)) break
             
-            lineIdx++
+            lineIdx = line.lineNum
             endLine = line.lineNum
             
             val rest = line.content.substring(1).trim()
@@ -273,7 +341,7 @@ class DirectYamlParser(val lines: List<String>) {
     fun parseScalar(indent: Int): YamlNode {
         val startLine = lineIdx + 1
         val line = peekLine() ?: return YamlScalarNode(null, startLine j startLine)
-        lineIdx++
+        lineIdx = line.lineNum
         var endLine = line.lineNum
         val sb = StringBuilder(line.content)
         while (true) {
@@ -281,7 +349,7 @@ class DirectYamlParser(val lines: List<String>) {
             if (nextLine.indent <= indent) break
             val colonIdx = findColon(nextLine.content)
             if (colonIdx >= 0) break
-            lineIdx++
+            lineIdx = nextLine.lineNum
             endLine = nextLine.lineNum
             sb.append(" ").append(nextLine.content)
         }
@@ -316,11 +384,13 @@ object YamlParser {
     /** Parse a YAML inline flow sequence `[a, b, c]` into child YamlNodes. */
     internal fun parseInlineSequence(src: Series<Char>): Series<YamlNode> {
         val items = mutableListOf<YamlNode>()
+        val inside = quotedMask(src.asString())
         var start = 1
         val end = src.size - 1
         var depth = 0
         var i = start
         while (i <= end) {
+            if (inside[i]) { i++; continue }
             when (src[i]) {
                 '[', '{' -> depth++
                 ']', '}' -> if (depth > 0) depth-- else { /* closing bracket of this seq */ }
@@ -337,11 +407,13 @@ object YamlParser {
 
     internal fun parseInlineMapping(src: Series<Char>): Series<YamlMappingEntry> {
         val entries = mutableListOf<YamlMappingEntry>()
+        val inside = quotedMask(src.asString())
         var start = 1
         val end = src.size - 1
         var depth = 0
         var i = start
         while (i <= end) {
+            if (inside[i]) { i++; continue }
             when (src[i]) {
                 '[', '{' -> depth++
                 ']', '}' -> if (depth > 0) depth--
