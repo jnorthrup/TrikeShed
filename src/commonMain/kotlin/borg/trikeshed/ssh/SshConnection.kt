@@ -148,7 +148,7 @@ class SshConnection internal constructor(
             for (payload in outbox) transport.send(payload)
         } catch (failure: Throwable) {
             outbox.close(failure)
-            withContext(NonCancellable) { transport.wire.close() }
+            withContext(NonCancellable) { transport.closeWire() }
             if (failure is CancellationException) throw failure
         }
     }
@@ -162,7 +162,7 @@ class SshConnection internal constructor(
         } finally {
             outbox.close()
             withContext(NonCancellable) {
-                transport.wire.close()
+                transport.closeWire()
                 tableLock.withLock {
                     for (channel in table.values) channel.shutdown()
                     for (open in pending.values) open.completeExceptionally(SshException(SshDisconnectReason.CONNECTION_LOST, "connection closed"))

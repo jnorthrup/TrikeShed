@@ -345,12 +345,22 @@ class SshTransport(
         }
     }
 
-    /** DISCONNECT when the send side is free, then the wire closes. */
+    /**
+     * DISCONNECT when the send side is free, then the wire closes.
+     */
     suspend fun disconnect(reason: Int, description: String) {
         if (sendLock.tryLock()) {
             try { runCatching { writePacket(SshWriter().byte(SshMessageNumber.DISCONNECT.code).uint32(reason).string(description).string("").bytes()) } }
             finally { sendLock.unlock() }
         }
-        wire.close()
+        closeWire()
+    }
+
+    /**
+     * Closes the wire. A wire that cannot close (its socket ring was closed before this connection was drained) has nothing left to close, and what
+     * called this goes on: the reader joins, the open channels shut down, the supervisor completes (S70).
+     */
+    suspend fun closeWire() {
+        try { wire.close() } catch (failure: kotlin.coroutines.cancellation.CancellationException) { throw failure } catch (_: Throwable) { }
     }
 }

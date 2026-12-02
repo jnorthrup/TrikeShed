@@ -97,10 +97,11 @@ class SshTest {
         credentials: List<SshCredential> = _l[SshCredential.Key(userKey)],
         policy: SshHostKeyPolicy = SshHostKeyPolicy.pinned(hostKey.publicKey.fingerprint),
         direct: SshDirectHandler? = null,
+        wrapServer: (PeerStream) -> PeerStream = { it },
     ): Pair<SshConnection, SshConnection> {
         val (clientWire, serverWire) = memoryWires(chunk)
         val server = CompletableDeferred<SshConnection>()
-        launch { server.completeWith(runCatching { SshConnection.accept(this@pair, serverWire, _l[hostKey], authenticator, handler, direct, preference, rekeyBytes) }) }
+        launch { server.completeWith(runCatching { SshConnection.accept(this@pair, wrapServer(serverWire), _l[hostKey], authenticator, handler, direct, preference, rekeyBytes) }) }
         val client = SshConnection.connect(this, clientWire, "jim", credentials, policy, preference, rekeyBytes)
         return client to server.await()
     }
@@ -184,6 +185,22 @@ class SshTest {
     @Test fun hostKeyPolicyDecidesTheConnection() = runTest {
         val refused = assertFailsWith<SshException> { pair(policy = SshHostKeyPolicy.pinned(fixtureFingerprint)) }
         assertEquals(SshDisconnectReason.HOST_KEY_NOT_VERIFIABLE, refused.reason)
+    }
+
+    @Test fun aWireThatCannotCloseDoesNotStopTheDrain() = runTest {
+        // What a socket ring that was closed before the server element's watcher got to its connection does in close(): throws (S70).
+        val (client, server) = pair(wrapServer = { wire ->
+            object : PeerStream by wire {
+                override suspend fun close() {
+                    wire.close()
+                    throw IllegalStateException("Uring is draining or closed")
+                }
+            }
+        })
+        val drained = runCatching { server.drain() }
+        assertTrue(drained.isSuccess, "drain: ${drained.exceptionOrNull()}")
+        server.join()
+        client.drain()
     }
 
     @Test fun directTcpipPumpsBothWaysAndRefusesWithoutAHandler() = runTest {
