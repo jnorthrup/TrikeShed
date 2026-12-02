@@ -169,7 +169,7 @@ class MuxSessionService(
                 Route.SESSIONS -> mutex.withLock {
                     require(sessions.size < 250) { "Session limit reached (250)" }
                     val now = System.currentTimeMillis()
-                    val session = MuxConversation(++sequence, req["title"]?.toString()?.trim()?.take(100)?.ifBlank { null } ?: "New session", now, now)
+                    val session = MuxConversation(++sequence, req["title"]?.toString()?.trim()?.breadcrumbPrefix(100)?.ifBlank { null } ?: "New session", now, now)
                     sessions[session.id] = session
                     persist()
                     response(session.toWire(), 201)
@@ -193,7 +193,7 @@ class MuxSessionService(
                     require(original.status !in activeStates) { "Wait for the current turn before forking" }
                     require(sessions.size < 250) { "Session limit reached (250)" }
                     val now = System.currentTimeMillis()
-                    val fork = original.copy(id = ++sequence, title = (original.title + " (fork)").take(100), parentId = original.id,
+                    val fork = original.copy(id = ++sequence, title = (original.title + " (fork)").breadcrumbPrefix(100), parentId = original.id,
                         createdAt = now, updatedAt = now, status = "idle", turnId = 0, calls = emptyList(), children = emptyList(), archived = false, error = null,
                         contextId = null)
                     sessions[fork.id] = fork
@@ -203,7 +203,7 @@ class MuxSessionService(
                 Route.UPDATE -> mutex.withLock {
                     val original = sessions[id(req)] ?: return@withLock response(mapOf("error" to "Session not found"), 404)
                     require(original.status !in activeStates) { "Stop the session before updating it" }
-                    sessions[original.id] = original.copy(title = req["title"]?.toString()?.trim()?.take(100)?.ifBlank { null } ?: original.title,
+                    sessions[original.id] = original.copy(title = req["title"]?.toString()?.trim()?.breadcrumbPrefix(100)?.ifBlank { null } ?: original.title,
                         archived = req["archived"] as? Boolean ?: original.archived, updatedAt = System.currentTimeMillis())
                     persist()
                     response(mapOf("status" to "saved"))
@@ -275,7 +275,7 @@ class MuxSessionService(
                 sessions[child.id] = child
                 child.id
             }
-            sessions[session.id] = session.copy(title = if (session.messages.isEmpty()) prompt.lineSequence().first().take(80) else session.title,
+            sessions[session.id] = session.copy(title = if (session.messages.isEmpty()) prompt.lineSequence().first { it.isNotBlank() }.trim().breadcrumbPrefix(80) else session.title,
                 updatedAt = now, turnId = turn, status = "queued", model = models.firstOrNull(), mode = mode,
                 messages = messages, children = session.children + children, error = null)
             persist()
