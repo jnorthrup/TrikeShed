@@ -23,7 +23,7 @@ import borg.trikeshed.rdf.RdfTriple
  * one: it is unqueryable and it hides the edge inside a node.
  *
  * A PORT IS ALREADY A RESOURCE — node id plus port name, which is what
- * `VertexId(patch, offset)` is one layer down. Name it, and a wire is a plain
+ * `VertexId(patch, offset, seq)` is one layer down. Name it, and a wire is a plain
  * triple:
  *
  *     :n1#tick  lcnc:feeds  :n2#trigger .
