@@ -353,7 +353,8 @@ class ReteNetwork(
         try {
             for (sig in signal) {
                 while (true) {
-                    val activation = agenda.popNext() ?: break
+                    // The writers add to and remove from the agenda under writeLock, and it is a plain map: pop under it too.
+                    val activation = writeLock.withLock { agenda.popNext() } ?: break
                     val jobId = borg.trikeshed.job.JobId.of(activation.bindings["jobId"] ?: continue)
                     val expectedRevision = activation.sequence
                     val ik = "rete-${activation.activationId}-$expectedRevision"
