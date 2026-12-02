@@ -117,10 +117,11 @@ class JvmKanbanServer(
         private val PROCESS_STARTING = setOf("/api/graal/capsule/spawn")
 
         /**
-         * GET routes that write something (row S73): the Origin rule asks for them as it does for a POST, because a page of another site can make
-         * the operator's browser send a GET without being able to read the answer. `GET /api/beliefs/render` rewrites `memories/MEMORY.md`.
+         * GET routes that write something (rows S73, S76): the Origin rule asks for them as it does for a POST, because a page of another site can
+         * make the operator's browser send a GET without being able to read the answer. `GET /api/beliefs/render` rewrites `memories/MEMORY.md`;
+         * `GET /api/graal/strength?a=&b=` puts every line of the two blobs it grades into the primary CAS.
          */
-        private val WRITING_GETS = setOf("/api/beliefs/render")
+        private val WRITING_GETS = setOf("/api/beliefs/render", "/api/graal/strength")
     }
 
     /** Detached scope for best-effort surface fetches: a timed-out fetch is abandoned, not awaited. */
@@ -456,11 +457,14 @@ class JvmKanbanServer(
         if (remoteReach || httpHostAllowed(payload, allowedOrigins)) null else HttpResponse(403, """{"error":"host_not_allowed"}""")
 
     /**
-     * Why a request is refused before any route sees it, or null. A request that can change state and comes from a page of another
-     * site (its `Origin`, see [httpOriginAllowed]) is refused whatever the route: a cross-origin `text/plain` POST needs no preflight,
-     * and every reply says `Access-Control-Allow-Origin: *`. A route that starts a terminal is not served to a peer off this machine
-     * unless the operator opened the bind: with the loopback bind no such peer arrives, so this holds when a listener was bound wider.
-     * Reads are not asked, so a panel of another local port still reads the board.
+     * Why a request is refused before any route sees it, or null. First its `Host` ([hostRefusal], S67). Then a request that can change
+     * state, a GET of a route that writes ([WRITING_GETS], S73) and a CORS preflight are asked for their `Origin` (see [httpOriginAllowed]):
+     * one from a page of another site is refused whatever the route, because a cross-origin `text/plain` POST needs no preflight. Which page
+     * may read a reply is not decided here but where the reply is written ([httpCrossOriginLines], S51): an origin that passes the same rule
+     * is named in `Access-Control-Allow-Origin`, any other is named in none and its page cannot read the answer. A route that starts a
+     * terminal is not served to a peer off this machine unless the operator opened the bind: with the loopback bind no such peer arrives,
+     * so this holds when a listener was bound wider. The other reads are not asked for their `Origin`, so a panel of another local port
+     * still reads the board.
      */
     private fun refusal(payload: ByteArray, method: String, path: String, peer: String?): HttpResponse? {
         hostRefusal(payload)?.let { return it }

@@ -6,9 +6,9 @@ import java.nio.file.Path
 import kotlin.test.*
 
 /**
- * Who may ask the daemon to change anything. The daemon runs programs, starts terminals and writes the board, and answers every reply
- * with `Access-Control-Allow-Origin: *`, so a page of any site open in the operator's browser could post to it: a cross-origin `text/plain`
- * POST needs no preflight. The Origin of such a request names the site, and a client that is not a browser sends none.
+ * Who may ask the daemon to change anything. The daemon runs programs, starts terminals and writes the board, so a page of any site open in
+ * the operator's browser could post to it: a cross-origin `text/plain` POST needs no preflight. The Origin of such a request names the
+ * site, and a client that is not a browser sends none.
  */
 class JvmKanbanServerAdmissionTest {
     @org.junit.jupiter.api.io.TempDir lateinit var directory: Path
@@ -62,7 +62,7 @@ class JvmKanbanServerAdmissionTest {
     }
 
     @Test fun aGetThatWritesIsAskedForItsOriginAsAPostIs() {
-        for (route in listOf("/api/beliefs/render", "/api/beliefs/render?k=8")) {
+        for (route in listOf("/api/beliefs/render", "/api/beliefs/render?k=8", "/api/graal/strength", "/api/graal/strength?a=sha256:00&b=sha256:11")) {
             val refused = send("GET", route, origin = "https://evil.example")
             assertEquals(403, refused.status, route)
             assertEquals("""{"error":"origin_not_allowed"}""", refused.body, route)
@@ -70,6 +70,7 @@ class JvmKanbanServerAdmissionTest {
                 assertNotEquals(403, send("GET", route, origin = origin).status, "$route from $origin")
         }
         assertEquals(403, send("GET", "/api/beliefs/render", origin = "null").status, "an opaque origin is another site")
+        assertEquals(403, send("GET", "/api/graal/strength", origin = "null").status, "an opaque origin is another site")
     }
 
     @Test fun aTerminalIsNotStartedForAPeerOffTheMachine() {
