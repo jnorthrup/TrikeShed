@@ -331,10 +331,6 @@ class DefinitionAdmissionTests(unittest.TestCase):
         self.assertEqual(terms, {})
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class PinRecordTests(unittest.TestCase):
     """A summary names the SUMO selection it read; the pin record must hold every line, not its first twelve."""
 
@@ -349,3 +345,40 @@ class PinRecordTests(unittest.TestCase):
     def test_a_root_without_pins_records_none(self):
         with tempfile.TemporaryDirectory() as root:
             self.assertIsNone(pin_lines(root))
+
+
+class DurationTests(unittest.TestCase):
+    """A duration is a number before its unit; `years 0` (a checkbox read as a number) is not one, and must not end the document."""
+
+    def spans(self, text, words):
+        return fr.durations(fr.Sentence(sentence(text, words), text))
+
+    def test_a_number_before_its_unit_is_the_units_number(self):
+        text = 'Notify us within 30 days.'
+        spans = self.spans(text, [word(1, 'Notify', 'notify', 'VERB', 'VB', 0, 'root', 0),
+                                  word(2, 'us', 'we', 'PRON', 'PRP', 1, 'obj', 7),
+                                  word(3, 'within', 'within', 'ADP', 'IN', 5, 'case', 10),
+                                  word(4, '30', '30', 'NUM', 'CD', 5, 'nummod', 17),
+                                  word(5, 'days', 'day', 'NOUN', 'NNS', 1, 'obl', 20),
+                                  word(6, '.', '.', 'PUNCT', '.', 1, 'punct', 24)])
+        self.assertEqual([(d['unit'], d['value'], d['marker'], d['quote'], d['begin'], d['end']) for d in spans],
+                         [('day', 30, 'within', 'within 30 days', 10, 24)])
+
+    def test_a_number_after_its_unit_is_no_duration_and_raises_nothing(self):
+        text = 'years 0 every year.'
+        self.assertEqual(self.spans(text, [word(1, 'years', 'year', 'NOUN', 'NNS', 0, 'root', 0),
+                                           word(2, '0', '0', 'NUM', 'CD', 1, 'nummod', 6),
+                                           word(3, 'every', 'every', 'DET', 'DT', 4, 'det', 8),
+                                           word(4, 'year', 'year', 'NOUN', 'NN', 1, 'nmod:unmarked', 14),
+                                           word(5, '.', '.', 'PUNCT', '.', 1, 'punct', 18)]), [])
+
+    def test_a_marker_before_a_unit_whose_number_follows_it_is_no_duration_either(self):
+        text = 'within years 0.'
+        self.assertEqual(self.spans(text, [word(1, 'within', 'within', 'ADP', 'IN', 2, 'case', 0),
+                                           word(2, 'years', 'year', 'NOUN', 'NNS', 0, 'root', 7),
+                                           word(3, '0', '0', 'NUM', 'CD', 2, 'nummod', 13),
+                                           word(4, '.', '.', 'PUNCT', '.', 2, 'punct', 14)]), [])
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -276,7 +276,9 @@ def durations(s: Sentence):
         unit = UNITS.get(s.low(i)) or UNITS.get(s.lem(i))
         if not unit:
             continue
-        nums = s.ch(i, 'nummod')
+        # A number that follows its unit ("years 0": a checkbox read as a number) is not the unit's number: the span would
+        # be empty, and quote([]) ended the whole document.
+        nums = [k for k in s.ch(i, 'nummod') if k < i]
         if not nums:
             continue
         lo = min(nums + [k for k in s.ch(i, 'amod', 'compound') if k < i])
