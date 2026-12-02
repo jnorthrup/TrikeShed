@@ -13,6 +13,8 @@ import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermission
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -79,6 +81,37 @@ class CredentialStoreTest {
             for (name in listOf("credentials.cas", "credentials.wal"))
                 assertEquals(owner, Files.getPosixFilePermissions(private.resolve(name)), name)
             assertEquals(owner + PosixFilePermission.OWNER_EXECUTE, Files.getPosixFilePermissions(private))
+        } finally {
+            credentials.close()
+        }
+    }
+
+    // A migration that cannot run leaves the documents where they were (a key typed by hand is in one of them): hidden from every route, and
+    // the daemon says how many and which, ids only (ledger row S72).
+
+    @Test fun aMigrationThatCannotOpenItsStoreLeavesTheDocumentsAndTheDaemonNamesThem() = withDatabases { publicDb, _ ->
+        val earlier = CouchKeyStore(publicDb)
+        earlier.storeCredential("groq", "gsk-left-0001", "https://api.groq.com/openai/v1", "openai")
+        earlier.storeCredential("zai", "zai-left-0002", "https://api.z.ai/v1", "openai")
+        val private = home.resolve("private")
+        Files.writeString(private, "") // a plain file where the directory goes
+        assertFails { OroborosDaemon.credentialStore(private.toString(), publicDb, KeyMux { }) }
+
+        publicDb.hidden = OroborosDaemon::isCredentialId
+        val said = assertNotNull(OroborosDaemon.credentialsLeftBehind(publicDb))
+        assertTrue("2 credential document(s)" in said, said)
+        assertTrue("credential:groq" in said && "credential:zai" in said, said)
+        assertTrue("gsk-left-0001" !in said && "zai-left-0002" !in said, "ids and a count, never a value: $said")
+        assertEquals(listOf("credential:groq", "credential:zai"), publicDb.hiddenLive(), "nothing was deleted")
+        assertEquals(null, publicDb.docJson("credential:groq"), "and no call of the Couch shows one")
+    }
+
+    @Test fun aMigrationThatRanLeavesNothingToSay() = withDatabases { publicDb, _ ->
+        CouchKeyStore(publicDb).storeCredential("groq", "gsk-moved-0003", "https://api.groq.com/openai/v1", "openai")
+        val credentials = OroborosDaemon.credentialStore(home.resolve("private").toString(), publicDb, KeyMux { })
+        try {
+            publicDb.hidden = OroborosDaemon::isCredentialId
+            assertEquals(null, OroborosDaemon.credentialsLeftBehind(publicDb))
         } finally {
             credentials.close()
         }

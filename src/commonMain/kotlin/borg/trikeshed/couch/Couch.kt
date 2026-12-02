@@ -88,6 +88,22 @@ class Couch(
     /** Every live document this database shows: not a tombstone, not hidden. What a reader that lists documents and does not name an id asks (S72). */
     fun shown(): List<Document> = store.all().filter { !isTombstone(it) && hidden?.invoke(it.id) != true }
 
+    /**
+     * The ids of the live documents this database holds and [hidden] keeps from every call: what is left of what it was told not to show. A daemon
+     * that moved such documents elsewhere asks once it has set [hidden] and says what stayed (S72), because a document that stays is still in the
+     * log and the CAS. Ids only: no body is read. Sorted; empty when nothing is hidden.
+     */
+    fun hiddenLive(): List<String> {
+        val hide = hidden ?: return emptyList()
+        val ids = store.ids()
+        val left = ArrayList<String>()
+        for (i in 0 until ids.a) {
+            val id = ids.b(i)
+            if (!store.head.isDeleted(id) && hide(id)) left += id
+        }
+        return left.sorted()
+    }
+
     /** The document as its 1.x JSON body, or null when absent/deleted. */
     fun docJson(id: String): Map<String, Any?>? {
         if (hidden?.invoke(id) == true) return null

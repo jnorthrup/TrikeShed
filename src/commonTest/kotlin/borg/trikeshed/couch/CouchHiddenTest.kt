@@ -170,4 +170,19 @@ class CouchHiddenTest {
         assertEquals(listOf("plain", "tail"), RelaxStore.of(db).ids("").map { it.first }.sorted())
         assertEquals(emptyList(), RelaxStore.of(db).ids("credential:"))
     }
+
+    // What a daemon asks after it moved the credentials out and set the hiding rule: which live documents it still holds and does not show.
+
+    @Test fun theLiveDocumentsThatAreHiddenAreNamedAndNothingElseIs() {
+        assertEquals(emptyList(), db.hiddenLive(), "nothing is hidden until ids are")
+        hide()
+        assertEquals(listOf("credential:groq", "source-credential:s1"), db.hiddenLive(), "two live documents, the others are shown")
+    }
+
+    @Test fun aDeletedHiddenDocumentIsNoLongerLive() {
+        db.delete("credential:groq", db.store.head.getRev("credential:groq"))
+        hide()
+        assertEquals(listOf("source-credential:s1"), db.hiddenLive(), "a good migration deletes the documents it moved: only what stayed is named")
+        assertEquals(2, db.shown().size, "and the shown ones are as before")
+    }
 }

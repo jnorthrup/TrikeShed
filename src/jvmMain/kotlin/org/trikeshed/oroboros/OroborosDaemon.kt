@@ -1761,6 +1761,8 @@ object OroborosDaemon {
         val couchKeyStore = credentials?.keys
         // Nothing listens yet: from here the primary Couch shows no credential, whatever an older daemon's log still holds (S65).
         couchDb.hidden = ::isCredentialId
+        // A migration that failed or stopped halfway leaves live credential documents behind: hidden from every route, still in the log and CAS (S72).
+        credentialsLeftBehind(couchDb)?.let { HostSystem.err(it) }
         // ModelMux for the mux.* LCNC nodes: built from the brain's full
         // provider ROSTER (the static table, un-gated) over the daemon's
         // shared KeyMux — so the panel reflects every provider this machine
@@ -2869,6 +2871,25 @@ object OroborosDaemon {
 
     /** The documents of the credential store: `credential:<provider>` and `source-credential:<ref>` (see [credentialStore]). */
     internal fun isCredentialId(id: String): Boolean = id.startsWith("credential:") || id.startsWith("source-credential:")
+
+    /** How many ids [credentialsLeftBehind] names; the count says the rest. */
+    private const val CREDENTIAL_IDS_LOGGED = 20
+
+    /**
+     * What the daemon logs when [publicDb] still holds live credential documents once [credentialStore] has run and [Couch.hidden] is set, or
+     * null when none is left (S72). Left behind means the migration failed (the private directory could not be made or opened) or stopped
+     * halfway: the documents are shown by no route, listing, feed or view, but their bodies stay in the database's log and CAS until a boot
+     * moves them. The line names the ids and the count and never a value. Nothing is deleted here: a key the operator entered by hand
+     * would be lost with it.
+     */
+    internal fun credentialsLeftBehind(publicDb: borg.trikeshed.couch.Couch): String? {
+        val left = publicDb.hiddenLive()
+        if (left.isEmpty()) return null
+        val named = left.take(CREDENTIAL_IDS_LOGGED).joinToString(", ") + if (left.size > CREDENTIAL_IDS_LOGGED) ", and ${left.size - CREDENTIAL_IDS_LOGGED} more" else ""
+        return "[OROBOROS] ${left.size} credential document(s) stay live in the primary Couch, not moved to the private store: $named. " +
+            "No route, listing, feed or view shows them; their bodies are still in the Couch's log and CAS. Make the private store work and restart, and " +
+            "the next boot moves them. Nothing was deleted."
+    }
 
     /**
      * The daemon's provider keys: a database of their own in [privatePath] (files this user alone can read) that no route serves.
