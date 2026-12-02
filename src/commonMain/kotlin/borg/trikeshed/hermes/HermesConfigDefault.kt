@@ -166,7 +166,7 @@ object HermesConfigDefault {
     /** The flat `model:` block: `key: value` scalars one indent deep. */
     internal fun parseModelBlock(yaml: String): Block? {
         val lines = yaml.lines()
-        val start = lines.indexOfFirst { it.trimEnd() == "model:" }
+        val start = lines.indexOfFirst { MODEL_KEY.matches(it) }
         if (start < 0) return null
         val kv = LinkedHashMap<String, String>()
         var indent = -1
@@ -226,4 +226,7 @@ object HermesConfigDefault {
         s.isNotBlank() && s != "no-key-required" && !s.startsWith("\${") && !s.contains("PLACEHOLDER", ignoreCase = true)
 
     private val REF = Regex("""\$\{([^}]+)}""")
+
+    /** The top-level `model:` key, alone on its line or followed by a comment (Hermes saves through ruamel, which keeps a person's comments). */
+    private val MODEL_KEY = Regex("""model:(\s+#.*)?\s*""")
 }
