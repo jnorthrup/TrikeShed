@@ -54,7 +54,7 @@ class HermesMemoryRenderTest {
         val evidence = requireNotNull(bag.signalOf(HermesMemoryFiles.entryAngular(typed))) { "the typed entry reached the bag" }.evidence
         assertEquals(Nal.USER_UNIT, evidence.positive, "one user observation, counted once")
         assertEquals(0L, evidence.negative)
-        assertEquals(setOf(first, typed), BeliefRender.entriesOf(rendered.text).toSet())
+        assertEquals(listOf(first, typed).sorted(), BeliefRender.entriesOf(rendered.text).sorted())
         assertEquals(rendered.text, file.readText(), "the file is the render")
         assertEquals(rendered.cid, memory.renderTo().cid, "an unchanged file and bag render the same bytes")
         assertEquals(Nal.USER_UNIT, requireNotNull(bag.signalOf(HermesMemoryFiles.entryAngular(typed))).evidence.positive, "a second render does not count the edit again")
@@ -71,6 +71,23 @@ class HermesMemoryRenderTest {
         assertContentEquals(before, SignalCodec.encode(requireNotNull(bag.signalOf(angular))), "and no observation of the world")
     }
 
+    @Test fun aFileTheDaemonNeverRenderedSurvivesItsFirstRender() = withMemory { bag, root, memory ->
+        root.resolve("MEMORY.md").writeText(first + BeliefRender.DELIM + typed)
+        val rendered = memory.renderTo()
+        assertEquals(listOf(first, typed).sorted(), BeliefRender.entriesOf(rendered.text).sorted(), "with no stamp yet, the file is still the operator's")
+        for (entry in listOf(first, typed))
+            assertEquals(Nal.USER_UNIT, requireNotNull(bag.signalOf(HermesMemoryFiles.entryAngular(entry))) { entry }.evidence.positive)
+    }
+
+    @Test fun theRenderIngestsTheFileItIsRenderingNotTheDefaultOne() = withMemory { bag, root, memory ->
+        root.resolve("MEMORY.md").writeText("A line of the default file that is not this render's.")
+        root.resolve("OTHER.md").writeText(typed)
+        val rendered = memory.renderTo("OTHER.md")
+        assertEquals(listOf(typed), BeliefRender.entriesOf(rendered.text))
+        assertEquals(typed, root.resolve("OTHER.md").readText())
+        assertNull(bag.signalOf(HermesMemoryFiles.entryAngular("A line of the default file that is not this render's.")), "the other file was not read")
+    }
+
     @Test fun anEditIngestedAtSessionStartIsNotCountedAgainByTheRenderThatFollows() = withMemory { bag, root, memory ->
         held(bag, memory, first)
         memory.renderTo()
@@ -80,6 +97,6 @@ class HermesMemoryRenderTest {
         assertEquals(Nal.USER_UNIT, requireNotNull(bag.signalOf(angular)).evidence.positive)
         val rendered = memory.renderTo()
         assertEquals(Nal.USER_UNIT, requireNotNull(bag.signalOf(angular)).evidence.positive, "the render's own ingest of the same edit adds no evidence")
-        assertEquals(setOf(first, typed), BeliefRender.entriesOf(rendered.text).toSet())
+        assertEquals(listOf(first, typed).sorted(), BeliefRender.entriesOf(rendered.text).sorted())
     }
 }
