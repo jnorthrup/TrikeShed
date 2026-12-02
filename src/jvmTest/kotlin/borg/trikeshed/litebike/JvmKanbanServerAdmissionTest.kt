@@ -61,6 +61,17 @@ class JvmKanbanServerAdmissionTest {
         assertEquals(200, send("GET", "/api/health", origin = "http://evil.example").status)
     }
 
+    @Test fun aGetThatWritesIsAskedForItsOriginAsAPostIs() {
+        for (route in listOf("/api/beliefs/render", "/api/beliefs/render?k=8")) {
+            val refused = send("GET", route, origin = "https://evil.example")
+            assertEquals(403, refused.status, route)
+            assertEquals("""{"error":"origin_not_allowed"}""", refused.body, route)
+            for (origin in listOf("http://localhost:8891", "http://127.0.0.1:3000", null))
+                assertNotEquals(403, send("GET", route, origin = origin).status, "$route from $origin")
+        }
+        assertEquals(403, send("GET", "/api/beliefs/render", origin = "null").status, "an opaque origin is another site")
+    }
+
     @Test fun aTerminalIsNotStartedForAPeerOffTheMachine() {
         val offMachine = send("POST", "/api/graal/capsule/spawn", body = "{}", peer = "203.0.113.9")
         assertEquals(403, offMachine.status, offMachine.body)

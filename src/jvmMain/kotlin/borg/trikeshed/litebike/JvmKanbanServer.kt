@@ -115,6 +115,12 @@ class JvmKanbanServer(
 
         /** Routes that start a process or a terminal in the daemon: a peer off this machine is not served them unless the bind was opened. */
         private val PROCESS_STARTING = setOf("/api/graal/capsule/spawn")
+
+        /**
+         * GET routes that write something (row S73): the Origin rule asks for them as it does for a POST, because a page of another site can make
+         * the operator's browser send a GET without being able to read the answer. `GET /api/beliefs/render` rewrites `memories/MEMORY.md`.
+         */
+        private val WRITING_GETS = setOf("/api/beliefs/render")
     }
 
     /** Detached scope for best-effort surface fetches: a timed-out fetch is abandoned, not awaited. */
@@ -457,7 +463,7 @@ class JvmKanbanServer(
      */
     private fun refusal(payload: ByteArray, method: String, path: String, peer: String?): HttpResponse? {
         hostRefusal(payload)?.let { return it }
-        if (method != "GET" && method != "HEAD" && method != "OPTIONS") {
+        if ((method != "GET" && method != "HEAD" && method != "OPTIONS") || (method == "GET" && path.substringBefore('?') in WRITING_GETS)) {
             val end = indexOfHeaderBoundary(payload, payload.size)
             if (!httpOriginAllowed(payload.decodeToString(0, if (end < 0) payload.size else end), allowedOrigins))
                 return HttpResponse(403, """{"error":"origin_not_allowed"}""")
