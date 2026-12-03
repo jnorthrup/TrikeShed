@@ -523,4 +523,43 @@ class YamlParserTest {
         assertEquals(2 to 2, more.entries[1].value.span.let { it.a to it.b })
         assertEquals(5 to 5, more.entries[3].value.span.let { it.a to it.b })
     }
+
+    @Test fun aMappingThatIsAnItemHoldsAllItsKeysWhateverSpacesFollowTheDash() {
+        check("-   repo: x\n    rev: 1\n    hooks:\n    -   id: a\n    -   id: b\n-   repo: y\n    rev: 2\n",
+            listOf(mapOf("repo" to "x", "rev" to 1, "hooks" to listOf(mapOf("id" to "a"), mapOf("id" to "b"))), mapOf("repo" to "y", "rev" to 2)))
+        check("a:\n  -    k: 1\n       m: 2\n  - n: 3\n", mapOf("a" to listOf(mapOf("k" to 1, "m" to 2), mapOf("n" to 3))))
+        // one space, as before
+        check("- k: 1\n  m: 2\n- n: 3\n", listOf(mapOf("k" to 1, "m" to 2), mapOf("n" to 3)))
+    }
+
+    @Test fun aFlowCollectionHasNoItemWhereItsTextHasNone() {
+        // a comma after the last item, white space and line breaks alone
+        check("a: [1, 2, ]\nb: [ ]\nc: [\n]\nd: { }\n", mapOf("a" to listOf(1, 2), "b" to listOf<Any?>(), "c" to listOf<Any?>(), "d" to mapOf<String, Any?>()))
+        // an item of a mapping that has no colon is a key with no value
+        check("a: {x, y: 1}\nb: {z}\n", mapOf("a" to mapOf("x" to null, "y" to 1), "b" to mapOf("z" to null)))
+    }
+
+    @Test fun aQuotedKeyIsTheTextItEncodes() {
+        check("\"a\\\\b\": 1\n'it''s': 2\n\"tab\\there\": 3\n\"\\u00e9\": 4\n", mapOf("a\\b" to 1, "it's" to 2, "tab\there" to 3, "\u00e9" to 4))
+    }
+
+    @Test fun aSequenceMayBeTheItemOfASequence() {
+        check("- - a\n  - b\n- - c\n", listOf(listOf("a", "b"), listOf("c")))
+        check("a:\n  - - x\n    - y\n  - z\n", mapOf("a" to listOf(listOf("x", "y"), "z")))
+        check("- - - deep\n", listOf(listOf(listOf("deep"))))
+        check("- - k: 1\n    m: 2\n  - n\n", listOf(listOf(mapOf("k" to 1, "m" to 2), "n")))
+    }
+
+    @Test fun anAnchorAloneOnALineNamesTheNodeThatFollowsIt() {
+        // a block mapping on the lines below it, at the anchor's own indent
+        check("x-services:\n    &base\n    d: 1\n    e: 2\nservices:\n    a: *base\n", mapOf("x-services" to mapOf("d" to 1, "e" to 2), "services" to mapOf("a" to mapOf("d" to 1, "e" to 2))))
+        // a flow collection or a scalar after it on its line, and an alias alone
+        check("a:\n  &l [\n    x,\n    y\n  ]\nb: *l\n", mapOf("a" to listOf("x", "y"), "b" to listOf("x", "y")))
+        check("a:\n  &s text\nb: *s\nc:\n  *s\n", mapOf("a" to "text", "b" to "text", "c" to "text"))
+        // a flow collection with a pair in it after the anchor, and a scalar that goes on over lines
+        check("a:\n  &l [x: 1]\nb: *l\nc:\n  &m {y: 2}\nd: *m\n", mapOf("a" to listOf(mapOf("x" to 1)), "b" to listOf(mapOf("x" to 1)), "c" to mapOf("y" to 2), "d" to mapOf("y" to 2)))
+        check("x:\n  &s\n  multi\n  line\ny: 1\n", mapOf("x" to "multi line", "y" to 1))
+        // an alias alone on the line after a dash, and an item after it
+        check("s: &s text\na:\n  -\n    *s\n  - x\n", mapOf("s" to "text", "a" to listOf("text", "x")))
+    }
 }
