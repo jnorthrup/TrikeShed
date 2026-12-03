@@ -426,4 +426,51 @@ class YamlParserTest {
         // a root scalar
         check("text\nmore\n", "text more")
     }
+
+    @Test fun aFlowCollectionMayGoOnOverSeveralLines() {
+        check("a: [1,\n  2,\n  3]\nb: {x: 1,\n  y: 2}\nc: 4\n", mapOf("a" to listOf(1, 2, 3), "b" to mapOf("x" to 1, "y" to 2), "c" to 4))
+        // it may begin on the line after its key or dash, one item to a line, with its brackets alone
+        check("github:\n  [\n    A,\n    B,\n    C\n  ]\nd: 1\n", mapOf("github" to listOf("A", "B", "C"), "d" to 1))
+        check("a:\n  {\n    k: v,\n    m: n\n  }\nz: 1\n", mapOf("a" to mapOf("k" to "v", "m" to "n"), "z" to 1))
+        check("- [a,\n  b]\n- {k: v,\n  m: n}\n- z\n", listOf(listOf("a", "b"), mapOf("k" to "v", "m" to "n"), "z"))
+        // nested, with comments and blank lines between its lines
+        check("a: [[1, 2],\n  [3, 4]]\n", mapOf("a" to listOf(listOf(1, 2), listOf(3, 4))))
+        check("a: [\n  1, # one\n\n  # skipped\n  2\n]\nb: 1\n", mapOf("a" to listOf(1, 2), "b" to 1))
+        // a bracket inside a quoted item is text
+        check("a: [\"x]\",\n  'y}']\n", mapOf("a" to listOf("x]", "y}")))
+        // what follows the closing bracket is a comment
+        check("a: [1,\n  2] # c\nb: 1\n", mapOf("a" to listOf(1, 2), "b" to 1))
+    }
+
+    @Test fun aFlowCollectionAtTheRootIsTheDocument() {
+        check("{\"a\": 1, \"b\": [1, 2, {\"c\": \"d\"}],\n \"e\": \"f:g\", \"h:i\": 2}\n", mapOf("a" to 1, "b" to listOf(1, 2, mapOf("c" to "d")), "e" to "f:g", "h:i" to 2))
+        check("[1, 2,\n 3]\n", listOf(1, 2, 3))
+        check("{\n  \"name\": \"x\",\n  \"tags\": [\"a\", \"b\"],\n  \"n\": -1.5e3,\n  \"ok\": true,\n  \"none\": null\n}\n", mapOf("name" to "x", "tags" to listOf("a", "b"), "n" to -1500.0, "ok" to true, "none" to null))
+        // the escapes of a quoted string
+        check("{\"s\": \"a\\\"b\\\\c\\u00e9\\n\"}\n", mapOf("s" to "a\"b\\c\u00e9\n"))
+        // empty collections
+        check("{}\n", mapOf<String, Any?>())
+        check("[]\n", listOf<Any?>())
+        check("a: {}\nb: []\n", mapOf("a" to mapOf<String, Any?>(), "b" to listOf<Any?>()))
+    }
+
+    @Test fun aKeyOfAFlowMappingMayHoldAColonAndAnItemMayBeAPair() {
+        check("{\"h:i\": 2, 'j:k': 3, \"l\":4}\n", mapOf("h:i" to 2, "j:k" to 3, "l" to 4))
+        check("a: [cron: \"40 1 * * *\"]\nb: [x: 1, y]\n", mapOf("a" to listOf(mapOf("cron" to "40 1 * * *")), "b" to listOf(mapOf("x" to 1), "y")))
+        // a colon that no white space follows is text in a plain scalar
+        check("a: [http://x.y, b:c]\n", mapOf("a" to listOf("http://x.y", "b:c")))
+    }
+
+    @Test fun aFlowCollectionThatIsNeverClosedIsRefusedAndNotReadAsFarAsTheTextGoes() {
+        for (text in listOf("a: [1, 2\nb: 3\n", "a: {x: 1\n", "[1, 2\n")) {
+            assertFailsWith<IllegalArgumentException>("the text <" + text.replace("\n", "\\n") + ">") { YamlParser.reify(text) }
+        }
+    }
+
+    @Test fun aFlowCollectionSpansItsLines() {
+        val root = YamlParser.parse("a: [1,\n  2]\nb: 1\n").root as YamlMappingNode
+        assertEquals(1 to 2, root.entries[0].value.span.let { it.a to it.b })
+        assertEquals(1 to 2, root.entries[0].span.let { it.a to it.b })
+        assertEquals(3 to 3, root.entries[1].span.let { it.a to it.b })
+    }
 }
