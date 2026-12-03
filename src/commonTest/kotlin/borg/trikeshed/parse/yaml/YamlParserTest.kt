@@ -279,4 +279,54 @@ class YamlParserTest {
     @Test fun aByteOrderMarkIsNotPartOfTheFirstKey() {
         check("\uFEFFname: x\nb: y\n", mapOf("name" to "x", "b" to "y"))
     }
+
+    @Test fun aScalarThatContinuesOnTheNextLinesIsOneScalar() {
+        // a plain scalar goes on over the lines indented further: a break is a space, a blank line is a break
+        check("a: x\n  y\n", mapOf("a" to "x y"))
+        check("a: x\n  y\n  z\nb: 2\n", mapOf("a" to "x y z", "b" to 2))
+        check("a: x\n  y\n\n  z\n", mapOf("a" to "x y\nz"))
+        check("a: x\n\n  y\nb: 2\n", mapOf("a" to "x\ny", "b" to 2))
+        check("a: x\n\nb: 2\n", mapOf("a" to "x", "b" to 2))
+        // the spaces at the ends of the lines are not part of it, the spaces inside are
+        check("a: x   \n   y  \nb: 1\n", mapOf("a" to "x y", "b" to 1))
+        check("a: x  y\n  z\n", mapOf("a" to "x  y z"))
+        // a comment line ends it; what continues it is text, a dash and a number included, and it is a string once joined
+        check("a: x\n  # c\nb: 1\n", mapOf("a" to "x", "b" to 1))
+        check("a: x\n  - y\n", mapOf("a" to "x - y"))
+        check("a: 1\n  2\n", mapOf("a" to "1 2"))
+        // in a nested mapping, an item of a sequence and a mapping that is an item
+        check("a:\n  b: x\n    y\n  c: 1\n", mapOf("a" to mapOf("b" to "x y", "c" to 1)))
+        check("- x\n  y\n- z\n", listOf("x y", "z"))
+        check("- a: x\n    y\n  b: 1\n", listOf(mapOf("a" to "x y", "b" to 1)))
+        check("a: x\n  y\n  z\nb: |\n  q\n", mapOf("a" to "x y z", "b" to "q\n"))
+    }
+
+    @Test fun aQuotedScalarGoesOnToItsClosingQuote() {
+        check("a: 'x\n  y'\n", mapOf("a" to "x y"))
+        check("a: \"x\n  y\"\n", mapOf("a" to "x y"))
+        check("a: 'it''s\n  ok'\n", mapOf("a" to "it's ok"))
+        check("a: 'x\n\n  y'\n", mapOf("a" to "x\ny"))
+        check("a: 'x  \n  y'\n", mapOf("a" to "x y"))
+        check("a: '1\n  2'\n", mapOf("a" to "1 2"))
+        check("a: 'a: b\n  c'\nd: 1\n", mapOf("a" to "a: b c", "d" to 1))
+        // what follows the closing quote is a comment
+        check("a: 'x\n  y' # c\nb: 1\n", mapOf("a" to "x y", "b" to 1))
+        check("a: \"x\n  y\" # c\nb: 1\n", mapOf("a" to "x y", "b" to 1))
+        // a backslash ends a line of a double-quoted scalar, and takes the break with it; two do not
+        check("a: \"x\\\n  y\"\n", mapOf("a" to "xy"))
+        check("a: \"x\\\n  y\\\n  z\"\n", mapOf("a" to "xyz"))
+        check("a: \"p\\\\\n  q\"\n", mapOf("a" to "p\\ q"))
+        // an item of a sequence
+        check("- 'a\n  b'\n- c\n", listOf("a b", "c"))
+        // a quoted scalar that closes on its line is as before
+        check("a: 'x'\nb: \"y\"\n", mapOf("a" to "x", "b" to "y"))
+    }
+
+    @Test fun anApostropheInsideAPlainScalarOrKeyIsNotAQuote() {
+        check("a: it's x\n", mapOf("a" to "it's x"))
+        check("it's: 1\nb: 2\n", mapOf("it's" to 1, "b" to 2))
+        check("- it's x: y\n", listOf(mapOf("it's x" to "y")))
+        check("- The dashboard tab needs Hermes' web extra: pip install \"hermes-agent[web]\".\n",
+            listOf(mapOf("The dashboard tab needs Hermes' web extra" to "pip install \"hermes-agent[web]\".")))
+    }
 }
