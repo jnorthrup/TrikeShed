@@ -111,6 +111,7 @@ class TrajectoryReductionTest {
         assertTrue(reduce(listOf(failed("no patch"), failed("no patch"), failed("no patch"))).frozen)
         assertFalse(reduce(listOf(failed("no patch"), failed("no patch"))).frozen, "two are not three")
         assertFalse(reduce(listOf(failed("no patch"), failed("no patch"), applied())).frozen, "the last one is unlike the two before it")
+        assertFalse(reduce(listOf(applied(), failed("no patch"), failed("no patch"))).frozen, "the first of the three is unlike the other two")
         assertFalse(reduce(listOf(failed("no patch"), applied(), failed("no patch"))).frozen)
         assertTrue(reduce(listOf(applied(), failed("boom"), failed("a"), failed("b"))).frozen, "the last three of four: three gate-reds, whatever their reasons")
         assertFalse(reduce(listOf(failed("boom"), failed("boom"), failed("boom"), applied())).frozen, "an old run of three does not freeze a task that moved on")
