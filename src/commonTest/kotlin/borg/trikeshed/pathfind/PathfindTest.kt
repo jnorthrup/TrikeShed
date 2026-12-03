@@ -115,10 +115,13 @@ class PathfindTest {
                 val s = random.nextInt(n)
                 val t = random.nextInt(n)
                 val where = "seed $seed, $s to $t"
+                val share = DoubleArray(n) { random.nextInt(0, 5) / 4.0 } // 0, a quarter, a half, three quarters or all of a node's distance
                 val results = listOf(
                     "dijkstra" to g.dijkstra(s, t) { it },
                     "A* with the exact distance" to g.aStar(s, t, { it }) { v -> if (d[v][t] != inf) d[v][t] else 0.0 },
                     "A* with half of it" to g.aStar(s, t, { it }) { v -> if (d[v][t] != inf) d[v][t] / 2 else 0.0 },
+                    // admissible and not consistent: a node's own share of its distance, so a neighbour can be far lower than the step to it allows
+                    "A* with a share of it per node" to g.aStar(s, t, { it }) { v -> if (d[v][t] != inf) d[v][t] * share[v] else 0.0 },
                 )
                 for ((name, result) in results) {
                     if (d[s][t] == inf) { assertNull(result, "$name: no path, $where"); continue }
