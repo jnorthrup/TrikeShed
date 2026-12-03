@@ -147,6 +147,18 @@ class SqlExpressionTest {
     }
 
     @Test
+    fun positionIsTheStandardSpellingOfItsFunction() {
+        assertEquals(listOf(listOf(2.0)), rows("select position('b' in 'abc')"))
+        assertEquals(listOf(listOf(0.0)), rows("select position('z' in 'abc')"), "no match is 0, not NULL")
+        assertEquals(listOf(listOf(1.0)), rows("select position('' in 'abc')"), "an empty needle is at 1")
+        assertEquals(listOf(listOf(3.0)), rows("select position('b' in 'a\uD83D\uDE00b')"), "a position counts characters, not UTF-16 units")
+        assertEquals(listOf(listOf(null)), rows("select position('a' in null)"), "NULL in, NULL out")
+        assertEquals(listOf(listOf(null)), rows("select position(null in 'abc')"))
+        assertEquals(listOf(listOf(3.0)), rows("select position('b' in 'abc') + 1"), "it is an expression")
+        assertEquals(listOf(listOf(1.0), listOf(1.0), listOf(0.0), listOf(0.0), listOf(1.0), listOf(1.0)), rows("select position('x' in v) from d order by g, v"))
+    }
+
+    @Test
     fun anErrorNamesTheColumnNotTheWindowItWasReadFrom() {
         val ambiguous = surface.sql("select id from t, u where id = 1")
         assertEquals(400, ambiguous.status)
