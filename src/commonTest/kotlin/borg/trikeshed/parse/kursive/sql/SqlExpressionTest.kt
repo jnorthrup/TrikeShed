@@ -200,6 +200,19 @@ class SqlExpressionTest {
     }
 
     @Test
+    fun anAggregateOverDistinctValues() {
+        // d.g: 1, 1, 2, 2, null, null; d.v: x, x, y, z, x, x
+        assertEquals(listOf(listOf(2.0, 4.0, 6.0)), rows("select count(distinct g), count(g), count(*) from d"))
+        assertEquals(listOf(listOf(3.0)), rows("select sum(distinct g) from d"))
+        assertEquals(listOf(listOf(1.5)), rows("select avg(distinct g) from d"))
+        assertEquals(listOf(listOf(1.0, 2.0)), rows("select min(distinct g), max(distinct g) from d"))
+        assertEquals(listOf(listOf(0.0)), rows("select count(distinct g) from d where false"), "count over no rows is 0")
+        assertEquals(listOf(listOf(1.0)), rows("select count(distinct 1) from d"))
+        assertEquals(listOf(listOf(1.0, 1.0), listOf(2.0, 2.0), listOf(null, 1.0)), rows("select g, count(distinct v) from d group by g order by g"))
+        assertEquals(listOf(listOf(3.0)), rows("select count(distinct v) from d"))
+    }
+
+    @Test
     fun anErrorNamesTheColumnNotTheWindowItWasReadFrom() {
         val ambiguous = surface.sql("select id from t, u where id = 1")
         assertEquals(400, ambiguous.status)
