@@ -140,6 +140,17 @@ class SqlFunctionsTest {
         assertEquals(null, one("select sign(null)"))
         refused("select mod(10, 0)", "division by zero")
         refused("select sqrt(-1)", "cannot take square root of a negative number")
+        refused("select power(0, -1)", "zero raised to a negative power is undefined")
+        refused("select power(-8, 0.5)", "a negative number raised to a non-integer power yields a complex result")
+        // a whole number stays a whole number in the reply (7, not 7.0), as it does through abs
+        assertEquals("""[{"floor":7,"round":7,"sign":-1,"mod":1}]""", surface.sql("select floor(7), round(7), sign(-3), mod(10, 3)").body)
+    }
+
+    @Test
+    fun aCountOrAPositionIsAWholeNumberAndATextHasALimit() {
+        refused("select left('abc', 1.5)", "function left(")
+        refused("select repeat('x', 2000000000)", "requested length too large")
+        assertEquals("xxx", one("select repeat('x', 3)"))
     }
 
     @Test
