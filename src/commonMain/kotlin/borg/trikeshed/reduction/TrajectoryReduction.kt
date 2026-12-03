@@ -8,6 +8,7 @@ import borg.trikeshed.torrent.Sha1
 import borg.trikeshed.lib.j
 import borg.trikeshed.lib.α
 import borg.trikeshed.lib.size
+import borg.trikeshed.lib.toSeries
 import borg.trikeshed.lib.get
 
 /**
@@ -21,21 +22,15 @@ fun verdictFor(
     attemptCount: Int,
     deps: List<String>,
 ): TrajectoryVerdict {
-    val series = emptySeriesOf<SessionCause>().let { empty ->
-        // Build a Series<SessionCause> from a list — uses the same α map mechanism.
-        var result = empty
-        for (c in cardCauses) result = result α { c }
-        result
-    }
     val payload = TrajectoryPayload(
         title = taskFingerprint,
         headSha = taskFingerprint,
-        causes = series,
+        causes = cardCauses.toSeries(),
         depJobIds = deps,
     )
     val carrier = TrajectoryCarrier(payload)
     val reduction = TrajectoryReduction()
-    return reduction.executeWithCheckpoints(carrier).output.copy(attemptCount = attemptCount)
+    return reduction.executeWithCheckpoints(carrier).output.copy(taskFingerprint = taskFingerprint, attemptCount = attemptCount)
 }
 
 data class TrajectoryPayload(
@@ -59,7 +54,7 @@ object TrajectoryPhaseAlg : PhaseAlg {
             var foundComplete = false
             for (i in 0 until deps.size) {
                 val item = deps[i]
-                if (item.jobId.value == id && item.lifecycle == "complete") {
+                if (item.jobId.value == id && item.lifecycle == "closed") {
                     foundComplete = true
                     break
                 }
@@ -138,7 +133,8 @@ class TrajectoryReduction : LcncReduction<String, SessionCause, TrajectoryOutcom
     }
 
     override fun executeWithCheckpoints(input: ReductionCarrier<*>): ReductionResult<TrajectoryVerdict> {
-        val carrier = input as TrajectoryCarrier
+        // any other carrier (the registry hands over an empty one for a payload it cannot use) is a trajectory with no causes
+        val carrier = input as? TrajectoryCarrier ?: TrajectoryCarrier(TrajectoryPayload("", "", emptySeriesOf()))
         val payload = carrier.payload
 
         val fingerprint = keyAlg.extractor.extract(carrier)
