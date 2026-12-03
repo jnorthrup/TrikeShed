@@ -90,6 +90,36 @@ class CasBackedCausalGraphTest {
     }
 
     @Test
+    fun aKeyThatNeedsEscapingIsStoredAsJsonTheStrictReaderAcceptsAndReadsBack() {
+        for (key in listOf("quo\"te", "back\\slash", "tab\there", "line\nfeed", "\u0001control", "é水😀", "")) {
+            val g = graph()
+            val a = g.submitNode("a", emptyList(), "{\"n\":1}")
+            val id = g.submitNode(key, listOf(a), "{\"n\":2}")
+            val doc = reifyStrict(g.casStore.get(id)!!.decodeToString()) as Map<*, *>
+            assertEquals(key, doc["causalKey"], "submit: ${key.length} chars")
+            val tombstone = g.retractNode(key, id)
+            val dead = reifyStrict(g.casStore.get(tombstone)!!.decodeToString()) as Map<*, *>
+            assertEquals(key, dead["causalKey"], "retract: ${key.length} chars")
+            assertEquals(listOf(id, a), g.traverse(id), "traverse: ${key.length} chars")
+        }
+    }
+
+    @Test
+    fun aKeyCannotAddMembersToTheDocument() {
+        val key = "k\",\"deps\":[\"injected\"],\"x\":\""
+        val g = graph()
+        val a = g.submitNode("a", emptyList(), "{\"n\":1}")
+        val id = g.submitNode(key, listOf(a), "{\"n\":2}")
+        val doc = reifyStrict(g.casStore.get(id)!!.decodeToString()) as Map<*, *>
+        assertEquals(listOf("kind", "causalKey", "deps", "payload"), doc.keys.toList())
+        assertEquals(key, doc["causalKey"])
+        assertEquals(listOf(a.value), doc["deps"] as List<*>)
+        val dead = reifyStrict(g.casStore.get(g.retractNode(key, id))!!.decodeToString()) as Map<*, *>
+        assertEquals(listOf("kind", "causalKey", "tombstone", "retracts"), dead.keys.toList())
+        assertEquals(key, dead["causalKey"])
+    }
+
+    @Test
     fun theRootIsTheLastNodeSubmittedOrRetractedAndARetractionNamesWhatItRetracts() {
         val g = graph()
         val a = g.submitNode("a", emptyList(), "{\"n\":1}")
