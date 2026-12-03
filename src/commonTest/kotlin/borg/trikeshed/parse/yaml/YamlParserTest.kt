@@ -586,4 +586,25 @@ class YamlParserTest {
         assertEquals(1002, (YamlParser.parse(aliases(map, 1001)).root as YamlMappingNode).entries.size)
         assertFailsWith<IllegalArgumentException> { YamlParser.parse(aliases(map, 1002)) }
     }
+
+    @Test fun aTagDecidesHowItsScalarReads() {
+        // the standard tags of YAML's own type library, as PyYAML's safe_load reads them
+        check("!!str 123", "123")
+        check("!!int '42'", 42)
+        check("!!float 1", 1.0)
+        check("!!bool 'true'", true)
+        check("!!null ''", null)
+        check("!!seq [1, 2]", listOf(1, 2))
+        check("!!map {a: 1}", mapOf("a" to 1))
+        check("a: !!str 123", mapOf("a" to "123"))
+        // a tag of the application's own: PyYAML refuses it; this reader drops the tag and reads its node (a decision)
+        check("!REF foo", "foo")
+    }
+
+    @Test fun anExplicitKeyIsAKey() {
+        // `? key` and the `: value` under it, as PyYAML reads them
+        check("? key\n: value\n", mapOf("key" to "value"))
+        check("? key\n", mapOf("key" to null))
+        check("? a\n: 1\n? b\n: 2\n", mapOf("a" to 1, "b" to 2))
+    }
 }
