@@ -398,7 +398,24 @@ class SqlParser(private val cs: CharSeries) {
         val quoted = peek() == '"'
         val id = parseIdentifier() ?: return null
         skipWs()
-        if (peek() == '(') return parsePostfix(Call(id.name.catalogName(), parseArgs() ?: return null))
+        if (peek() == '(') {
+            val name = id.name.catalogName()
+            // `POSITION(substring IN string)`, the standard spelling of position(); its separator is not the IN of a list
+            if (name == "position") {
+                cs.pos++
+                skipWs()
+                val needle = parseExpr() ?: return null
+                skipWs()
+                if (!matchKeyword("IN")) return null
+                skipWs()
+                val haystack = parseExpr() ?: return null
+                skipWs()
+                if (peek() != ')') return null
+                cs.pos++
+                return parsePostfix(Call(name, s_[needle, haystack]))
+            }
+            return parsePostfix(Call(name, parseArgs() ?: return null))
+        }
         // every unquoted column reference lands here: the length gate keeps the common case free of the word scan
         if (!quoted && id.name.size in 12..15) for (word in SESSION_WORDS) if (id.name.eqFold(word)) return parsePostfix(Call(word, emptySeriesOf()))
         if (peek() == ':' && !(cs.pos + 1 < cs.limit && cs[cs.pos + 1] == ':')) {

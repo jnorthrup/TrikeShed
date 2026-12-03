@@ -170,6 +170,8 @@ object SqlFunctions {
         "initcap" to Scalar(1..1) { a -> strict(a) { initcap(text(a[0]!!)) } },
         "split_part" to Scalar(3..3) { a -> strict(a) { splitPart(text(a[0]!!), text(a[1]!!), whole("split_part", a[2]!!)) } },
         "starts_with" to Scalar(2..2) { a -> strict(a) { text(a[0]!!).startsWith(text(a[1]!!)) } },
+        // pg's position(substring in string): 1-based, in characters, 0 when absent
+        "position" to Scalar(2..2) { a -> strict(a) { positionOf(text(a[0]!!), text(a[1]!!)) } },
     )
 
     /** pg's cap on a text value, 1 GiB less one. */
@@ -237,6 +239,20 @@ object SqlFunctions {
             append(if (!alnum) c else if (inWord) c.lowercaseChar() else c.uppercaseChar())
             inWord = alnum
         }
+    }
+
+    /** The position of [needle] in [haystack], 1-based and counted in characters (code points), 0 when absent; pg's position(). */
+    private fun positionOf(needle: CharSequence, haystack: CharSequence): Long {
+        if (needle.isEmpty()) return 1L
+        val at = starts(haystack)
+        for (c in 0 until at.size - 1) {
+            val i = at[c]
+            if (i + needle.length > haystack.length) break
+            var k = 0
+            while (k < needle.length && haystack[i + k] == needle[k]) k++
+            if (k == needle.length) return c + 1L
+        }
+        return 0L
     }
 
     /** The [n]th field of [s] split at [delimiter], from 1, or from the end when [n] is negative; an empty delimiter leaves one field. */
