@@ -124,7 +124,9 @@ class MemoryToolDispatcher(private val store: MemoryStore) {
     private fun grep(args: Map<String, String>): String {
         val pattern = args["pattern"] ?: return "error: missing 'pattern'"
         val pathFilter = args["path"]
-        val regex = try { Regex(pattern) } catch (e: Exception) {
+        val regex = try {
+            Regex(pattern).also { it.containsMatchIn("") } // JS builds the RegExp lazily: an invalid pattern throws only when used
+        } catch (e: Throwable) { // a JS SyntaxError is a Throwable and not an Exception
             return "error: invalid regex: ${e.message}"
         }
         val results = mutableListOf<String>()
