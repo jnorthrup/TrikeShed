@@ -277,19 +277,34 @@ class DirectYamlParser(val lines: List<String>, val anchors: MutableMap<String, 
     }
 
     fun parseBlock(indent: Int, parentIndent: Int = -1): YamlNode {
-        val firstLine = peekLine() ?: return YamlScalarNode(null, lines.size j lines.size)
-        if (isSequenceEntry(firstLine.content)) {
-            return parseSequence(firstLine.indent)
+        val first = peekLine() ?: return YamlScalarNode(null, lines.size j lines.size)
+        val anchor = anchorOf(first.content)
+        val rest = if (anchor == null) first.content else first.content.substring(anchor.length + 1).trim()
+        val node = when {
+            // an anchor alone on its line names the node on the lines below it
+            anchor != null && rest.isEmpty() -> { lineIdx = first.lineNum; parseBlock(indent, parentIndent) }
+            // `&a k: v` anchors the key, which this reader does not read: the line is read as it stands
+            anchor != null && findColon(rest) >= 0 && !rest.startsWith("[") && !rest.startsWith("{") -> blockOf(first, parentIndent)
+            else -> blockOf(first.copy(content = rest), parentIndent)
         }
-        if (firstLine.content.startsWith("[") || firstLine.content.startsWith("{")) {
-            lineIdx = firstLine.lineNum
-            return flowNode(firstLine.content, firstLine.lineNum)
+        if (anchor != null) anchors[anchor] = node
+        return node
+    }
+
+    /** The block that begins with [first], whose content may have lost an anchor that began it. */
+    private fun blockOf(first: LineInfo, parentIndent: Int): YamlNode {
+        if (isSequenceEntry(first.content)) {
+            return parseSequence(first.indent)
         }
-        val colonIdx = findColon(firstLine.content)
-        if (colonIdx >= 0) {
-            return parseMapping(firstLine.indent)
+        aliasOf(first.content, first.lineNum)?.let { lineIdx = first.lineNum; return it }
+        if (first.content.startsWith("[") || first.content.startsWith("{")) {
+            lineIdx = first.lineNum
+            return flowNode(first.content, first.lineNum)
         }
-        return parseScalar(parentIndent)
+        if (findColon(first.content) >= 0) {
+            return parseMapping(first.indent)
+        }
+        return parseScalar(parentIndent, first.content)
     }
 
     fun findColon(str: String): Int {
@@ -547,11 +562,11 @@ class DirectYamlParser(val lines: List<String>, val anchors: MutableMap<String, 
      * The scalar that begins on the next line, in a collection indented [parentIndent] (-1 at the root): a plain or quoted scalar, which goes on
      * over the lines under it that are indented further than that collection, as a scalar after its key does ([continuedScalar]).
      */
-    fun parseScalar(parentIndent: Int): YamlNode {
+    fun parseScalar(parentIndent: Int, content: String? = null): YamlNode {
         val startLine = lineIdx + 1
         val line = peekLine() ?: return YamlScalarNode(null, startLine j startLine)
         lineIdx = line.lineNum
-        return continuedScalarNode(line.content, parentIndent, line.lineNum)
+        return continuedScalarNode(content ?: line.content, parentIndent, line.lineNum)
     }
 }
 
