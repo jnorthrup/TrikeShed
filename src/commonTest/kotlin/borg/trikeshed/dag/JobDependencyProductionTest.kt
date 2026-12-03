@@ -118,4 +118,25 @@ class JobDependencyProductionTest {
         net.put("z", "active", 1)
         assertNull(net.agenda.popNext(), "the rules ran again over the same facts: one firing")
     }
+
+    @Test
+    fun theRuleVersionIsOneIdNotADigestForEveryActivation() = runTest {
+        // every op of a board with submitted jobs evaluates all of them, and a digest of a constant for each was the cost of 4,000 jobs (C98)
+        val net = ReteNetwork()
+        net.put("a", "submitted", 1)
+        net.put("b", "submitted", 1)
+        val first = assertNotNull(net.agenda.popNext())
+        val second = assertNotNull(net.agenda.popNext())
+        assertEquals(JobDependencyProduction.START_RULE, first.ruleId)
+        assertTrue(first.ruleVersionCid === second.ruleVersionCid, "one id for the rule, taken once")
+        net.put("c", "active", 1)
+        net.put("d", "submitted", 1, listOf("c"))
+        net.move("c", "failed", 2)
+        val blocked = assertNotNull(net.agenda.popNext())
+        assertEquals(JobDependencyProduction.BLOCK_RULE, blocked.ruleId)
+        net.put("e", "active", 1)
+        net.put("f", "submitted", 1, listOf("e"))
+        net.move("e", "failed", 2)
+        assertTrue(blocked.ruleVersionCid === assertNotNull(net.agenda.popNext()).ruleVersionCid)
+    }
 }
