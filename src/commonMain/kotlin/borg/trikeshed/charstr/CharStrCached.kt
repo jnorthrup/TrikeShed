@@ -302,17 +302,7 @@ internal fun computeGraphemes(): Int {
     return -1
 }
 
-internal fun computeXXH3(seq: CharSequence): Long {
-    // XXH3 stub — proper impl is a platform expect/actual.
-    // Uses FNV1a-64 as interim stand-in.
-    var hash = -3750763034362895579L // FNV offset basis
-    val bytes = seq.toString().encodeToByteArray()
-    for (byte in bytes) {
-        hash = hash xor byte.toLong()
-        hash *= 1099511628211L // FNV prime
-    }
-    return hash
-}
+internal fun computeXXH3(seq: CharSequence): Long = Xxh3.hash64(seq.toString().encodeToByteArray())
 
 internal fun computeHash(op: TextK.HashK): Long {
     // Dispatch to the right hash family — platform expect/actual.
