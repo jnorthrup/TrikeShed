@@ -135,6 +135,18 @@ class SqlExpressionTest {
     }
 
     @Test
+    fun limitAllAndFetchFirstAreTheLimitTheySpell() {
+        assertEquals(listOf(listOf(1.0), listOf(2.0), listOf(3.0)), rows("select id from t order by id limit all"), "LIMIT ALL is no limit")
+        assertEquals(listOf(listOf(1.0), listOf(2.0)), rows("select id from t order by id fetch first 2 rows only"))
+        assertEquals(listOf(listOf(1.0)), rows("select id from t order by id fetch first row only"), "no count is one row")
+        assertEquals(listOf(listOf(2.0), listOf(3.0)), rows("select id from t order by id offset 1 row fetch next 2 rows only"))
+        assertEquals(listOf(listOf(2.0), listOf(3.0)), rows("select id from t order by id fetch first 2 rows only offset 1"), "LIMIT and OFFSET in either order")
+        assertEquals(rows("select id from t order by id limit 2 offset 1"), rows("select id from t order by id fetch first 2 rows only offset 1 row"))
+        assertEquals(400, surface.sql("select id from t fetch first 2 rows with ties").status, "WITH TIES is not read")
+        assertEquals(400, surface.sql("select id from t fetch first 2").status, "a FETCH without ROWS ONLY is a syntax error")
+    }
+
+    @Test
     fun anErrorNamesTheColumnNotTheWindowItWasReadFrom() {
         val ambiguous = surface.sql("select id from t, u where id = 1")
         assertEquals(400, ambiguous.status)
