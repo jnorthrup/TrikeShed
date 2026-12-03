@@ -294,6 +294,8 @@ class YamlParserTest {
         check("a: x\n  # c\nb: 1\n", mapOf("a" to "x", "b" to 1))
         check("a: x\n  - y\n", mapOf("a" to "x - y"))
         check("a: 1\n  2\n", mapOf("a" to "1 2"))
+        // a comment at the end of a continuation line ends the scalar
+        check("a: x\n  y # c\nb: 1\n", mapOf("a" to "x y", "b" to 1))
         // in a nested mapping, an item of a sequence and a mapping that is an item
         check("a:\n  b: x\n    y\n  c: 1\n", mapOf("a" to mapOf("b" to "x y", "c" to 1)))
         check("- x\n  y\n- z\n", listOf("x y", "z"))
@@ -316,6 +318,13 @@ class YamlParserTest {
         check("a: \"x\\\n  y\"\n", mapOf("a" to "xy"))
         check("a: \"x\\\n  y\\\n  z\"\n", mapOf("a" to "xyz"))
         check("a: \"p\\\\\n  q\"\n", mapOf("a" to "p\\ q"))
+        // a single-quoted scalar has no escapes, so its backslash is a backslash; a double-quoted one escapes its quote
+        check("a: 'x\\\n  y'\n", mapOf("a" to "x\\ y"))
+        check("a: \"x\\\"\n  y\"\n", mapOf("a" to "x\" y"))
+        check("a: \"x \\\" y\n  z\"\nb: 1\n", mapOf("a" to "x \" y z", "b" to 1))
+        // a hash inside the quotes of a continuation line is text
+        check("a: 'x\n  y # z'\n", mapOf("a" to "x y # z"))
+        check("a: \"x\n  y # z\"\n", mapOf("a" to "x y # z"))
         // an item of a sequence
         check("- 'a\n  b'\n- c\n", listOf("a b", "c"))
         // a quoted scalar that closes on its line is as before
@@ -326,7 +335,22 @@ class YamlParserTest {
         check("a: it's x\n", mapOf("a" to "it's x"))
         check("it's: 1\nb: 2\n", mapOf("it's" to 1, "b" to 2))
         check("- it's x: y\n", listOf(mapOf("it's x" to "y")))
+        // a colon that is not followed by white space is part of the text
+        check("- http://x.y\n", listOf("http://x.y"))
+        // a colon and a space inside quotes do not end the key
+        check("- \"a: b\"\n", listOf("a: b"))
+        check("\"a: b\": c\n", mapOf("a: b" to "c"))
         check("- The dashboard tab needs Hermes' web extra: pip install \"hermes-agent[web]\".\n",
             listOf(mapOf("The dashboard tab needs Hermes' web extra" to "pip install \"hermes-agent[web]\".")))
+    }
+
+    @Test fun aScalarThatContinuesSpansItsLines() {
+        val root = YamlParser.parse("a: x\n  y\nb: 1\nc: 'p\n  q'\n").root as YamlMappingNode
+        assertEquals(1 to 2, root.entries[0].span.let { it.a to it.b })
+        assertEquals(1 to 2, root.entries[0].value.span.let { it.a to it.b })
+        assertEquals(3 to 3, root.entries[1].span.let { it.a to it.b })
+        assertEquals(4 to 5, root.entries[2].value.span.let { it.a to it.b })
+        val items = YamlParser.parse("- x\n- y\n  z\n").root as YamlSequenceNode
+        assertEquals(1 to 3, items.span.let { it.a to it.b })
     }
 }

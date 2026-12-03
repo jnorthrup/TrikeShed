@@ -121,6 +121,21 @@ private fun blockIndentOf(line: String): Int = line.length - line.trimStart(' ')
 /** A line PyYAML counts as a break inside a block scalar of [indent]: nothing but spaces, and no more of them than the indent. */
 private fun isBlockBlank(line: String, indent: Int): Boolean = line.length <= indent && line.all { it == ' ' }
 
+/** Where the closing quote of the quoted scalar [text] is, or -1 while it is open: a single-quoted scalar doubles its quote, a double-quoted one escapes with a backslash. */
+private fun quoteEnd(text: CharSequence, quote: Char): Int {
+    var i = 1
+    while (i < text.length) {
+        val c = text[i]
+        if (quote == '"') {
+            if (c == '\\') i++ else if (c == '"') return i
+        } else if (c == '\'') {
+            if (i + 1 < text.length && text[i + 1] == '\'') i++ else return i
+        }
+        i++
+    }
+    return -1
+}
+
 /** A mapping key as YAML reads it: a quoted key (`"200":`, `'404':`) loses its quotes, as a quoted scalar does. */
 val Series<Char>.yamlKey: String
     get() {
@@ -236,25 +251,8 @@ class DirectYamlParser(val lines: List<String>) {
     }
 
     fun findColon(str: String): Int {
-        var insideQuote = false
-        var quoteChar = '\u0000'
-        var i = 0
-        while (i < str.length) {
-            val c = str[i]
-            if (insideQuote) {
-                if (c == quoteChar) insideQuote = false
-            } else {
-                if (c == '"' || c == '\'') {
-                    insideQuote = true
-                    quoteChar = c
-                } else if (c == ':') {
-                    if (i + 1 == str.length || str[i + 1].isWhitespace()) {
-                        return i
-                    }
-                }
-            }
-            i++
-        }
+        val inside = quotedMask(str)
+        for (i in str.indices) if (str[i] == ':' && !inside[i] && (i + 1 == str.length || str[i + 1].isWhitespace())) return i
         return -1
     }
 
@@ -295,11 +293,12 @@ class DirectYamlParser(val lines: List<String>) {
                     } else if (valStr.startsWith("{")) {
                         YamlMappingNode(YamlParser.parseInlineMapping(slice), line.lineNum j line.lineNum)
                     } else {
-                        YamlScalarNode(slice, line.lineNum j line.lineNum)
+                        continuedScalarNode(valStr, indent, line.lineNum)
                     }
                 } else {
-                    valNode = YamlScalarNode(valStr.toSeries(), line.lineNum j line.lineNum)
+                    valNode = continuedScalarNode(valStr, indent, line.lineNum)
                 }
+                endLine = valNode.span.b
             } else {
                 val nextLine = peekLine()
                 // a block sequence may sit at its key's own indent: `a:` and then `- x` in the same column
@@ -354,11 +353,12 @@ class DirectYamlParser(val lines: List<String>) {
                     } else if (rest.startsWith("{")) {
                         YamlMappingNode(YamlParser.parseInlineMapping(slice), line.lineNum j line.lineNum)
                     } else {
-                        YamlScalarNode(slice, line.lineNum j line.lineNum)
+                        continuedScalarNode(rest, indent, line.lineNum)
                     }
                 } else {
-                    valNode = YamlScalarNode(rest.toSeries(), line.lineNum j line.lineNum)
+                    valNode = continuedScalarNode(rest, indent, line.lineNum)
                 }
+                endLine = valNode.span.b
             } else {
                 val nextLine = peekLine()
                 if (nextLine != null && nextLine.indent > indent) {
@@ -415,6 +415,40 @@ class DirectYamlParser(val lines: List<String>) {
         if (header.chomp == '+') repeat(breaks) { text.append('\n') }
         lineIdx = i
         return YamlScalarNode(text.toString().toSeries(), headerLine j i, verbatim = true)
+    }
+
+    /** [continuedScalar] as a node: it spans the lines it took. */
+    private fun continuedScalarNode(first: String, indent: Int, lineNum: Int): YamlScalarNode {
+        val text = continuedScalar(first, indent)
+        return YamlScalarNode(text.toSeries(), lineNum j lineIdx)
+    }
+
+    /**
+     * The scalar that begins with [first] on the line before [lineIdx], in a collection indented [indent], with the lines that continue it,
+     * which are taken (`lineIdx` moves past them). A plain scalar goes on over the lines indented further than [indent], up to a comment
+     * line; a quoted one goes on to its closing quote, and what follows that is a comment. A break between two lines is a space and a
+     * blank line is a break, the spaces at the ends of the lines go, and a backslash that ends a line of a double-quoted scalar takes
+     * the break with it. As PyYAML reads them.
+     */
+    internal fun continuedScalar(first: String, indent: Int): String {
+        val quote = if (first.startsWith("\"") || first.startsWith("'")) first[0] else ' '
+        val text = StringBuilder(first)
+        while (quote == ' ' || quoteEnd(text, quote) < 0) {
+            var next = lineIdx
+            var blanks = 0
+            while (next < lines.size && lines[next].isBlank()) { blanks++; next++ }
+            if (next >= lines.size) break
+            val piece = lines[next].trim()
+            if (quote == ' ' && (blockIndentOf(lines[next]) <= indent || piece.startsWith("#"))) break
+            var backslashes = 0
+            while (backslashes < text.length && text[text.length - 1 - backslashes] == '\\') backslashes++
+            if (quote == '"' && backslashes % 2 == 1) text.setLength(text.length - 1)
+            else text.append(if (blanks == 0) " " else "\n".repeat(blanks))
+            text.append(if (quote == ' ') commentStart(piece).let { if (it < 0) piece else piece.substring(0, it).trimEnd() } else piece)
+            lineIdx = next + 1
+        }
+        val end = if (quote == ' ') -1 else quoteEnd(text, quote)
+        return if (end >= 0) text.substring(0, end + 1) else text.toString()
     }
 
     fun parseScalar(indent: Int): YamlNode {
