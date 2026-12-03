@@ -185,6 +185,21 @@ class SqlExpressionTest {
     }
 
     @Test
+    fun inAndExistsOverASubselect() {
+        // u is one row (id 1, tid 1); d.g: 1, 1, 2, 2, null, null
+        assertEquals(listOf(listOf(1.0)), rows("select id from t where id in (select tid from u) order by id"))
+        assertEquals(listOf(listOf(2.0), listOf(3.0)), rows("select id from t where id not in (select tid from u) order by id"))
+        assertEquals(emptyList(), rows("select id from t where id in (select tid from u where false)"))
+        assertEquals(listOf(listOf(1.0), listOf(2.0), listOf(3.0)), rows("select id from t where id not in (select tid from u where false) order by id"), "NOT IN over an empty set is true")
+        assertEquals(listOf(listOf(1.0), listOf(2.0)), rows("select id from t where id in (select g from d) order by id"))
+        assertEquals(emptyList(), rows("select id from t where id not in (select g from d) order by id"), "a NULL in the subselect makes NOT IN unknown")
+        assertEquals(listOf(listOf(1.0)), rows("select id from t where exists (select 1 from u where u.tid = t.id) order by id"))
+        assertEquals(listOf(listOf(2.0), listOf(3.0)), rows("select id from t where not exists (select 1 from u where u.tid = t.id) order by id"))
+        assertEquals(listOf(listOf(true), listOf(false), listOf(false)), rows("select exists (select 1 from u where u.tid = t.id) from t order by id"), "EXISTS ignores the select list")
+        assertEquals(emptyList(), rows("select id from t where exists (select 1 from u where false)"))
+    }
+
+    @Test
     fun anErrorNamesTheColumnNotTheWindowItWasReadFrom() {
         val ambiguous = surface.sql("select id from t, u where id = 1")
         assertEquals(400, ambiguous.status)
