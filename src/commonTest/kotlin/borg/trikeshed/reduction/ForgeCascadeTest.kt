@@ -176,12 +176,45 @@ class ForgeCascadeTest {
     }
 
     @Test
+    fun aRowWithoutTheColumnAddsNothingToASum() {
+        val acc = fold(listOf("v" to BuiltinReducer.SUM), listOf(row("v" to 4), row("k" to "a"), row("v" to 6), row("v" to "abc")))
+        assertEquals(10.0, acc.sums["v"])
+    }
+
+    @Test
     fun aReducerTheAccumulatorDoesNotBuildIsRefusedNotAnsweredWithNothing() {
         val acc = LcncValueAlg.emptyMultiMetricAccumulator()
         for (reducer in listOf(BuiltinReducer.AVG, BuiltinReducer.STDDEV, BuiltinReducer.PERCENTILE_50, BuiltinReducer.PERCENTILE_95,
             BuiltinReducer.PERCENTILE_99, BuiltinReducer.PAIR_BEFORE_AFTER, BuiltinReducer.EIGSORT_BY_DEPTH)) {
             assertFailsWith<IllegalArgumentException>("$reducer") { acc.with("v", reducer, 4) }
         }
+    }
+
+    @Test
+    fun partsBuiltByHandWithOnlyTheirSumsMergeToTheSumOfThem() {
+        val x = MultiMetricAccumulator(sums = mapOf("x" to 5.0))
+        val xy = MultiMetricAccumulator(sums = mapOf("x" to 7.0, "y" to 1.5))
+        assertEquals(mapOf("x" to 12.0, "y" to 1.5), merge(x, xy).sums)
+        assertEquals(mapOf("x" to 12.0, "y" to 1.5), merge(xy, x).sums)
+    }
+
+    @Test
+    fun theCrmsFieldsOfPartsAreCarriedThroughAMerge() {
+        val low = ConflictCell(callsiteHash = 1, depth = 1)
+        val high = ConflictCell(callsiteHash = 2, depth = 5)
+        val merged = merge(
+            MultiMetricAccumulator(beforeAfterPairs = listOf("a" to "b"), depthSortedCells = listOf(low)),
+            MultiMetricAccumulator(beforeAfterPairs = listOf("c" to "d"), depthSortedCells = listOf(high)),
+        )
+        assertEquals(listOf<Pair<Any?, Any?>>("a" to "b", "c" to "d"), merged.beforeAfterPairs)
+        assertEquals(listOf(high, low), merged.depthSortedCells, "deepest first")
+    }
+
+    @Test
+    fun mergingNoPartsIsTheEmptyAccumulatorAndMergingOneIsThatOne() {
+        assertEquals(view(LcncValueAlg.emptyMultiMetricAccumulator()), view(merge()))
+        val one = fold(listOf("v" to BuiltinReducer.SUM, "v" to BuiltinReducer.CONCAT), listOf(row("v" to 3), row("v" to 4)))
+        assertEquals(view(one), view(merge(one)))
     }
 
     @Test

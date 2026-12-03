@@ -27,7 +27,7 @@ object LcncReductions {
         val keyAlg = object : KeyAlg<List<String>> {
             override val extractor: KeyExtractor<Any, List<String>> = KeyExtractor { input ->
                 val map = input as? Map<String, Any> ?: emptyMap()
-                keyHierarchy.map { (map[it] as? String) ?: "" }
+                keyHierarchy.map { map[it]?.toString() ?: "" }
             }
             override val hierarchy: KeyHierarchy<List<String>> = object : KeyHierarchy<List<String>> {
                 override val levels: List<KeyExtractor<Any, List<String>>> = emptyList()
