@@ -178,7 +178,7 @@ private fun quoteEnd(text: CharSequence, quote: Char): Int {
 val Series<Char>.yamlKey: String
     get() {
         val key = trim()
-        return if (key.isQuoted('"') || key.isQuoted('\'')) key.slice(1, key.size - 1).asString() else key.asString()
+        return if (key.isQuoted('"')) unescapeDoubleQuoted(key.slice(1, key.size - 1).asString()) else if (key.isQuoted('\'')) key.slice(1, key.size - 1).asString().replace("''", "'") else key.asString()
     }
 
 /** AST node types used by DescriptorFragments.describeYamlNode */
