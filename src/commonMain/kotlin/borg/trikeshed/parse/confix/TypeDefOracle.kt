@@ -70,7 +70,7 @@ class TypeDefOracle {
         private val openTypeParameters = std.ch('<')
         private val closeTypeParameters = std.ch('>')
         private val semicolon = std.ch(';')
-        private val equals = std.ch('=')
+        private val equalsSign = std.ch('=')
         private val typeParameterBody = std.takeUntil("typeParameterBody", min = 1) { it == '>' }
         private val typealiasRhs = std.takeWhile("typealiasRhs", min = 1) { true }
 
@@ -144,7 +144,7 @@ class TypeDefOracle {
                 null
             }
             std.ws(input)
-            if (equals(input) == null) return@parser null
+            if (equalsSign(input) == null) return@parser null
             std.ws(input)
             val referred = typealiasRhs(input) ?: return@parser null
             ParsedDeclaration(name.asString(), referred.trim.asString(), params?.asString())
