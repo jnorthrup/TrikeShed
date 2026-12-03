@@ -254,8 +254,9 @@ class CharStrCached(
         if (other !is CharStrCached) return false
         // Fast path: hash compare
         if (xxh3() != other.xxh3()) return false
-        // Slow path: NFC-normalized content compare
-        return normalizedContent() == other.normalizedContent()
+        // Slow path: NFC-normalized content compare, character by character: `==` of two CharSequences is
+        // reference equality for any that is not a String (a StringBuilder, a view over a Series of Char)
+        return sameChars(normalizedContent(), other.normalizedContent())
     }
 
     override fun hashCode(): Int = xxh3().toInt()
@@ -270,6 +271,15 @@ class CharStrCached(
 
 // ── Platform-hookable compute functions ─────────────────────────
 // These are expect/actual candidates for KMP. Stubs for now.
+
+/** The same characters in the same order: `==` of two CharSequences is reference equality for any that is not a String. */
+internal fun sameChars(a: CharSequence, b: CharSequence): Boolean {
+    if (a === b) return true
+    val n = a.length
+    if (n != b.length) return false
+    for (i in 0 until n) if (a[i] != b[i]) return false
+    return true
+}
 
 internal fun computeSizeBytes(seq: CharSequence): Int =
     seq.toString().encodeToByteArray().size
