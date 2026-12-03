@@ -194,4 +194,15 @@ class YamlParserTest {
         // a quoted key and a colon in a value
         check("\"200\": ok\nurl: http://x.y:80/p\n", mapOf("200" to "ok", "url" to "http://x.y:80/p"))
     }
+
+    @Test fun numbersReadAsPyyamlReadsThem() {
+        // a word spelled like the end of a number has no mantissa: it is a word
+        check("a: e5\nb: E3\nc: -e5\n", mapOf("a" to "e5", "b" to "E3", "c" to "-e5"))
+        // a decimal is the double nearest to it, whatever its integer part
+        check("a: 1.14\nb: 1.36\nc: 1.57\n", mapOf("a" to 1.14, "b" to 1.36, "c" to 1.57))
+        // the smallest Long is an integer, not a double
+        check("a: -9223372036854775808\n", mapOf("a" to Long.MIN_VALUE))
+        // digits and a trailing point are a float
+        check("a: 5.\n", mapOf("a" to 5.0))
+    }
 }
