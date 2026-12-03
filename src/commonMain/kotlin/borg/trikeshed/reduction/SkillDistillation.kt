@@ -148,13 +148,9 @@ fun distillAttempt(
         is OutcomeGate.Successful -> {
             // Create or extend the positive procedure.
             val existing = store.get(skillPath)
-            val procedure = if (existing != null) {
-                // Parse existing steps and append (the paper's "extend").
-                val steps = extractSteps(existing.content.decodeToString())
-                steps
-            } else {
-                listOf("Attempt ${verdict.taskFingerprint} succeeded after ${verdict.attemptCount} attempts.")
-            }
+            // extend: the steps the skill has (the paper's "extend"), then this attempt's
+            val steps = existing?.let { extractSteps(it.content.decodeToString()) } ?: emptyList()
+            val procedure = steps + "Attempt ${verdict.taskFingerprint} succeeded after ${verdict.attemptCount} attempts."
 
             val skill = SkillFile(
                 goalFamily = goalFamily,
@@ -237,10 +233,12 @@ class LeakFreeGuard(private val store: MemoryStore) {
      * Returns true if safe, false if a leak is detected.
      */
     fun isSafe(currentTaskSeq: Long): Boolean {
-        // The store doesn't expose sequence directly; check via mutation events.
-        // In practice this checks the Couch metadata sequence field.
-        // For now, always return true — the guard is enforced by the store
-        // only accepting writes with sequence < currentTaskSeq during distillation.
+        // every memory file the store holds carries the sequence it was filed at (MemoryStore.put writes the field)
+        val paths = store.listPaths()
+        for (i in 0 until paths.size) {
+            val sequence = store.couch.get(paths[i])?.fields?.find { it.name == "sequence" }?.value?.toString()?.toLongOrNull() ?: continue
+            if (sequence >= currentTaskSeq) return false
+        }
         return true
     }
 }
