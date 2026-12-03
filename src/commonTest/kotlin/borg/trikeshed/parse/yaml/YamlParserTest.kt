@@ -562,4 +562,16 @@ class YamlParserTest {
         // an alias alone on the line after a dash, and an item after it
         check("s: &s text\na:\n  -\n    *s\n  - x\n", mapOf("s" to "text", "a" to listOf("text", "x")))
     }
+
+    @Test fun aTextWhoseAliasesExpandPastTheLimitIsRefused() {
+        // each level is a list of the one before it twice, so n levels are 2^(n+2) - 1 nodes
+        fun doubling(n: Int) = buildString { append("l0: &l0 [x, x]\n"); for (i in 1..n) append("l$i: &l$i [*l${i - 1}, *l${i - 1}]\n") }
+        // 10 levels are 4,095 nodes, and read
+        assertEquals(11, (YamlParser.parse(doubling(10)).root as YamlMappingNode).entries.size)
+        // 24 levels are 67 million nodes, which a few hundred bytes of text must not be able to ask for: refused as the aliases are read
+        assertFailsWith<IllegalArgumentException> { YamlParser.parse(doubling(24)) }
+        // three hundred aliases of a small mapping, merged, are not a bomb
+        val many = buildString { append("base: &b {k: 1, m: 2}\n"); for (i in 0 until 300) append("s$i:\n  <<: *b\n  n: $i\n") }
+        assertEquals(301, (YamlParser.parse(many).root as YamlMappingNode).entries.size)
+    }
 }
