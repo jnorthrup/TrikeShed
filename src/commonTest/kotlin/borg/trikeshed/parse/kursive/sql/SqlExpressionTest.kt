@@ -213,6 +213,16 @@ class SqlExpressionTest {
     }
 
     @Test
+    fun withIsACommonTableExpression() {
+        assertEquals(listOf(listOf(1.0), listOf(2.0)), rows("with a as (select id from t where id < 3) select id from a order by id"))
+        assertEquals(listOf(listOf(3.0)), rows("with a as (select id from t), b as (select count(*) as n from a) select n from b"), "a later CTE reads an earlier one")
+        assertEquals(listOf(listOf(1.0)), rows("with t as (select 1 as one) select one from t"), "a CTE shadows a table of its name")
+        assertEquals(listOf(listOf(1.0, 1.0)), rows("with a as (select id from t where id = 1) select x.id, y.id from a x, a y"), "one CTE read twice")
+        assertEquals(listOf(listOf(1.0)), rows("select id from t where id in (with a as (select tid from u) select tid from a) order by id"))
+        assertEquals(400, surface.sql("with recursive a as (select 1) select * from a").status, "WITH RECURSIVE is not read")
+    }
+
+    @Test
     fun anErrorNamesTheColumnNotTheWindowItWasReadFrom() {
         val ambiguous = surface.sql("select id from t, u where id = 1")
         assertEquals(400, ambiguous.status)
