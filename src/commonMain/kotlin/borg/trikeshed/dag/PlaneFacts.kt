@@ -8,6 +8,7 @@ import borg.trikeshed.kif.KifExpr
 import borg.trikeshed.lib.Series
 import borg.trikeshed.collections.SeriesBuffer
 import borg.trikeshed.lib.Twin
+import borg.trikeshed.lib.cutByInt
 import borg.trikeshed.lib.j
 import borg.trikeshed.lib.view
 import borg.trikeshed.rdf.RdfGraph
@@ -209,7 +210,8 @@ object PlaneFacts {
     private fun literalOf(v: Any): RdfTerm.Literal = when (v) {
         is String -> RdfTerm.Literal(v)
         is Boolean -> RdfTerm.Literal(v.toString(), datatype = XSD_BOOLEAN)
-        is Int, is Long, is Short, is Byte -> RdfTerm.Literal(v.toString(), datatype = XSD_INTEGER)
+        is Long -> RdfTerm.Literal(v.toString(), datatype = XSD_INTEGER)
+        is Int, is Short, is Byte -> RdfTerm.Literal(v.toString(), datatype = if (cutByInt(v)) XSD_DOUBLE else XSD_INTEGER)
         is Float, is Double -> RdfTerm.Literal(v.toString(), datatype = XSD_DOUBLE)
         is Number -> RdfTerm.Literal(v.toString(), datatype = XSD_DOUBLE)
         is ContentId -> RdfTerm.Literal(v.value)

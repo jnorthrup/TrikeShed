@@ -7,8 +7,8 @@ import borg.trikeshed.lib.*
  *
  * The right side is the build side: one hash table from key to right-row ordinals. The probe
  * walks left rows in order, so the output keeps left order and, within one left row, right
- * order. A key holding null never matches (SQL equality). Integral numbers key as Long and
- * fractions as Double, so `1` and `1.0` meet. With [outer], an unmatched left row is widened
+ * order. A key holding null never matches (SQL equality). Whole numbers of the Long range key as Long and
+ * the others (a fraction, NaN, an infinity, a number beyond the range) as Double, so `1` and `1.0` meet. With [outer], an unmatched left row is widened
  * with nulls carrying the right side's row-0 metadata.
  *
  * Only the pair index materializes (two IntArrays); rows widen lazily.
@@ -41,14 +41,19 @@ fun join(left: Cursor, right: Cursor, on: Twin<IntArray>, outer: Boolean = false
     }
 }
 
+private const val TWO_POW_63 = 9.223372036854775808E18
+
 /** The equi-join key, or null when any key cell is null. */
 internal fun RowVec.joinKey(axis: IntArray): CursorKey? {
     val source = values
     val cells = arrayOfNulls<Any?>(axis.size)
     for (i in axis.indices) cells[i] = when (val cell = source[axis[i]]) {
         null -> return null
-        is Byte, is Short, is Int, is Long -> (cell as Number).toLong()
-        is Float, is Double -> (cell as Number).toDouble().let { d -> if (d == kotlin.math.floor(d) && !d.isInfinite()) d.toLong() else d }
+        is Long -> cell
+        is Byte, is Short, is Int, is Float, is Double -> (cell as Number).toDouble().let { d ->
+            // a whole number of the Long range is that Long; a fraction, NaN, an infinity or a number beyond the range stays the Double (toLong saturates)
+            if (d == kotlin.math.floor(d) && d >= -TWO_POW_63 && d < TWO_POW_63) d.toLong() else d
+        }
         else -> cell
     }
     return CursorKey(cells)

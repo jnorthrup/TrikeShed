@@ -324,7 +324,7 @@ fun Cursor.valueAt(row: Int, column: Int, element: Int): Any? {
 fun mementoOf(value: Any?): TypeMemento = when (value) {
     null -> IOMemento.IoNothing
     is Boolean -> IOMemento.IoBoolean
-    is Int, is Short, is Byte -> IOMemento.IoInt
+    is Int, is Short, is Byte -> if (cutByInt(value)) IOMemento.IoDouble else IOMemento.IoInt
     is Long -> IOMemento.IoLong
     is Float -> IOMemento.IoFloat
     is Double -> IOMemento.IoDouble
