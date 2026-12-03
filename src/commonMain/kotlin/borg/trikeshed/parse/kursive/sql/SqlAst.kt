@@ -899,9 +899,46 @@ class SqlParser(private val cs: CharSeries) {
             }
         }
         skipWs()
-        val limit = if (matchKeyword("LIMIT")) { skipWs(); parseNumberLit()?.value?.toInt() } else null
-        skipWs()
-        val offset = if (matchKeyword("OFFSET")) { skipWs(); parseNumberLit()?.value?.toInt() } else null
+        var limit: Int? = null
+        var offset: Int? = null
+        var sawLimit = false
+        var sawOffset = false
+        // LIMIT, OFFSET and FETCH in any order and each once, as pg's select_limit reads them
+        while (true) {
+            when {
+                matchKeyword("LIMIT") -> {
+                    if (sawLimit) return null
+                    sawLimit = true
+                    skipWs()
+                    // `LIMIT ALL` is no limit, as pg reads it
+                    limit = if (matchKeyword("ALL")) null else parseNumberLit()?.value?.toInt()
+                }
+                matchKeyword("OFFSET") -> {
+                    if (sawOffset) return null
+                    sawOffset = true
+                    skipWs()
+                    offset = parseNumberLit()?.value?.toInt()
+                    skipWs()
+                    // the optional `ROW`/`ROWS` of the standard spelling
+                    if (!matchKeyword("ROW")) matchKeyword("ROWS")
+                }
+                // `FETCH FIRST|NEXT [n] ROW|ROWS ONLY`, the standard spelling of LIMIT n (n is 1 when absent); WITH TIES is not read
+                matchKeyword("FETCH") -> {
+                    if (sawLimit) return null
+                    sawLimit = true
+                    skipWs()
+                    if (!matchKeyword("FIRST") && !matchKeyword("NEXT")) return null
+                    skipWs()
+                    limit = parseNumberLit()?.value?.toInt() ?: 1
+                    skipWs()
+                    if (!matchKeyword("ROWS")) { if (!matchKeyword("ROW")) return null; skipWs() }
+                    skipWs()
+                    if (!matchKeyword("ONLY")) return null
+                }
+                else -> break
+            }
+            skipWs()
+        }
         return SelectStmt(cols, from, where, joins.drain(), groupBy.drain(), having, orderBy.drain(), limit, offset, union.drain(), distinct)
     }
 }
