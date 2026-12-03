@@ -108,6 +108,32 @@ internal fun commentStart(text: String): Int {
 /** A `-` that begins a sequence entry: alone, or before white space (`-1` and `---` are text). */
 internal fun isSequenceEntry(content: String): Boolean = content == "-" || content.startsWith("- ") || content.startsWith("-\t")
 
+/** A document marker: [marker] (`---` or `...`) at the start of a line, alone or before a space. */
+private fun isMarker(line: String, marker: String): Boolean = line.startsWith(marker) && (line.length == 3 || line[3] == ' ')
+
+/**
+ * The lines of the one document of a stream. A `---` that starts it (after comments, blank lines and `%` directives) is not text: what
+ * follows it on its line is the document's first line. A `...` ends the document, and anything after that, but
+ * blank lines, comments and more `...`, is a second document: a second `---`, or a line after the `...`. A second document is refused,
+ * as PyYAML's `safe_load` refuses it ("expected a single document in the stream"), and not dropped.
+ */
+internal fun documentLines(all: List<String>): List<String> {
+    var first = 0
+    while (first < all.size && (all[first].isBlank() || all[first].startsWith("#") || all[first].startsWith("%"))) first++
+    val explicit = first < all.size && isMarker(all[first], "---")
+    val end = ((if (explicit) first + 1 else 0) until all.size).firstOrNull { isMarker(all[it], "---") || isMarker(all[it], "...") } ?: all.size
+    for (i in end until all.size) require(all[i].isBlank() || all[i].startsWith("#") || isMarker(all[i], "...")) { "a second YAML document begins at line ${i + 1}" }
+    if (!explicit && end == all.size) return all
+    val lines = all.subList(0, end).toMutableList()
+    if (explicit) {
+        for (i in 0 until first) if (lines[i].startsWith("%")) lines[i] = ""
+        lines[first] = lines[first].substring(3)
+    }
+    // the text before a marker ends in a line feed, which `lines()` shows as one empty line more
+    if (end < all.size) lines.add("")
+    return lines
+}
+
 /** What a block scalar's header says: `|` keeps the lines, `>` folds them; [indentation] is its digit (0 when it has none); [chomp] is `-` (strip), `+` (keep) or a space (clip). */
 internal class BlockHeader(val folded: Boolean, val indentation: Int, val chomp: Char)
 
@@ -478,7 +504,7 @@ class DirectYamlParser(val lines: List<String>) {
 object YamlParser {
     /** Parse a YAML string into a YamlNode AST, then wrap as YamlDocument */
     fun parse(text: String): YamlDocument {
-        val lines = text.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n').lines()
+        val lines = documentLines(text.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n').lines())
         val parser = DirectYamlParser(lines)
         val root = parser.parseBlock(0)
         return YamlDocument(root)

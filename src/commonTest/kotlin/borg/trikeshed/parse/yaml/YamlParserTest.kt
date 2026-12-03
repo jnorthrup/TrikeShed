@@ -368,6 +368,8 @@ class YamlParserTest {
         check("---  \na: 1\n", mapOf("a" to 1))
         // comments and a directive before it
         check("# head\n%YAML 1.2\n---\na: 1\n", mapOf("a" to 1))
+        // blank lines before it
+        check("\n# c\n\n---\na: 1\n", mapOf("a" to 1))
         // a scalar on the marker's line, and one that goes on below it
         check("--- text\n", "text")
         check("--- text\n  more\n", "text more")
@@ -376,9 +378,15 @@ class YamlParserTest {
         // the end of a document
         check("a: 1\n...\n", mapOf("a" to 1))
         check("---\na: |\n  x\n  y\n...\n", mapOf("a" to "x\ny\n"))
+        // the lines of a block scalar that keeps its breaks end where the text does
+        check("---\na: |+\n  x\n", mapOf("a" to "x\n"))
+        check("---\na: |+\n  x\n\n\n...\n", mapOf("a" to "x\n\n\n"))
         check("---\na: 1\n...\n\n# end\n", mapOf("a" to 1))
-        // dashes that are not a marker: a key, an item, a line of a block scalar
+        // dashes that are not a marker: a key, an item, a line of a block scalar, the middle of a line
         check("---a: 1\n", mapOf("---a" to 1))
+        check("abc ---: 1\n", mapOf("abc ---" to 1))
+        // the end marker ends a scalar that goes on to the end of the text
+        check("--- text\n...\n", "text")
         check("- ---\n", listOf("---"))
         check("a: |\n  ---\n  x\n", mapOf("a" to "---\nx\n"))
     }
