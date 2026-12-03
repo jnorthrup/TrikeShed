@@ -275,7 +275,7 @@ class FusionTest {
             val rnd = Random(seed)
             val method = if (rnd.nextBoolean()) FusionMethod.RRF else FusionMethod.SCORE
             val cands = ArrayList<Candidate>()
-            for (source in listOf("a", "b", "c", "").take(rnd.nextInt(1, 4))) repeat(rnd.nextInt(0, 7)) {
+            for (source in listOf("a", "b", "c", "").shuffled(rnd).take(rnd.nextInt(1, 4))) repeat(rnd.nextInt(0, 7)) {
                 cands += cand(
                     source, if (rnd.nextInt(12) == 0) null else rnd.nextInt(0, 6),
                     when (rnd.nextInt(14)) { 0 -> Double.NaN; 1 -> Double.POSITIVE_INFINITY; else -> listOf(0.0, 0.5, 1.0, 1.0, 2.5, 3.0, 7.0)[rnd.nextInt(7)] },
