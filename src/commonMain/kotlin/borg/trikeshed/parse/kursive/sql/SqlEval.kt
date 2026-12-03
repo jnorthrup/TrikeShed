@@ -331,6 +331,14 @@ fun plainDecimal(d: Double): String {
  * printer is.
  */
 fun SelectStmt.render(): String = buildString {
+    if (ctes.size > 0) {
+        append("WITH ")
+        for ((i, c) in ctes.view.withIndex()) {
+            if (i > 0) append(", ")
+            append(c.name.asString()).append(" AS (").append(c.select.render()).append(")")
+        }
+        append(" ")
+    }
     append(if (distinct) "SELECT DISTINCT " else "SELECT ")
     append(columns.view.joinToString(", ") { c -> c.expr.render() + (c.alias?.let { " AS " + it.asString() } ?: "") })
     from?.let { t -> append(" FROM ").append(t.render()) }

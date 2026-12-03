@@ -133,6 +133,12 @@ data class OrderItem(val expr: Expr, val descending: Boolean, val nullsFirst: Bo
  */
 data class SetOp(val intersect: Boolean, val all: Boolean, val select: SelectStmt) : SqlNode
 
+/**
+ * One `WITH` item: [name] is the relation the statement's FROM may scan, [select] its rows. Not recursive
+ * (`WITH RECURSIVE` is refused), and the name is not visible inside its own definition, as pg's is not.
+ */
+data class Cte(val name: Identifier, val select: SelectStmt) : SqlNode
+
 /** A SELECT; [union] holds the `UNION [ALL]` arms (ALL as the flag), whose ORDER BY, LIMIT and OFFSET are this statement's. */
 data class SelectStmt(
     val columns: Series<Column>,
@@ -149,6 +155,8 @@ data class SelectStmt(
     val distinct: Boolean = false,
     /** `INTERSECT` / `EXCEPT` arms, read left to right; a statement with these has no [union] arms (pg's precedence is not modelled). */
     val setOps: Series<SetOp> = emptySeriesOf(),
+    /** The `WITH` items, in order; a later one may read an earlier one. */
+    val ctes: Series<Cte> = emptySeriesOf(),
 ) : SqlNode
 
 /**
@@ -158,7 +166,7 @@ data class SelectStmt(
 class SqlParser(private val cs: CharSeries) {
     companion object {
         val RESERVED = setOf(
-            "FROM", "WHERE", "GROUP", "ORDER", "HAVING", "LIMIT", "OFFSET", "JOIN", "ON", "AS", "UNION", "DISTINCT",
+            "FROM", "WHERE", "GROUP", "ORDER", "HAVING", "LIMIT", "OFFSET", "JOIN", "ON", "AS", "UNION", "DISTINCT", "WITH",
             "INTERSECT", "EXCEPT", "FETCH",
             "LEFT", "RIGHT", "INNER", "OUTER", "FULL", "CROSS", "ASC", "DESC", "AND", "OR",
             "NOT", "IN", "IS", "NULL", "TRUE", "FALSE", "LIKE", "ILIKE", "CASE", "WHEN", "THEN", "ELSE", "END",
@@ -355,14 +363,21 @@ class SqlParser(private val cs: CharSeries) {
         return NumericLiteral(value, if (num is Double) numberText(slice) else null)
     }
 
+    /** Whether the cursor is at the start of a SELECT body: `SELECT`, or `WITH` for a statement with CTEs. */
+    fun atSelectStart(): Boolean {
+        val save = cs.pos
+        val yes = matchKeyword("SELECT") || matchKeyword("WITH")
+        cs.pos = save
+        return yes
+    }
+
     fun parseTerm(): Expr? {
         skipWs()
         if (peek() == '(') {
             cs.pos++
             skipWs()
             // `(SELECT …)`: a scalar subselect; anything else in parentheses is an expression
-            val save = cs.pos
-            if (matchKeyword("SELECT")) { cs.pos = save; return parsePostfix(Subselect(parseParenthesisedSelect() ?: return null)) }
+            if (atSelectStart()) return parsePostfix(Subselect(parseParenthesisedSelect() ?: return null))
             val e = parseExpr()
             skipWs()
             if (peek() == ')') cs.pos++
@@ -689,9 +704,7 @@ class SqlParser(private val cs: CharSeries) {
             cs.pos++
             skipWs()
             // `x IN (SELECT …)` is `x = ANY (…)` and `x NOT IN` is `x <> ALL (…)`, NULLs and all
-            val beforeSelect = cs.pos
-            if (matchKeyword("SELECT")) {
-                cs.pos = beforeSelect
+            if (atSelectStart()) {
                 val sel = parseParenthesisedSelect() ?: run { cs.pos = save; return left }
                 val sub = Subselect(sel, array = true)
                 return if (negated) Quantified(left, "<>", sub, all = true) else Quantified(left, "=", sub)
@@ -730,7 +743,7 @@ class SqlParser(private val cs: CharSeries) {
                 cs.pos++
                 skipWs()
                 val mark = cs.pos
-                val right = if (matchKeyword("SELECT")) { cs.pos = mark; Subselect(parseParenthesisedSelect() ?: run { cs.pos = save; return left }, array = true) }
+                val right = if (atSelectStart()) Subselect(parseParenthesisedSelect() ?: run { cs.pos = save; return left }, array = true)
                 else parseExpr()?.also { skipWs(); if (peek() != ')') { cs.pos = save; return left }; cs.pos++ } ?: run { cs.pos = save; return left }
                 return Quantified(left, op, right, all)
             }
@@ -873,6 +886,25 @@ class SqlParser(private val cs: CharSeries) {
      */
     fun parseSelectBody(tail: Boolean): SelectStmt? {
         skipWs()
+        // `WITH name AS (SELECT …), … SELECT …`: the names are read by the planner's resolve, not here
+        val ctes = SeriesBuffer<Cte>()
+        if (matchKeyword("WITH")) {
+            if (matchKeyword("RECURSIVE")) return null
+            while (true) {
+                skipWs()
+                val name = parseIdentifier() ?: return null
+                skipWs()
+                if (!matchKeyword("AS")) return null
+                skipWs()
+                if (peek() != '(') return null
+                cs.pos++
+                ctes += Cte(name, parseParenthesisedSelect() ?: return null)
+                skipWs()
+                if (peek() == ',') { cs.pos++; continue }
+                break
+            }
+            skipWs()
+        }
         if (!matchKeyword("SELECT")) return null
         skipWs()
         // `SELECT DISTINCT`; pg's `DISTINCT ON (...)` is not read
@@ -941,7 +973,7 @@ class SqlParser(private val cs: CharSeries) {
             if (op == "UNION") union += all j arm else setOps += SetOp(op == "INTERSECT", all, arm)
             skipWs()
         }
-        if (!tail) return SelectStmt(cols, from, where, joins.drain(), groupBy.drain(), having, distinct = distinct)
+        if (!tail) return SelectStmt(cols, from, where, joins.drain(), groupBy.drain(), having, distinct = distinct, ctes = ctes.drain())
         val orderBy = SeriesBuffer<OrderItem>()
         if (matchKeyword("ORDER")) {
             skipWs()
@@ -1005,6 +1037,6 @@ class SqlParser(private val cs: CharSeries) {
             }
             skipWs()
         }
-        return SelectStmt(cols, from, where, joins.drain(), groupBy.drain(), having, orderBy.drain(), limit, offset, union.drain(), distinct, setOps.drain())
+        return SelectStmt(cols, from, where, joins.drain(), groupBy.drain(), having, orderBy.drain(), limit, offset, union.drain(), distinct, setOps.drain(), ctes.drain())
     }
 }

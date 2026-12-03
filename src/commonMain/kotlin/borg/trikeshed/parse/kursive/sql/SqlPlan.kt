@@ -56,6 +56,17 @@ fun SelectStmt.plan(
     /** The statement text the receipt hashes when this SELECT was lowered from another language; the rendered SQL otherwise. */
     statement: String? = null,
 ): QueryCursor {
+    // `WITH`: each name resolves, in order, to its own rows planned once; the statement itself is planned without them
+    if (ctes.size > 0) {
+        var scope = resolve
+        for (cte in ctes.view) {
+            val name = cte.name.asString()
+            val outer = scope
+            val rows by lazy { cte.select.plan(outer, ops, compiler, provenance) }
+            scope = { n -> if (n.equals(name, ignoreCase = true)) rows else outer(n) }
+        }
+        return copy(ctes = emptySeriesOf()).plan(scope, ops, compiler, provenance, prelude, statement ?: render())
+    }
     if (union.size > 0 && setOps.size > 0) error("a chain mixing UNION with INTERSECT or EXCEPT is not read: pg's precedence would group it differently")
     if (union.size > 0) return planUnion(resolve, ops, compiler, provenance, prelude, statement)
     if (setOps.size > 0) return planSetOps(resolve, ops, compiler, provenance, prelude, statement)
