@@ -9,55 +9,55 @@ import kotlin.jvm.JvmInline
 internal fun packedPrimitiveJoin(a: Any?, b: Any?): Join<*, *>? = when (a) {
     is Boolean -> when (b) {
         is Boolean -> a j b
+        is Int -> a j b
         is Byte -> a j b
         is Short -> a j b
         is Char -> a j b
-        is Int -> a j b
-        is Float -> a j b
-        else -> null
-    }
-    is Byte -> when (b) {
-        is Boolean -> a j b
-        is Byte -> a j b
-        is Short -> a j b
-        is Char -> a j b
-        is Int -> a j b
-        is Float -> a j b
-        else -> null
-    }
-    is Short -> when (b) {
-        is Boolean -> a j b
-        is Byte -> a j b
-        is Short -> a j b
-        is Char -> a j b
-        is Int -> a j b
-        is Float -> a j b
-        else -> null
-    }
-    is Char -> when (b) {
-        is Boolean -> a j b
-        is Byte -> a j b
-        is Short -> a j b
-        is Char -> a j b
-        is Int -> a j b
         is Float -> a j b
         else -> null
     }
     is Int -> when (b) {
         is Boolean -> a j b
+        is Int -> a j b
         is Byte -> a j b
         is Short -> a j b
         is Char -> a j b
+        is Float -> a j b
+        else -> null
+    }
+    is Byte -> when (b) {
+        is Boolean -> a j b
         is Int -> a j b
+        is Byte -> a j b
+        is Short -> a j b
+        is Char -> a j b
+        is Float -> a j b
+        else -> null
+    }
+    is Short -> when (b) {
+        is Boolean -> a j b
+        is Int -> a j b
+        is Byte -> a j b
+        is Short -> a j b
+        is Char -> a j b
+        is Float -> a j b
+        else -> null
+    }
+    is Char -> when (b) {
+        is Boolean -> a j b
+        is Int -> a j b
+        is Byte -> a j b
+        is Short -> a j b
+        is Char -> a j b
         is Float -> a j b
         else -> null
     }
     is Float -> when (b) {
         is Boolean -> a j b
+        is Int -> a j b
         is Byte -> a j b
         is Short -> a j b
         is Char -> a j b
-        is Int -> a j b
         is Float -> a j b
         else -> null
     }
