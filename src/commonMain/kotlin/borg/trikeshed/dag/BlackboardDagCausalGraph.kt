@@ -7,6 +7,7 @@ import borg.trikeshed.parse.confix.row
 import borg.trikeshed.parse.confix.tag
 import borg.trikeshed.cursor.IOMemento
 import borg.trikeshed.lib.get
+import borg.trikeshed.parse.jsonOf
 import borg.trikeshed.dag.BlackboardEvent
 
 import borg.trikeshed.cursor.blackboardContext
@@ -104,14 +105,14 @@ class CasBackedCausalGraph(val casStore: CasStore) {
         payload: String
     ): ContentId {
         val depsJson = deps.joinToString(",") { "\"${it.value}\"" }
-        val docJson = """{"kind":"causal-node", "causalKey":"$causalKey", "deps":[$depsJson], "payload":$payload}"""
+        val docJson = """{"kind":"causal-node", "causalKey":${jsonOf(causalKey)}, "deps":[$depsJson], "payload":$payload}"""
         val newCid = casStore.put(docJson.encodeToByteArray())
         snapshotRoot(newCid) // COW: Update root on every edit
         return newCid
     }
 
     fun retractNode(causalKey: String, oldVersionCid: ContentId): ContentId {
-        val docJson = """{"kind":"causal-node", "causalKey":"$causalKey", "tombstone":true, "retracts":"${oldVersionCid.value}"}"""
+        val docJson = """{"kind":"causal-node", "causalKey":${jsonOf(causalKey)}, "tombstone":true, "retracts":"${oldVersionCid.value}"}"""
         val newCid = casStore.put(docJson.encodeToByteArray())
         snapshotRoot(newCid)
         return newCid
