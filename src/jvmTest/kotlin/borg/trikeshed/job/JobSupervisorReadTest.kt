@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * [JobSupervisorElement] is written by its reactor coroutine and read from other threads: `lcnc/TribunalInstance` and `CouncilCaseRegistry` call
@@ -41,6 +42,7 @@ class JobSupervisorReadTest {
                         } catch (failure: Throwable) {
                             thrown.add(failure.toString())
                         }
+                        Thread.sleep(0, 100_000) // a poller, not a spin: a monitor is not fair, and a reader that never lets go starves the reactor
                     }
                 }
             }
@@ -53,6 +55,31 @@ class JobSupervisorReadTest {
             val t1 = System.nanoTime()
             while (nexus.snapshots().size < n && System.nanoTime() - t1 < 30_000_000_000L) delay(10)
             assertEquals(n, nexus.snapshots().size, "a snapshot for every job")
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun theFactsOfAJobAreACopyThatTheReactorDoesNotGoOnAppendingTo() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val nexus = JobSupervisorElement.open(scope, capacity = 8)
+            scope.launch { for (event in nexus.committed) { } }
+            val a = JobId.of("a")
+            suspend fun until(what: String, done: () -> Boolean) {
+                val t0 = System.nanoTime()
+                while (!done() && System.nanoTime() - t0 < 30_000_000_000L) delay(10)
+                assertTrue(done(), what)
+            }
+            nexus.submit(JobCommand.Submit(a, "k-a"))
+            until("the Rete loop starts the job") { nexus.snapshot(a)?.lifecycle == "active" }
+            val held = nexus.facts("a")
+            val before = held.size
+            nexus.submit(JobCommand.Complete(a, "k-a-done", nexus.snapshot(a)!!.revision))
+            until("the job closes") { nexus.snapshot(a)?.lifecycle == "closed" }
+            until("the closing is among its facts") { nexus.facts("a").size > before }
+            assertEquals(before, held.size, "the list a caller holds is not the one the reactor keeps")
         } finally {
             scope.cancel()
         }
