@@ -213,3 +213,8 @@ select id from t where not exists (select 1 from u where u.tid = t.id) order by 
 select count(distinct s), count(distinct a) from t
 select sum(distinct a), avg(distinct b) from t
 select t.id, count(distinct v) from t join u on t.id = u.tid group by t.id order by t.id
+# pass 5a: WITH, a subquery and VALUES in FROM
+with a as (select id from t where a > 10) select count(*) from a
+select x.id from (select id from t where id < 4) x order by x.id
+select column1, column2 from (values (1, 'a'), (2, 'b')) order by 1
+select id from t where id in (with a as (select tid from u) select tid from a) order by id
