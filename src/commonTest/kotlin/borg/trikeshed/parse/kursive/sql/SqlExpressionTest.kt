@@ -223,6 +223,17 @@ class SqlExpressionTest {
     }
 
     @Test
+    fun aSubqueryOrValuesInFrom() {
+        assertEquals(listOf(listOf(1.0), listOf(2.0)), rows("select x.id from (select id from t where id < 3) x order by x.id"))
+        assertEquals(listOf(listOf(1.0), listOf(2.0)), rows("select x.id from (select id from t) as x where x.id < 3 order by 1"))
+        assertEquals(listOf(listOf(1.0, "a"), listOf(2.0, "b")), rows("select n, c from (values (1, 'a'), (2, 'b')) as v(n, c) order by n"))
+        assertEquals(listOf(listOf(2.0)), rows("select v.n from (values (1), (2)) v(n) where n = 2"))
+        assertEquals(listOf(listOf(1.0, 1.0)), rows("select x.id, y.id from (select id from t where id = 1) x, (select id from t where id = 1) y"))
+        assertEquals(listOf(listOf(1.0, null)), rows("select n, c from (values (1, null)) as v(n, c)"))
+        assertEquals(400, surface.sql("select * from (values (1, 2), (3)) v(a, b)").status, "rows of different widths")
+    }
+
+    @Test
     fun anErrorNamesTheColumnNotTheWindowItWasReadFrom() {
         val ambiguous = surface.sql("select id from t, u where id = 1")
         assertEquals(400, ambiguous.status)
