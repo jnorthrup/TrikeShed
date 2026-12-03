@@ -574,4 +574,16 @@ class YamlParserTest {
         val many = buildString { append("base: &b {k: 1, m: 2}\n"); for (i in 0 until 300) append("s$i:\n  <<: *b\n  n: $i\n") }
         assertEquals(301, (YamlParser.parse(many).root as YamlMappingNode).entries.size)
     }
+
+    @Test fun theLimitIsWhatTheAliasesCostInAll() {
+        fun aliases(base: String, count: Int) = base + (0 until count).joinToString("") { "s$it: *b\n" }
+        // a list of 999 items is 1,000 nodes: a thousand aliases of it are the limit, and one more is over it
+        val list = "b: &b [" + "x, ".repeat(998) + "x]\n"
+        assertEquals(1001, (YamlParser.parse(aliases(list, 1000)).root as YamlMappingNode).entries.size)
+        assertFailsWith<IllegalArgumentException> { YamlParser.parse(aliases(list, 1001)) }
+        // a mapping of 499 pairs is 1 + 2 * 499 = 999 nodes
+        val map = "b: &b {" + (0 until 498).joinToString("") { "k$it: 1, " } + "k498: 1}\n"
+        assertEquals(1002, (YamlParser.parse(aliases(map, 1001)).root as YamlMappingNode).entries.size)
+        assertFailsWith<IllegalArgumentException> { YamlParser.parse(aliases(map, 1002)) }
+    }
 }

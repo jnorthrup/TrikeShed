@@ -184,6 +184,8 @@ val Series<Char>.yamlKey: String
 /** AST node types used by DescriptorFragments.describeYamlNode */
 sealed interface YamlNode {
     val span: YamlSpan
+    /** How many nodes the node is, an alias counted as the node it stands for: what reading it out in full (to JSON, say) comes to. */
+    val weight: Long
     fun reify(
         nodeEvidence: MutableList<TypeEvidence> = mutableListOf(),
         rowVecCallback: (RowVec) -> Unit = {},
@@ -196,6 +198,8 @@ data class YamlScalarNode(
     /** a block scalar's text: a string, whatever it looks like */
     val verbatim: Boolean = false,
 ) : YamlNode {
+    override val weight: Long get() = 1L
+
     override fun reify(
         nodeEvidence: MutableList<TypeEvidence>,
         rowVecCallback: (RowVec) -> Unit,
@@ -211,6 +215,8 @@ data class YamlSequenceNode(
     val items: Series<YamlNode>,
     override val span: YamlSpan,
 ) : YamlNode {
+    override val weight: Long by lazy { 1L + items.toList().sumOf { it.weight } }
+
     override fun reify(
         nodeEvidence: MutableList<TypeEvidence>,
         rowVecCallback: (RowVec) -> Unit,
@@ -232,6 +238,8 @@ data class YamlMappingNode(
     val entries: Series<YamlMappingEntry>,
     override val span: YamlSpan,
 ) : YamlNode {
+    override val weight: Long by lazy { 1L + entries.toList().sumOf { 1L + it.value.weight } }
+
     override fun reify(
         nodeEvidence: MutableList<TypeEvidence>,
         rowVecCallback: (RowVec) -> Unit,
@@ -247,6 +255,29 @@ data class YamlDocument(
     val root: YamlNode,
 )
 
+/**
+ * The anchors a text has named so far, and what its aliases have cost. An alias is the node its anchor names, shared and not copied, so reading
+ * a text is cheap whatever its aliases hold; reading the result out in full is not, and aliases that hold aliases double (20 levels of them are
+ * 437 bytes of text and four million nodes). Each alias costs the [YamlNode.weight] of its node, and a text whose aliases cost more than
+ * [LIMIT] in all is refused as the alias is read.
+ */
+class YamlAnchors {
+    private val named = HashMap<String, YamlNode>()
+    private var spent = 0L
+
+    fun name(name: String, node: YamlNode) { named[name] = node }
+
+    /** The node [name] names, paid for; null when no such anchor has been met. */
+    fun alias(name: String): YamlNode? = named[name]?.also {
+        spent += it.weight
+        require(spent <= LIMIT) { "the aliases of this text expand to more than $LIMIT nodes" }
+    }
+
+    companion object {
+        const val LIMIT = 1_000_000L
+    }
+}
+
 /* ─── thin parser layer backed by confix Syntax.YAML.scan ─────────────── */
 
 /** Parse YAML text to a plain Map — mirrors the old openapi/Yaml.kt API */
@@ -255,7 +286,7 @@ fun parse(text: String): Map<String, Any?> {
     return (doc.root.reify() as? Map<String, Any?>) ?: emptyMap()
 }
 
-class DirectYamlParser(val lines: List<String>, val anchors: MutableMap<String, YamlNode> = mutableMapOf()) {
+class DirectYamlParser(val lines: List<String>, val anchors: YamlAnchors = YamlAnchors()) {
     var lineIdx = 0
 
     /** [lineNum] counts from 1, so it is also the index of the line after this one: a line is taken by `lineIdx = lineNum`, which moves past the blank and comment lines [peekLine] skipped to reach it. */
@@ -287,7 +318,7 @@ class DirectYamlParser(val lines: List<String>, val anchors: MutableMap<String, 
             anchor != null && findColon(rest) >= 0 && !rest.startsWith("[") && !rest.startsWith("{") -> blockOf(first, parentIndent)
             else -> blockOf(first.copy(content = rest), parentIndent)
         }
-        if (anchor != null) anchors[anchor] = node
+        if (anchor != null) anchors.name(anchor, node)
         return node
     }
 
@@ -361,7 +392,7 @@ class DirectYamlParser(val lines: List<String>, val anchors: MutableMap<String, 
                     valNode = YamlScalarNode(null, line.lineNum j line.lineNum)
                 }
             }
-            if (anchor != null) anchors[anchor] = valNode
+            if (anchor != null) anchors.name(anchor, valNode)
             val sources = if (keyStr == "<<") mergeSources(valNode) else null
             if (sources != null) sources.reversed().forEach { merged.addAll(it.entries.toList()) }
             else entries.add(YamlMappingEntry(keySeries, valNode, line.lineNum j endLine))
@@ -421,7 +452,7 @@ class DirectYamlParser(val lines: List<String>, val anchors: MutableMap<String, 
                     valNode = YamlScalarNode(null, line.lineNum j line.lineNum)
                 }
             }
-            if (anchor != null) anchors[anchor] = valNode
+            if (anchor != null) anchors.name(anchor, valNode)
             items.add(valNode)
         }
         return YamlSequenceNode(items.toSeries(), startLine j endLine)
@@ -433,7 +464,7 @@ class DirectYamlParser(val lines: List<String>, val anchors: MutableMap<String, 
     /** The node that the alias [text] (`*name`, and nothing else) names, as a node of line [lineNum]; null when [text] is no alias, or names no anchor met so far (it is text then, as before). */
     private fun aliasOf(text: String, lineNum: Int): YamlNode? {
         if (text.length < 2 || text[0] != '*') return null
-        val node = anchors[text.substring(1)] ?: return null
+        val node = anchors.alias(text.substring(1)) ?: return null
         val span = lineNum j lineNum
         return when (node) {
             is YamlScalarNode -> node.copy(span = span)
@@ -594,7 +625,7 @@ object YamlParser {
     ): Any? = parse(text).root.reify(nodeEvidence, rowVecCallback)
 
     /** Parse a YAML inline flow sequence `[a, b, c]` into child YamlNodes. */
-    internal fun parseInlineSequence(src: Series<Char>, anchors: Map<String, YamlNode> = emptyMap()): Series<YamlNode> {
+    internal fun parseInlineSequence(src: Series<Char>, anchors: YamlAnchors? = null): Series<YamlNode> {
         val items = mutableListOf<YamlNode>()
         val inside = quotedMask(src.asString())
         var start = 1
@@ -617,7 +648,7 @@ object YamlParser {
         return items.toSeries()
     }
 
-    internal fun parseInlineMapping(src: Series<Char>, anchors: Map<String, YamlNode> = emptyMap()): Series<YamlMappingEntry> {
+    internal fun parseInlineMapping(src: Series<Char>, anchors: YamlAnchors? = null): Series<YamlMappingEntry> {
         val entries = mutableListOf<YamlMappingEntry>()
         val inside = quotedMask(src.asString())
         var start = 1
@@ -640,7 +671,7 @@ object YamlParser {
         return entries.toSeries()
     }
 
-    private fun parseInlinePair(token: Series<Char>, anchors: Map<String, YamlNode>): YamlMappingEntry? {
+    private fun parseInlinePair(token: Series<Char>, anchors: YamlAnchors?): YamlMappingEntry? {
         val trimmed = token.trimInlineWhitespace()
         val colon = pairColon(trimmed.asString())
         if (colon < 0) return null
@@ -663,13 +694,13 @@ object YamlParser {
     }
 
     /** An item of a flow collection: a collection, or a scalar; in a sequence, `key: value` is a mapping of that one pair. */
-    private fun parseInlineToken(token: Series<Char>, anchors: Map<String, YamlNode>, inSequence: Boolean = false): YamlNode {
+    private fun parseInlineToken(token: Series<Char>, anchors: YamlAnchors?, inSequence: Boolean = false): YamlNode {
         val t = token.trimInlineWhitespace()
         if (t.size == 0) return YamlScalarNode(null, 1 j 1)
         return when (t[0]) {
             '[' -> YamlSequenceNode(parseInlineSequence(t, anchors), 1 j 1)
             '{' -> YamlMappingNode(parseInlineMapping(t, anchors), 1 j 1)
-            '*' -> anchors[t.asString().substring(1)] ?: YamlScalarNode(t, 1 j 1)
+            '*' -> anchors?.alias(t.asString().substring(1)) ?: YamlScalarNode(t, 1 j 1)
             else -> (if (inSequence) parseInlinePair(t, anchors) else null)?.let { YamlMappingNode(listOf(it).toSeries(), 1 j 1) } ?: YamlScalarNode(t, 1 j 1)
         }
     }
