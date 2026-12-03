@@ -3,6 +3,7 @@ package borg.trikeshed.parse.yaml
 import borg.trikeshed.lib.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 /**
  * What [YamlParser] reads, against what PyYAML 6.0.3 reads of the same text (the expected values below are its `safe_load`, written out).
@@ -352,5 +353,57 @@ class YamlParserTest {
         assertEquals(4 to 5, root.entries[2].value.span.let { it.a to it.b })
         val items = YamlParser.parse("- x\n- y\n  z\n").root as YamlSequenceNode
         assertEquals(1 to 3, items.span.let { it.a to it.b })
+    }
+
+    @Test fun aDocumentMarkerIsNotText() {
+        // the start of a document, before a mapping, a sequence, a flow collection, and with a comment on its line
+        check("---\na: 1\nb: [x, y]\n", mapOf("a" to 1, "b" to listOf("x", "y")))
+        check("---\n- a\n- b\n", listOf("a", "b"))
+        check("--- # c\na: 1\n", mapOf("a" to 1))
+        check("---  \na: 1\n", mapOf("a" to 1))
+        // comments and a directive before it
+        check("# head\n%YAML 1.2\n---\na: 1\n", mapOf("a" to 1))
+        // a scalar on the marker's line, and one that goes on below it
+        check("--- text\n", "text")
+        check("--- text\n  more\n", "text more")
+        // an empty document is no value
+        check("---\n", null)
+        // the end of a document
+        check("a: 1\n...\n", mapOf("a" to 1))
+        check("---\na: |\n  x\n  y\n...\n", mapOf("a" to "x\ny\n"))
+        check("---\na: 1\n...\n\n# end\n", mapOf("a" to 1))
+        // dashes that are not a marker: a key, an item, a line of a block scalar
+        check("---a: 1\n", mapOf("---a" to 1))
+        check("- ---\n", listOf("---"))
+        check("a: |\n  ---\n  x\n", mapOf("a" to "---\nx\n"))
+    }
+
+    @Test fun aSecondDocumentIsRefusedAndNotDropped() {
+        // PyYAML's safe_load: "expected a single document in the stream" (or, after an end marker, "expected '<document start>'")
+        for (text in listOf("---\na: 1\n---\nb: 2\n", "a: 1\n---\nb: 2\n", "---\n---\na: 1\n", "a: 1\n...\n---\nb: 2\n", "a: 1\n---\n", "---\na: 1\n...\nb: 2\n")) {
+            assertFailsWith<IllegalArgumentException>("the text <" + text.replace("\n", "\\n") + ">") { YamlParser.reify(text) }
+        }
+    }
+
+    @Test fun theCoreScalarsAreReadInEverySpellingYamlGivesThem() {
+        check("a: True\nb: TRUE\nc: False\nd: FALSE\ne: Null\nf: NULL\n", mapOf("a" to true, "b" to true, "c" to false, "d" to false, "e" to null, "f" to null))
+        // a spelling it has not given them is text
+        check("a: tRue\nb: nULL\nc: TRue\nd: fALSE\n", mapOf("a" to "tRue", "b" to "nULL", "c" to "TRue", "d" to "fALSE"))
+        // hexadecimal, signed or not
+        check("a: 0x1F\nb: 0xff\nc: 0xFFFFFFFF\nd: 0x000000ff\ne: -0x1F\nf: +0x1\n", mapOf<String, Any?>("a" to 31, "b" to 255, "c" to 4294967295L, "d" to 255, "e" to -31, "f" to 1))
+        check("a: 0x\nb: 0xG1\nc: 0x1.5\nd: 0X1F\n", mapOf("a" to "0x", "b" to "0xG1", "c" to "0x1.5", "d" to "0X1F"))
+        // in a flow collection and as an item
+        check("a: [True, 0x10, NULL]\nb:\n  - FALSE\n  - 0xA\n", mapOf("a" to listOf(true, 16, null), "b" to listOf(false, 10)))
+    }
+
+    @Test fun aValueOnTheNextLineGoesOnOverTheLinesUnderItsKey() {
+        check("if:\n  github.event_name == 'push' ||\n  github.repository\nb: 1\n", mapOf("if" to "github.event_name == 'push' || github.repository", "b" to 1))
+        check("a:\n  x\n  y\n  z\nb: 1\n", mapOf("a" to "x y z", "b" to 1))
+        check("a:\n  \"x\n  y\"\nb: 1\n", mapOf("a" to "x y", "b" to 1))
+        check("a:\n  b:\n    x\n    y\n  c: 1\n", mapOf("a" to mapOf("b" to "x y", "c" to 1)))
+        // an item whose scalar begins on the next line
+        check("-\n  x\n  y\n- z\n", listOf("x y", "z"))
+        // a root scalar
+        check("text\nmore\n", "text more")
     }
 }
