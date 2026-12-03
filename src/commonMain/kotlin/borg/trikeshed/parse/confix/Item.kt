@@ -4,6 +4,7 @@ package borg.trikeshed.parse.confix
 
 import borg.trikeshed.lib.Join
 import borg.trikeshed.lib.Series
+import borg.trikeshed.lib.cutByInt
 import borg.trikeshed.lib.j
 import borg.trikeshed.lib.`▶`
 
@@ -103,7 +104,7 @@ fun Any?.toItem(): Item = when (this) {
     is Item -> this
     is String -> Item.Str(this)
     is Long -> Item.Num(this)
-    is Int -> Item.Num(this.toLong())
+    is Int -> if (cutByInt(this)) Item.Flt(this.toDouble()) else Item.Num(this.toLong())
     is Short -> Item.Num(this.toLong())
     is Byte -> Item.Num(this.toLong())
     is Double -> Item.Flt(this)

@@ -60,10 +60,12 @@ fun cellsToRowVec(cells: Series<Any?>, keys: Series<CharSequence>): RowVec {
     val values: Series<Any?> = cells
     val meta: Series<`ColumnMeta↻`> = cells.size j { index: Int ->
         // Kotlin/JS has one number type: `2.0 is Int`, and `30 is Double` and `30 is Float` are true there. A whole number is read as an Int
-        // (as `SqlRuntime`'s `integral` reads it), so the narrow tests come first; off JS the types are disjoint and the order changes nothing.
-        val type: IOMemento = when (cells[index]) {
+        // (as `SqlRuntime`'s `integral` reads it), so the narrow tests come first, and a number an `is Int` would cut (a fraction) is a Double;
+        // off JS the types are disjoint and the order changes nothing.
+        val cell = cells[index]
+        val type: IOMemento = when (cell) {
             is Long -> IoLong
-            is Int -> IoInt
+            is Int -> if (cutByInt(cell)) IoDouble else IoInt
             is Double -> IoDouble
             is Float -> IoFloat
             is Boolean -> IoBoolean
