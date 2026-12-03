@@ -277,18 +277,15 @@ class ReteNetwork(
         fields: Map<String, Any?>,
         versionCid: borg.trikeshed.job.ContentId,
     ) {
-        // Find old fact for invalidation
+        // The working memory refuses a fact that is not there before a counter, the agenda or the refraction is touched.
         val oldFacts = workingMemory.facts(factId)
-        if (oldFacts.isNotEmpty()) {
-            val oldFact = oldFacts.first()
+        val oldFact = if (oldFacts.isNotEmpty()) oldFacts.first() else null
+        val fact = workingMemory.modify(factId, fields, versionCid)
+        if (oldFact != null) {
             agenda.removeBySupport(oldFact.versionCid)
             refraction.invalidateBySupport(oldFact.versionCid)
-            countInterests(factId.a, oldFact.fields, fields)
-        } else {
-            countInterests(factId.a, null, fields)
         }
-
-        val fact = workingMemory.modify(factId, fields, versionCid)
+        countInterests(factId.a, oldFact?.fields, fields)
         alphaMemory.accept(fact)
         betaMemory.acceptLeft(fact)
         betaMemory.acceptRight(fact)
