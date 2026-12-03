@@ -58,6 +58,7 @@ class HashFacetsTest {
         for ((text, expected) in texts) {
             assertEquals(expected.fnv1a, CharStr(text).fnv1a, "FNV-1a of ${text.length} characters")
             assertEquals(expected.crc32c, CharStr(text)[TextK.HashK.CRC32C], "CRC-32C of ${text.length} characters")
+            assertEquals(computeXXH3(text), computeHash(TextK.HashK.XXH3, text), "the XXH3 case of computeHash")
         }
     }
 
