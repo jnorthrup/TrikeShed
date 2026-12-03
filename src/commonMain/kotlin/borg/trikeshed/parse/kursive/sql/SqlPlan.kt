@@ -428,11 +428,15 @@ private fun Expr.starQualifier(): String? {
     return name.slice(0, name.size - 2).asString()
 }
 
-/** Every expression of the statement: select list, WHERE, HAVING, FROM item arguments, ON, GROUP BY, ORDER BY, and the union arms'. */
+/** Every expression of the statement: select list, WHERE, HAVING, FROM items (arguments, subqueries, VALUES rows), ON, GROUP BY, ORDER BY, and the union arms'. */
 fun SelectStmt.expressions(): List<Expr> =
-    columns.view.map { it.expr } + listOfNotNull(where, having) + (from?.args?.view?.toList() ?: emptyList()) +
-        joins.view.flatMap { listOfNotNull(it.on) + (it.table.args?.view?.toList() ?: emptyList()) } + groupBy.view.toList() +
+    columns.view.map { it.expr } + listOfNotNull(where, having) + listOfNotNull(from).flatMap { it.expressions() } +
+        joins.view.flatMap { listOfNotNull(it.on) + it.table.expressions() } + groupBy.view.toList() +
         orderBy.view.map { it.expr } + union.view.flatMap { it.b.expressions() } + setOps.view.flatMap { it.select.expressions() }
+
+/** Every expression a FROM item reads: a table function's arguments, a subquery's statement, a VALUES row's cells. */
+private fun TableRef.expressions(): List<Expr> =
+    (args?.view?.toList() ?: emptyList()) + (select?.expressions() ?: emptyList()) + (values?.view?.flatMap { it.view.toList() }?.toList() ?: emptyList())
 
 /** Whether a reference qualified by one of [outer]'s names and none of [inner]'s occurs anywhere, nested subselects included. */
 fun SelectStmt.correlated(outer: List<Series<Char>>, inner: List<Series<Char>> = scopes()): Boolean {
@@ -464,7 +468,11 @@ fun SelectStmt.bind(row: RowVec, inner: List<Series<Char>> = scopes()): SelectSt
             else -> n
         }
     }
-    fun item(t: TableRef) = TableRef(t.name, t.alias, t.args?.let { a -> a.view.map(::g).toSeries() })
+    fun item(t: TableRef): TableRef = t.copy(
+        args = t.args?.let { a -> a.view.map(::g).toSeries() },
+        select = t.select?.bind(row, t.select.scopes()),
+        values = t.values?.let { rows -> rows.view.map { r -> r.view.map(::g).toSeries() }.toSeries() },
+    )
     return copy(
         columns = columns.view.map { Column(g(it.expr), it.alias) }.toSeries(),
         from = from?.let(::item),
@@ -516,8 +524,9 @@ fun evokeIndex(index: String): Twin<String> {
     return if (dot < 0) index.substring(from) j "" else index.substring(from, dot) j index.substring(dot + 1)
 }
 
-/** The table a FROM item scans: its own name, or the index's table of `evoke_query(index, …)`; `unnest` scans none. */
+/** The table a FROM item scans: its own name, the index's table of `evoke_query(index, …)`, or none for `unnest`, a subquery or VALUES. */
 fun TableRef.scanName(): String? = when {
+    select != null || values != null -> null
     args == null -> name.asString()
     function().equalsIgnoreCase(UNNEST) -> null
     else -> constantText(args[0])?.let { evokeIndex(it).a }
@@ -541,6 +550,21 @@ private fun TableRef.function(): Series<Char> {
  */
 fun fromItem(ref: TableRef, resolve: (String) -> Cursor): Join<Cursor, QueryPlan> {
     val qualifier = (ref.alias ?: ref.name).asString()
+    // `(SELECT …) x`: the subquery's rows, qualified by the alias; `(VALUES …) v(n, c)`: constant rows under the given names
+    ref.select?.let { select ->
+        val rows = select.plan(resolve)
+        return (if (ref.alias != null) rows.qualify(qualifier) else rows) j emptySeriesOf<QueryK<Cursor>>()
+    }
+    ref.values?.let { valueRows ->
+        val arity = valueRows.view.firstOrNull()?.size ?: 0
+        val columns = ref.columnAliases?.view?.map { it.asString() } ?: (0 until arity).map { "column${it + 1}" }
+        require(columns.size == arity) { "VALUES in FROM has $arity columns but ${columns.size} names" }
+        val data = valueRows.view.map { row ->
+            require(row.size == arity) { "each VALUES row must have the same number of columns" }
+            columns.indices.associate { i -> columns[i] to constantCell(row[i]) }
+        }.toList()
+        return rowsCursor(columns, data).qualify(qualifier) j emptySeriesOf<QueryK<Cursor>>()
+    }
     val args = ref.args ?: return resolve(ref.name.asString()).qualify(qualifier) j emptySeriesOf<QueryK<Cursor>>()
     val function = ref.function()
     if (function.equalsIgnoreCase(UNNEST)) {
@@ -582,6 +606,12 @@ fun constant(e: Expr): Any? = when (e) {
 }
 
 fun constantText(e: Expr): String? = constant(e)?.let { scalarText(it) }
+
+/** A VALUES cell: a literal (NULL included) or a cast of one; the value may be null. */
+private fun constantCell(e: Expr): Any? {
+    require(e is LitExpr || e is Cast && e.expr is LitExpr) { "VALUES in FROM takes constant rows" }
+    return constant(e)
+}
 
 /** The AND-separated conjuncts of [e]. */
 fun conjuncts(e: Expr?): List<Expr> = when {

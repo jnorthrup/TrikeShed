@@ -120,8 +120,19 @@ data class Quantified(val left: Expr, val op: String, val right: Expr, val all: 
 /** A cell the planner bound into a statement (an outer row's value inside a correlated subselect); it has no source text of its own. */
 class CellLiteral(val value: Any?) : SqlNode
 data class Column(val expr: Expr, val alias: Identifier? = null) : SqlNode
-/** A FROM item: a table, or with [args] a table function `name(args) [AS] alias` (pg's shape; `evoke_query(index, query, k)` and `unnest(array)` here). */
-data class TableRef(val name: Identifier, val alias: Identifier? = null, val args: Series<Expr>? = null) : SqlNode
+/**
+ * A FROM item: a table, or with [args] a table function `name(args) [AS] alias` (pg's shape; `evoke_query(index, query, k)` and
+ * `unnest(array)` here); with [select] a subquery `(SELECT …) [AS] alias`; with [values] `(VALUES …) [AS] alias` and
+ * [columnAliases] the `(a, b)` list that names its columns (`v(n, c)`).
+ */
+data class TableRef(
+    val name: Identifier,
+    val alias: Identifier? = null,
+    val args: Series<Expr>? = null,
+    val select: SelectStmt? = null,
+    val values: Series<Series<Expr>>? = null,
+    val columnAliases: Series<Identifier>? = null,
+) : SqlNode
 /** `[LEFT [OUTER] | INNER] JOIN table ON expr`; [on] null is `CROSS JOIN table` or the comma form, a Cartesian product. */
 data class JoinClause(val table: TableRef, val on: Expr?, val outer: Boolean) : SqlNode
 /** [nullsFirst] null is pg's default: NULLS LAST ascending, NULLS FIRST descending. */
@@ -859,15 +870,72 @@ class SqlParser(private val cs: CharSeries) {
         return cols.drain()
     }
 
-    /** `table [[AS] alias]` or the table function `name(args) [[AS] alias]`. */
+    /** `table [[AS] alias]`, the table function `name(args) [[AS] alias]`, or a parenthesised `(SELECT …)` / `(VALUES …)` [AS] alias (cols). */
     fun parseTableRef(): TableRef? {
         skipWs()
+        if (peek() == '(') {
+            cs.pos++
+            skipWs()
+            if (matchKeyword("VALUES")) return parseValuesRef()
+            val select = parseParenthesisedSelect() ?: return null
+            skipWs()
+            val alias = parseAlias()
+            return TableRef(Identifier("".toSeries()), alias, null, select, null, if (alias == null) null else parseColumnAliases())
+        }
         val name = parseIdentifier() ?: return null
         skipWs()
         val args = if (peek() == '(') parseArgs() ?: return null else null
         skipWs()
         val alias = parseAlias()
-        return TableRef(name, alias, args)
+        return TableRef(name, alias, args, columnAliases = if (args == null || alias == null) null else parseColumnAliases())
+    }
+
+    /** The rows of `(VALUES (expr, …), …)`, after VALUES and before the item's closing parenthesis, then `[AS] alias (col, …)`. */
+    fun parseValuesRef(): TableRef? {
+        val rows = SeriesBuffer<Series<Expr>>()
+        while (true) {
+            skipWs()
+            if (peek() != '(') return null
+            cs.pos++
+            val row = SeriesBuffer<Expr>()
+            while (true) {
+                skipWs()
+                row += parseExpr() ?: return null
+                skipWs()
+                if (peek() == ',') { cs.pos++; continue }
+                break
+            }
+            if (peek() != ')') return null
+            cs.pos++
+            rows += row.drain()
+            skipWs()
+            if (peek() == ',') { cs.pos++; continue }
+            break
+        }
+        skipWs()
+        if (peek() != ')') return null
+        cs.pos++
+        skipWs()
+        val alias = parseAlias()
+        return TableRef(Identifier("".toSeries()), alias, null, null, rows.drain(), parseColumnAliases())
+    }
+
+    /** `(a, b, …)` after a FROM item's alias: its columns' names; null when absent. */
+    fun parseColumnAliases(): Series<Identifier>? {
+        skipWs()
+        if (peek() != '(') return null
+        cs.pos++
+        val cols = SeriesBuffer<Identifier>()
+        while (true) {
+            skipWs()
+            cols += parseIdentifier() ?: return null
+            skipWs()
+            if (peek() == ',') { cs.pos++; continue }
+            break
+        }
+        if (peek() != ')') return null
+        cs.pos++
+        return cols.drain()
     }
 
     /** The whole input as one statement: a SELECT, an optional `;`, nothing after. */

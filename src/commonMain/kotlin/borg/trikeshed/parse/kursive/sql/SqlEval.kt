@@ -358,11 +358,25 @@ fun SelectStmt.render(): String = buildString {
     offset?.let { append(" OFFSET ").append(it) }
 }
 
-/** A FROM item's text: `name`, or `name(args)` for a table function, then its alias. */
+/** A FROM item's text: `name`, `name(args)` for a table function, or the parenthesised subquery or VALUES, then its alias and column names. */
 fun TableRef.render(): String = buildString {
-    append(name.asString())
-    args?.let { a -> append('(').append((a α { it.render() }).view.joinToString(", ")).append(')') }
+    when {
+        select != null -> append('(').append(select.render()).append(')')
+        values != null -> {
+            append("(VALUES ")
+            for ((i, row) in values!!.view.withIndex()) {
+                if (i > 0) append(", ")
+                append('(').append(row.view.joinToString(", ") { it.render() }).append(')')
+            }
+            append(')')
+        }
+        else -> {
+            append(name.asString())
+            args?.let { a -> append('(').append((a α { it.render() }).view.joinToString(",")).append(')') }
+        }
+    }
     alias?.let { append(' ').append(it.asString()) }
+    columnAliases?.let { cols -> append('(').append(cols.view.joinToString(", ") { it.asString() }).append(')') }
 }
 
 /** A vector cell as floats: a FloatArray / DoubleArray, a Confix array of numbers, or pgvector text `[1, 2.5, -3]`. */
