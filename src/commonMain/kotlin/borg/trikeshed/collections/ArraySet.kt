@@ -1,6 +1,6 @@
 package borg.trikeshed.collections
 
-class ArraySet<T> : Set<T> {
+class ArraySet<T> : AbstractSet<T>() {
     private var elements: Array<Any?> = arrayOfNulls(10)
     private var currentSize = 0
 
