@@ -18,15 +18,27 @@ val YamlSpan.endLine: Int get() = this.b
 /** Parse a YAML scalar string value into a primitive */
 private fun parseScalar(raw: Series<Char>?): Any? {
     val value = raw?.trim() ?: return null
-    if (value.isEmpty() || value.matches("~") || value.matches("null")) return null
-    if (value.matches("true")) return true
-    if (value.matches("false")) return false
+    if (value.isEmpty() || value.matches("~") || value.matches("null") || value.matches("Null") || value.matches("NULL")) return null
+    if (value.matches("true") || value.matches("True") || value.matches("TRUE")) return true
+    if (value.matches("false") || value.matches("False") || value.matches("FALSE")) return false
     if (value.isQuoted('"')) return unescapeDoubleQuoted(value.slice(1, value.size - 1).asString())
     if (value.isQuoted('\'')) return value.slice(1, value.size - 1).asString().replace("''", "'")
+    hexInteger(value)?.let { return it }
     value.toIntOrNull()?.let { return it }
     value.toLongOrNull()?.let { return it }
     value.toDoubleOrNull()?.let { return it }
     return value.asString()
+}
+
+/** A hexadecimal integer, as YAML 1.1 and 1.2 both give it: `0x` and hex digits, a sign before them if it has one. An Int when it fits one, a Long when it fits that, and null for any other text. */
+private fun hexInteger(value: Series<Char>): Any? {
+    val sign = if (value.size > 0 && (value[0] == '-' || value[0] == '+')) 1 else 0
+    if (value.size < sign + 3 || value[sign] != '0' || value[sign + 1] != 'x') return null
+    val digits = value.slice(sign + 2, value.size).asString()
+    if (!digits.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
+    val magnitude = digits.toLongOrNull(16) ?: return null
+    val n = if (value[0] == '-') -magnitude else magnitude
+    return if (n >= Int.MIN_VALUE && n <= Int.MAX_VALUE) n.toInt() else n
 }
 
 /**

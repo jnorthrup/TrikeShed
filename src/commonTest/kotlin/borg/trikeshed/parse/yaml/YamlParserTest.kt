@@ -392,6 +392,10 @@ class YamlParserTest {
         // hexadecimal, signed or not
         check("a: 0x1F\nb: 0xff\nc: 0xFFFFFFFF\nd: 0x000000ff\ne: -0x1F\nf: +0x1\n", mapOf<String, Any?>("a" to 31, "b" to 255, "c" to 4294967295L, "d" to 255, "e" to -31, "f" to 1))
         check("a: 0x\nb: 0xG1\nc: 0x1.5\nd: 0X1F\n", mapOf("a" to "0x", "b" to "0xG1", "c" to "0x1.5", "d" to "0X1F"))
+        // a sign belongs before the 0x, and what follows it is hexadecimal digits
+        check("a: 0x-1F\nb: 0x+1F\n", mapOf("a" to "0x-1F", "b" to "0x+1F"))
+        // the edges of an Int
+        check("a: 0x7FFFFFFF\nb: 0x80000000\nc: -0x80000000\nd: -0x80000001\n", mapOf<String, Any?>("a" to Int.MAX_VALUE, "b" to 2147483648L, "c" to Int.MIN_VALUE, "d" to -2147483649L))
         // in a flow collection and as an item
         check("a: [True, 0x10, NULL]\nb:\n  - FALSE\n  - 0xA\n", mapOf("a" to listOf(true, 16, null), "b" to listOf(false, 10)))
     }
