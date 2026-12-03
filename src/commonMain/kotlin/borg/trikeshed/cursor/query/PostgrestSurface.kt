@@ -157,6 +157,7 @@ class PostgrestSurface(
             message.startsWith("column \"") && "does not exist" in message ->
                 PostgrestError(400, "42703", message.substringBefore(" among "))
             message.startsWith("column reference \"") -> PostgrestError(400, "42702", message)
+            message.startsWith("missing FROM-clause entry") -> PostgrestError(400, "42P01", message)
             message.startsWith("function ") && "does not exist" in message -> PostgrestError(400, "42883", message)
             message.startsWith("more than one row returned by a subquery") -> PostgrestError(400, "21000", message)
             message.startsWith("subquery must return only one column") || message.startsWith("each UNION query must have") ||

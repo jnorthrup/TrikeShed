@@ -398,6 +398,12 @@ class SqlParser(private val cs: CharSeries) {
         val quoted = peek() == '"'
         val id = parseIdentifier() ?: return null
         skipWs()
+        // `t.*`: the identifier reader takes the dot, so the star after it belongs to this item; the name `t.*` is the marker
+        // (no new Expr subtype, which would break every exhaustive `when` over the sealed hierarchy in other tracks)
+        if (peek() == '*' && id.name.size > 1 && id.name[id.name.size - 1] == '.') {
+            cs.pos++
+            return ColumnRef(Identifier((id.name.asString() + "*").toSeries()))
+        }
         if (peek() == '(') {
             val name = id.name.catalogName()
             // `POSITION(substring IN string)`, the standard spelling of position(); its separator is not the IN of a list

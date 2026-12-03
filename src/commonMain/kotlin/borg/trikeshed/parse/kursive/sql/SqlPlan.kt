@@ -62,6 +62,9 @@ fun SelectStmt.plan(
     // A FROM-less SELECT (`SELECT 1`, `SELECT version()`) reads the one-row, no-column relation, as pg's Result node does.
     val (source, itemPlan) = if (table == null) UNIT j emptySeriesOf<QueryK<Cursor>>() else fromItem(table, resolve)
     val stages = mutableListOf<QueryK<Cursor>>()
+    // the columns each FROM item contributes, under its qualifier, for `t.*`: the scan's names
+    val itemColumns = LinkedHashMap<String, List<String>>()
+    if (table != null) itemColumns[(table.alias ?: table.name).asString()] = source.names.view.map { it.toString() }.toList()
     // a table function's stages come first: they make the relation the rest of the statement reads, and the receipt lists them
     stages += itemPlan.view
     stages += prelude
@@ -69,6 +72,7 @@ fun SelectStmt.plan(
     for (clause in joins.view) {
         val qualifier = (clause.table.alias ?: clause.table.name).name
         val (rightScan, rightPlan) = fromItem(clause.table, resolve)
+        itemColumns[(clause.table.alias ?: clause.table.name).asString()] = rightScan.names.view.map { it.toString() }.toList()
         val right = if (rightPlan.size == 0) rightScan else QueryCursor(rightScan, rightPlan, ops, compiler)
         // CROSS JOIN and the comma form: the Cartesian product, a widen on no keys
         if (clause.on == null) { stages += QueryK.Widen(right, emptySeriesOf(), false); continue }
@@ -147,6 +151,8 @@ fun SelectStmt.plan(
     val star = items.size == 1 && items[0].isStar()
     /** Per select item: the pre-projection source column and its display name. */
     val sources = ArrayList<Twin<String>>()
+    /** Per select item: the index in [sources] of its first source column (`t.*` expands to several). */
+    val sourceStart = IntArray(items.size)
     var derived = 0
     fun derive(expr: Expr): String {
         val name = "#${derived++}"
@@ -186,24 +192,33 @@ fun SelectStmt.plan(
         val grouped = groupBy.view.map { it.render() }
         stages += QueryK.Aggregate(axis.toSeries(), reductions.toSeries())
         lifted.forEachIndexed { i, e ->
+            sourceStart[i] = sources.size
             val group = grouped.indexOf(items[i].expr.render())
             val source = when {
                 group >= 0 -> axis[group]
                 e is ColumnRef -> e.id.asString()
+                e.starQualifier() != null -> error("${items[i].expr.render()} must appear in the GROUP BY clause or be used in an aggregate function")
                 else -> derive(e)
             }
             sources += source j displayName(items[i])
         }
     } else if (star) {
         sources += "*" j "*"
-    } else for (item in items) {
+    } else for ((i, item) in items.view.withIndex()) {
+        sourceStart[i] = sources.size
         val e = lexical(item.expr)
+        val q = e.starQualifier()
+        if (q != null) {
+            val names = itemColumns[q] ?: error("missing FROM-clause entry for table \"$q\"")
+            for (n in names) sources += n j n
+            continue
+        }
         sources += (if (e is ColumnRef) e.id.asString() else derive(e)) j displayName(item)
     }
     residual?.let { stages += QueryK.Filter(it) }
 
     if (orderBy.size > 0 || limit != null || offset != null) {
-        val axis = orderBy.view.map { order -> orderSource(order.expr, items, sources) { derive(lexical(it)) } }
+        val axis = orderBy.view.map { order -> orderSource(order.expr, items, sources, sourceStart) { derive(lexical(it)) } }
         stages += QueryK.Order(
             axis.toSeries(),
             BooleanArray(orderBy.size) { orderBy[it].descending },
@@ -231,9 +246,8 @@ fun SelectStmt.planUnion(
 ): QueryCursor {
     val head = copy(orderBy = emptySeriesOf(), limit = null, offset = null, union = emptySeriesOf()).plan(resolve, ops, compiler, provenance, prelude)
     val arms = union.view.map { it.b.plan(resolve, ops, compiler, provenance) }
-    val star = columns.size == 1 && columns[0].isStar()
-    // the head's output names: its display names, or for `SELECT *` the columns the head answers
-    val outputs: List<String> by lazy { if (star) head.names.view.map { it.toString() } else columns.view.map(::displayName) }
+    // the head's output names: its display names, or for `*` / `t.*` the columns the head answers
+    val outputs: List<String> by lazy { outputNames(head) }
     val stages = mutableListOf<QueryK<Cursor>>(QueryK.Combine(arms.toSeries()))
     if (union.view.any { !it.a }) stages += QueryK.Aggregate(outputs.toSeries(), emptySeriesOf())
     stages += orderStages(outputs, "a UNION")
@@ -254,8 +268,7 @@ fun SelectStmt.planDistinct(
     statement: String?,
 ): QueryCursor {
     val head = copy(distinct = false, orderBy = emptySeriesOf(), limit = null, offset = null).plan(resolve, ops, compiler, provenance, prelude)
-    val star = columns.size == 1 && columns[0].isStar()
-    val outputs: List<String> = if (star) head.names.view.map { it.toString() } else columns.view.map(::displayName)
+    val outputs: List<String> = outputNames(head)
     val stages = mutableListOf<QueryK<Cursor>>(QueryK.Aggregate(outputs.toSeries(), emptySeriesOf()))
     stages += orderStages(outputs, "SELECT DISTINCT")
     val tables = listOfNotNull(from?.scanName()) + joins.view.mapNotNull { it.table.scanName() }
@@ -275,6 +288,19 @@ private fun SelectStmt.orderStages(outputs: List<String>, owner: String): List<Q
             BooleanArray(orderBy.size) { orderBy[it].nullsFirst ?: orderBy[it].descending },
         ),
     )
+}
+
+/** The output column names of a statement whose rows [head] answers: one display name per item, every column for `*`, that item's for `t.*`. */
+private fun SelectStmt.outputNames(head: QueryCursor): List<String> {
+    val all by lazy { head.names.view.map { it.toString() }.toList() }
+    return columns.view.flatMap { c ->
+        val q = c.expr.starQualifier()
+        when {
+            c.isStar() -> all
+            q != null -> all.filter { it.startsWith(q + ".") }
+            else -> listOf(displayName(c))
+        }
+    }.toList()
 }
 
 /** A union's or a DISTINCT's ORDER BY item: a 1-based output position or an output column's name; pg allows nothing else. */
@@ -328,6 +354,16 @@ private fun Series<Char>.equalsIgnoreCase(s: String): Boolean = size == s.length
 
 /** A select item that is the literal `*`. */
 private fun Column.isStar(): Boolean = (expr as? LitExpr)?.lit.let { it is StringLiteral && it.value.size == 1 && it.value[0] == '*' }
+
+/**
+ * The qualifier of a `t.*` select item, which the parser writes as the column name `t.*` (a marker, not a new Expr
+ * subtype: another track's exhaustive `when` over the sealed hierarchy would stop compiling); null for anything else.
+ */
+private fun Expr.starQualifier(): String? {
+    val name = (this as? ColumnRef)?.id?.name ?: return null
+    if (name.size < 3 || name[name.size - 1] != '*' || name[name.size - 2] != '.') return null
+    return name.slice(0, name.size - 2).asString()
+}
 
 /** Every expression of the statement: select list, WHERE, HAVING, FROM item arguments, ON, GROUP BY, ORDER BY, and the union arms'. */
 fun SelectStmt.expressions(): List<Expr> =
@@ -516,9 +552,10 @@ fun displayName(item: Column): String = item.alias?.asString() ?: when (val e = 
 
 /**
  * An ORDER BY item: a 1-based select ordinal, a select alias, a select expression, or a column. Any other
- * expression (`ORDER BY embedding <=> '[1,0,0]'`) becomes a hidden derived column through [derive].
+ * expression (`ORDER BY embedding <=> '[1,0,0]'`) becomes a hidden derived column through [derive]. [sourceStart]
+ * is where each select item's sources begin, since `t.*` is one item and several source columns.
  */
-fun orderSource(expr: Expr, items: Series<Column>, sources: List<Twin<String>>, derive: (Expr) -> String): String {
+fun orderSource(expr: Expr, items: Series<Column>, sources: List<Twin<String>>, sourceStart: IntArray, derive: (Expr) -> String): String {
     val lit = (expr as? LitExpr)?.lit
     if (lit is NumericLiteral) {
         val k = lit.value.toInt()
@@ -528,7 +565,7 @@ fun orderSource(expr: Expr, items: Series<Column>, sources: List<Twin<String>>, 
     val text = expr.render()
     for (i in 0 until items.size) {
         val item = items[i]
-        if (item.alias?.name?.matches(text) == true || item.expr.render() == text) return sources[i].a
+        if (item.alias?.name?.matches(text) == true || item.expr.render() == text) return sources[sourceStart[i]].a
     }
     return if (expr is ColumnRef) expr.id.asString() else derive(expr)
 }

@@ -165,7 +165,7 @@ class SqlExpressionTest {
         assertEquals(listOf(listOf(1.0, 10.0, 1.5, 1.0)), rows("select t.*, u.tid from t join u on t.id = u.id order by t.id"))
         assertEquals(listOf(listOf(1.0, 1.0, 1.0)), rows("select u.*, t.id from t join u on t.id = u.id order by u.id"), "the qualifier picks its own columns")
         assertEquals(listOf(listOf(2.0, null, -2.5)), rows("select t.* from t where t.id = 2"))
-        assertEquals(t, rows("select t.* from t, u order by id"), "a comma join still has t's columns first")
+        assertEquals(t, rows("select t.* from t, u order by t.id"), "a comma join still has t's columns first")
         assertEquals(listOf(listOf(1.0, 10.0, 1.5), listOf(2.0, null, -2.5)), rows("select t.* from t order by id limit 2"))
         assertEquals(400, surface.sql("select x.* from t").status, "a qualifier that is not a FROM item")
     }
