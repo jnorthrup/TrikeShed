@@ -598,7 +598,7 @@ object YamlParser {
             }
             i++
         }
-        if (start < end) items.add(parseInlineToken(src.slice(start, end), anchors, inSequence = true))
+        if (start < end && src.slice(start, end).trimInlineWhitespace().size > 0) items.add(parseInlineToken(src.slice(start, end), anchors, inSequence = true))
         return items.toSeries()
     }
 
@@ -615,13 +615,13 @@ object YamlParser {
                 '[', '{' -> depth++
                 ']', '}' -> if (depth > 0) depth--
                 ',' -> if (depth == 0) {
-                    parseInlinePair(src.slice(start, i), anchors)?.let { entries.add(it) }
+                    (parseInlinePair(src.slice(start, i), anchors) ?: parseInlineKey(src.slice(start, i)))?.let { entries.add(it) }
                     start = i + 1
                 }
             }
             i++
         }
-        if (start < end) parseInlinePair(src.slice(start, end), anchors)?.let { entries.add(it) }
+        if (start < end) (parseInlinePair(src.slice(start, end), anchors) ?: parseInlineKey(src.slice(start, end)))?.let { entries.add(it) }
         return entries.toSeries()
     }
 
@@ -632,6 +632,12 @@ object YamlParser {
         val key = trimmed.slice(0, colon).trimInlineWhitespace()
         val value = parseInlineToken(trimmed.slice(colon + 1, trimmed.size), anchors)
         return YamlMappingEntry(key, value, 1 j 1)
+    }
+
+    /** An item of a flow mapping that has no colon is a key with no value (`{a, b}`); an item with nothing in it is no item. */
+    private fun parseInlineKey(token: Series<Char>): YamlMappingEntry? {
+        val key = token.trimInlineWhitespace()
+        return if (key.size == 0) null else YamlMappingEntry(key, YamlScalarNode(null, 1 j 1), 1 j 1)
     }
 
     /** The colon that ends the key of the flow item [t]: one outside quotes that white space or the end follows, or that follows the closing quote of a quoted key; -1 when there is none. */
