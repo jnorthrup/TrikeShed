@@ -78,6 +78,8 @@ class MemoryToolDispatcher(private val store: MemoryStore) {
         val path = args["path"] ?: return "error: missing 'path'"
         val oldStr = args["old"] ?: return "error: missing 'old'"
         val newStr = args["new"] ?: return "error: missing 'new'"
+        // windowed(0) throws and replace("") inserts between every char: an empty old string is refused, not run
+        if (oldStr.isEmpty()) return "error: 'old' must not be empty"
         val file = store.get(path) ?: return "error: file not found: $path"
         val text = file.content.decodeToString()
         val count = text.windowed(oldStr.length).count { it == oldStr }
