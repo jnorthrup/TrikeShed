@@ -32,6 +32,7 @@ class SkillDistillationTest {
     private fun text(store: MemoryStore, path: String): String? = store.get(path)?.content?.decodeToString()
     private fun steps(markdown: String): List<String> = markdown.lines().filter { Regex("""\d+\. .*""").matches(it) }.map { it.substringAfter(". ") }
     private fun sequenceOf(store: MemoryStore, path: String): Long? = store.couch.get(path)?.fields?.find { it.name == "sequence" }?.value?.toString()?.toLongOrNull()
+    private fun fieldOf(store: MemoryStore, path: String, name: String): String? = store.couch.get(path)?.fields?.find { it.name == name }?.value?.toString()
 
     @Test
     fun theGateOfAVerdictIsReadFromItsOutcome() {
@@ -67,6 +68,10 @@ class SkillDistillationTest {
         assertEquals(listOf("Attempt fpA succeeded after 2 attempts."), steps(written.content.decodeToString()))
         assertTrue("  source: sess-1\n" in written.content.decodeToString())
         assertEquals("build procedure", written.description)
+        assertEquals("skill", fieldOf(store, "/memories/skills/build.md", "kind"))
+        assertEquals("distiller", fieldOf(store, "/memories/skills/build.md", "agentId"), "the default writer")
+        distillAttempt(store, verdict(TrajectoryOutcome.Landed, "fpB"), noCauses, "other", agentId = "agent-7")
+        assertEquals("agent-7", fieldOf(store, "/memories/skills/other.md", "agentId"), "the writer it was given")
     }
 
     @Test
@@ -95,6 +100,7 @@ class SkillDistillationTest {
         val warnings = note.lines().filter { it.startsWith("- ") }.map { it.removePrefix("- ") }
         assertEquals(listOf("[fpC] gate red: a; b after 4 attempts", "[fpD] stub: no-op after 1 attempts"), warnings, "in the order they came")
         assertEquals(emptyList(), steps(note), "a warning note has no procedure")
+        assertEquals("note", fieldOf(store, "/memories/skills/build-warnings.md", "kind"))
     }
 
     @Test
@@ -132,6 +138,10 @@ class SkillDistillationTest {
                 "- WorkQueued: workId=w1\n- WorkDispatched: workId=w1\n- WorkDrained: workId=w1, commit=sha1\n",
             renderTrajectory("fpA", causes, verdict(TrajectoryOutcome.NoPatch, "fpA", 2)),
         )
+        assertEquals(
+            "# Task: fpB\nAttempts: 3\nOutcome: NoPatch\nFrozen: true\n\n## Cause Sequence\n",
+            renderTrajectory("fpB", noCauses, verdict(TrajectoryOutcome.NoPatch, "fpB", 3, frozen = true)),
+        )
     }
 
     @Test
@@ -167,11 +177,13 @@ class SkillDistillationTest {
         val cas = newCas()
         val first = newStore(cas)
         for (i in 1..3) first.put(memoryFile("/m/$i.md", "d$i", "text $i"))
+        first.put(memoryFile("/m/2.md", "d2", "text 2 changed"))
+        assertEquals(listOf<Long?>(1, 4, 3), (1..3).map { sequenceOf(first, "/m/$it.md") }, "the highest is not the last one met, and not the number of files")
         val reopened = MemoryStore(cas, first.couch)
-        reopened.put(memoryFile("/m/4.md", "d4", "text 4"))
-        assertEquals(4L, sequenceOf(reopened, "/m/4.md"), "above the three it found, not 1 again")
-        assertTrue(LeakFreeGuard(reopened).isSafe(5))
-        assertFalse(LeakFreeGuard(reopened).isSafe(4), "the entry just written is the current task's, whatever store wrote it")
-        assertNotEquals(sequenceOf(reopened, "/m/1.md"), sequenceOf(reopened, "/m/4.md"))
+        reopened.put(memoryFile("/m/5.md", "d5", "text 5"))
+        assertEquals(5L, sequenceOf(reopened, "/m/5.md"), "above the highest it found, not 1 again")
+        assertTrue(LeakFreeGuard(reopened).isSafe(6))
+        assertFalse(LeakFreeGuard(reopened).isSafe(5), "the entry just written is the current task's, whatever store wrote it")
+        assertNotEquals(sequenceOf(reopened, "/m/1.md"), sequenceOf(reopened, "/m/5.md"))
     }
 }
