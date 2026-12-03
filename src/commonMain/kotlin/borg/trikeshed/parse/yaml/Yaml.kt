@@ -281,6 +281,10 @@ class DirectYamlParser(val lines: List<String>) {
         if (isSequenceEntry(firstLine.content)) {
             return parseSequence(firstLine.indent)
         }
+        if (firstLine.content.startsWith("[") || firstLine.content.startsWith("{")) {
+            lineIdx = firstLine.lineNum
+            return flowNode(firstLine.content, firstLine.lineNum)
+        }
         val colonIdx = findColon(firstLine.content)
         if (colonIdx >= 0) {
             return parseMapping(firstLine.indent)
@@ -324,18 +328,7 @@ class DirectYamlParser(val lines: List<String>) {
                 valNode = readBlockScalar(header, indent, line.lineNum)
                 endLine = valNode.span.b
             } else if (valStr.isNotEmpty()) {
-                if (valStr.startsWith("[") || valStr.startsWith("{") || valStr.startsWith("\"") || valStr.startsWith("'")) {
-                    val slice = valStr.toSeries()
-                    valNode = if (valStr.startsWith("[")) {
-                        YamlSequenceNode(YamlParser.parseInlineSequence(slice), line.lineNum j line.lineNum)
-                    } else if (valStr.startsWith("{")) {
-                        YamlMappingNode(YamlParser.parseInlineMapping(slice), line.lineNum j line.lineNum)
-                    } else {
-                        continuedScalarNode(valStr, indent, line.lineNum)
-                    }
-                } else {
-                    valNode = continuedScalarNode(valStr, indent, line.lineNum)
-                }
+                valNode = if (valStr.startsWith("[") || valStr.startsWith("{")) flowNode(valStr, line.lineNum) else continuedScalarNode(valStr, indent, line.lineNum)
                 endLine = valNode.span.b
             } else {
                 val nextLine = peekLine()
@@ -384,17 +377,8 @@ class DirectYamlParser(val lines: List<String>) {
                     valNode = parser.parseBlock(indent + 2)
                     lineIdx = parser.lineIdx
                     endLine = valNode.span.b
-                } else if (rest.startsWith("[") || rest.startsWith("{") || rest.startsWith("\"") || rest.startsWith("'")) {
-                    val slice = rest.toSeries()
-                    valNode = if (rest.startsWith("[")) {
-                        YamlSequenceNode(YamlParser.parseInlineSequence(slice), line.lineNum j line.lineNum)
-                    } else if (rest.startsWith("{")) {
-                        YamlMappingNode(YamlParser.parseInlineMapping(slice), line.lineNum j line.lineNum)
-                    } else {
-                        continuedScalarNode(rest, indent, line.lineNum)
-                    }
                 } else {
-                    valNode = continuedScalarNode(rest, indent, line.lineNum)
+                    valNode = if (rest.startsWith("[") || rest.startsWith("{")) flowNode(rest, line.lineNum) else continuedScalarNode(rest, indent, line.lineNum)
                 }
                 endLine = valNode.span.b
             } else {
@@ -459,6 +443,37 @@ class DirectYamlParser(val lines: List<String>) {
     private fun continuedScalarNode(first: String, indent: Int, lineNum: Int): YamlScalarNode {
         val text = continuedScalar(first, indent)
         return YamlScalarNode(text.toSeries(), lineNum j lineIdx)
+    }
+
+    /**
+     * The flow collection, `[...]` or `{...}`, that begins with [first], the content of the line before [lineIdx]. It goes on over the lines
+     * after it to the bracket that closes it, which are taken (`lineIdx` moves past them): a line joins the one before it by a space, a
+     * blank line and a comment line are skipped, and so is the comment after a line's text. What follows the closing bracket is dropped.
+     * A collection that the text does not close is refused, as PyYAML refuses it, and does not take the rest of the text for its items.
+     */
+    private fun flowNode(first: String, lineNum: Int): YamlNode {
+        val text = StringBuilder()
+        var piece = first
+        var depth = 0
+        while (true) {
+            val inside = quotedMask(piece)
+            for (i in piece.indices) {
+                if (inside[i]) continue
+                if (piece[i] == '[' || piece[i] == '{') depth++
+                else if ((piece[i] == ']' || piece[i] == '}') && --depth == 0) {
+                    val flow = text.append(piece.substring(0, i + 1)).toString().toSeries()
+                    val span = lineNum j lineIdx
+                    return if (flow[0] == '[') YamlSequenceNode(YamlParser.parseInlineSequence(flow), span) else YamlMappingNode(YamlParser.parseInlineMapping(flow), span)
+                }
+            }
+            text.append(piece).append(' ')
+            piece = ""
+            while (piece.isEmpty()) {
+                require(lineIdx < lines.size) { "the flow collection that begins on line $lineNum is never closed" }
+                val next = lines[lineIdx++].trim()
+                piece = commentStart(next).let { if (it < 0) next else next.substring(0, it).trimEnd() }
+            }
+        }
     }
 
     /**
@@ -538,13 +553,13 @@ object YamlParser {
                 '[', '{' -> depth++
                 ']', '}' -> if (depth > 0) depth-- else { /* closing bracket of this seq */ }
                 ',' -> if (depth == 0) {
-                    items.add(parseInlineToken(src.slice(start, i)))
+                    items.add(parseInlineToken(src.slice(start, i), inSequence = true))
                     start = i + 1
                 }
             }
             i++
         }
-        if (start < end) items.add(parseInlineToken(src.slice(start, end)))
+        if (start < end) items.add(parseInlineToken(src.slice(start, end), inSequence = true))
         return items.toSeries()
     }
 
@@ -573,19 +588,28 @@ object YamlParser {
 
     private fun parseInlinePair(token: Series<Char>): YamlMappingEntry? {
         val trimmed = token.trimInlineWhitespace()
-        val colon = (0 until trimmed.size).firstOrNull { trimmed[it] == ':' } ?: return null
+        val colon = pairColon(trimmed.asString())
+        if (colon < 0) return null
         val key = trimmed.slice(0, colon).trimInlineWhitespace()
         val value = parseInlineToken(trimmed.slice(colon + 1, trimmed.size))
         return YamlMappingEntry(key, value, 1 j 1)
     }
 
-    private fun parseInlineToken(token: Series<Char>): YamlNode {
+    /** The colon that ends the key of the flow item [t]: one outside quotes that white space or the end follows, or that follows the closing quote of a quoted key; -1 when there is none. */
+    private fun pairColon(t: String): Int {
+        val inside = quotedMask(t)
+        for (i in t.indices) if (t[i] == ':' && !inside[i] && (i + 1 == t.length || t[i + 1] == ' ' || (i > 0 && inside[i - 1]))) return i
+        return -1
+    }
+
+    /** An item of a flow collection: a collection, or a scalar; in a sequence, `key: value` is a mapping of that one pair. */
+    private fun parseInlineToken(token: Series<Char>, inSequence: Boolean = false): YamlNode {
         val t = token.trimInlineWhitespace()
         if (t.size == 0) return YamlScalarNode(null, 1 j 1)
         return when (t[0]) {
             '[' -> YamlSequenceNode(parseInlineSequence(t), 1 j 1)
             '{' -> YamlMappingNode(parseInlineMapping(t), 1 j 1)
-            else -> YamlScalarNode(t, 1 j 1)
+            else -> (if (inSequence) parseInlinePair(t) else null)?.let { YamlMappingNode(listOf(it).toSeries(), 1 j 1) } ?: YamlScalarNode(t, 1 j 1)
         }
     }
 

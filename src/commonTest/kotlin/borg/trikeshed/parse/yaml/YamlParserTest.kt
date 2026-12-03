@@ -438,6 +438,8 @@ class YamlParserTest {
         check("a: [\n  1, # one\n\n  # skipped\n  2\n]\nb: 1\n", mapOf("a" to listOf(1, 2), "b" to 1))
         // a bracket inside a quoted item is text
         check("a: [\"x]\",\n  'y}']\n", mapOf("a" to listOf("x]", "y}")))
+        // an item that goes on over lines is one scalar
+        check("a: [one\n  two, three]\n", mapOf("a" to listOf("one two", "three")))
         // what follows the closing bracket is a comment
         check("a: [1,\n  2] # c\nb: 1\n", mapOf("a" to listOf(1, 2), "b" to 1))
     }
@@ -457,6 +459,8 @@ class YamlParserTest {
     @Test fun aKeyOfAFlowMappingMayHoldAColonAndAnItemMayBeAPair() {
         check("{\"h:i\": 2, 'j:k': 3, \"l\":4}\n", mapOf("h:i" to 2, "j:k" to 3, "l" to 4))
         check("a: [cron: \"40 1 * * *\"]\nb: [x: 1, y]\n", mapOf("a" to listOf(mapOf("cron" to "40 1 * * *")), "b" to listOf(mapOf("x" to 1), "y")))
+        // a pair with no value
+        check("{a: 1, b:}\n", mapOf("a" to 1, "b" to null))
         // a colon that no white space follows is text in a plain scalar
         check("a: [http://x.y, b:c]\n", mapOf("a" to listOf("http://x.y", "b:c")))
     }
