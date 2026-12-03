@@ -125,8 +125,8 @@ val QueryK<*>.stageName: String
 
 enum class Reduce { COUNT, SUM, MIN, MAX, AVG }
 
-/** [reducer] over [column] (null: every row, `COUNT(*)`), answered as column [name]. */
-data class Reduction(val reducer: Reduce, val column: String?, val name: String)
+/** [reducer] over [column] (null: every row, `COUNT(*)`), answered as column [name]; [distinct] reduces the column's distinct values. */
+data class Reduction(val reducer: Reduce, val column: String?, val name: String, val distinct: Boolean = false)
 
 typealias QueryPlan = Series<QueryK<Cursor>>
 

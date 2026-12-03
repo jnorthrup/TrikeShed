@@ -166,6 +166,8 @@ internal fun ColumnCursor.routeDerive(stage: QueryK.Derive, ops: ColumnOperation
 
 internal fun ColumnCursor.routeAggregate(stage: QueryK.Aggregate, ops: ColumnOperations): Cursor? {
     if (rows == 0) return null
+    // a distinct reduction is not a kernel: the row path counts or sums each value once
+    if (stage.reductions.view.any { it.distinct }) return null
     val names = ordinals()
     val axis = IntArray(stage.axis.size) { names.ordinalOf(stage.axis[it]) }
     val reductions = stage.reductions

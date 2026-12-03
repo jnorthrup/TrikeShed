@@ -453,6 +453,15 @@ class SqlParser(private val cs: CharSeries) {
     fun parseArgs(): Series<Expr>? {
         cs.pos++
         skipWs()
+        // `count(DISTINCT x)`: the argument carries the marker as a call, so no new Expr subtype is needed
+        if (matchKeyword("DISTINCT")) {
+            skipWs()
+            val e = parseExpr() ?: return null
+            skipWs()
+            if (peek() != ')') return null
+            cs.pos++
+            return s_[Call("distinct", s_[e])]
+        }
         val args = SeriesBuffer<Expr>()
         if (peek() == '*') { cs.pos++; args += Star }
         else while (peek() != ')') {

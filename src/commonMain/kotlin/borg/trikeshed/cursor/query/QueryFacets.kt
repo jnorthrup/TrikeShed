@@ -202,7 +202,7 @@ fun Cursor.aggregate(stage: QueryK.Aggregate): Cursor {
     val exemplar = this[0].metas
     val results = Array(groups.size) { g ->
         val rows = groups[g]
-        Array(reductions.size) { i -> reduce(reductions[i].reducer, columns[i], rows) }
+        Array(reductions.size) { i -> reduce(reductions[i].reducer, columns[i], rows, reductions[i].distinct) }
     }
     val metas = Array(axis.size + reductions.size) { c ->
         if (c < axis.size) exemplar[axis[c]]()
@@ -221,11 +221,16 @@ fun Cursor.aggregate(stage: QueryK.Aggregate): Cursor {
     }
 }
 
-fun Cursor.reduce(reducer: Reduce, column: Int, rows: IntArray): Any? {
+fun Cursor.reduce(reducer: Reduce, column: Int, rows: IntArray, distinct: Boolean = false): Any? {
     if (reducer == Reduce.COUNT) {
         if (column < 0) return rows.size.toLong()
         var n = 0L
-        for (r in rows) if (this[r].values[column] != null) n++
+        val seen = if (distinct) ArrayList<Any>() else null
+        for (r in rows) {
+            val value = this[r].values[column] ?: continue
+            if (seen != null) { if (seen.any { compareCells(it, value) == 0 }) continue; seen += value }
+            n++
+        }
         return n
     }
     var count = 0L
@@ -233,8 +238,10 @@ fun Cursor.reduce(reducer: Reduce, column: Int, rows: IntArray): Any? {
     var fraction = 0.0
     var exact = true
     var best: Any? = null
+    val seen = if (distinct) ArrayList<Any>() else null
     for (r in rows) {
         val value = this[r].values[column] ?: continue
+        if (seen != null) { if (seen.any { compareCells(it, value) == 0 }) continue; seen += value }
         count++
         when (reducer) {
             Reduce.SUM, Reduce.AVG -> {

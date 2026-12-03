@@ -169,13 +169,17 @@ fun SelectStmt.plan(
         val byText = linkedMapOf<String, String>()
         fun reduction(call: Call): String = byText.getOrPut(call.render()) {
             val reducer = AGGREGATES[call.name] ?: error("aggregate ${call.name}")
-            val arg = call.args.view.singleOrNull() ?: error("${call.name} takes one argument")
+            val first = call.args.view.singleOrNull() ?: error("${call.name} takes one argument")
+            // `count(DISTINCT x)`: the argument is the marker call `distinct(x)`
+            val marker = (first as? Call)?.takeIf { it.name == "distinct" }
+            val distinct = marker != null
+            val arg = if (marker != null) marker.args.view.singleOrNull() ?: error("distinct takes one argument") else first
             val column = when (arg) {
                 Star -> null.also { require(reducer == Reduce.COUNT) { "${call.name}(*)" } }
                 is ColumnRef -> arg.id.asString()
                 else -> derive(arg)
             }
-            "#r${reductions.size}".also { reductions += Reduction(reducer, column, it) }
+            "#r${reductions.size}".also { reductions += Reduction(reducer, column, it, distinct) }
         }
         /** Replace aggregate calls by references to their reduction columns. */
         fun lift(e: Expr): Expr = when {
