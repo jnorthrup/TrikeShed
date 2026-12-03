@@ -384,7 +384,7 @@ class DirectYamlParser(val lines: List<String>, val anchors: MutableMap<String, 
             } else if (rest.isNotEmpty()) {
                 val colonIdx = findColon(rest)
                 // `- { name: id, in: query }` is a flow mapping item, not a block mapping whose key is `{ name`.
-                if (colonIdx >= 0 && !rest.startsWith("[") && !rest.startsWith("{")) {
+                if ((colonIdx >= 0 || isSequenceEntry(rest)) && !rest.startsWith("[") && !rest.startsWith("{")) {
                     val savedLines = lines.toMutableList()
                     val savedIdx = lineIdx
                     savedLines[savedIdx - 1] = " ".repeat(itemIndent) + rest
