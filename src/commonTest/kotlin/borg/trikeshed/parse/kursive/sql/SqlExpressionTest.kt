@@ -171,6 +171,20 @@ class SqlExpressionTest {
     }
 
     @Test
+    fun intersectAndExceptAreTheSetOperations() {
+        // t.id: 1, 2, 3; u.tid: 1, 1, 2, 5, 99
+        assertEquals(listOf(listOf(1.0), listOf(2.0)), rows("select id from t intersect select tid from u order by 1"))
+        assertEquals(listOf(listOf(3.0)), rows("select id from t except select tid from u order by 1"))
+        assertEquals(emptyList(), rows("select id from t intersect select tid from u where tid > 90"))
+        assertEquals(listOf(listOf(1.0), listOf(2.0), listOf(3.0)), rows("select id from t except select tid from u where tid > 90 order by 1"))
+        assertEquals(listOf(listOf(1.0), listOf(2.0)), rows("select tid from u intersect select id from t order by 1"), "duplicates of the left are one row")
+        assertEquals(listOf(listOf(2.0)), rows("select id from t intersect select tid from u intersect select id from t where id = 2"), "a chain folds left to right")
+        assertEquals(listOf(listOf(null)), rows("select g from d intersect select g from d where g is null"), "NULLs group together, as in a UNION")
+        assertEquals(listOf(listOf(2.0), listOf(1.0)), rows("select id from t intersect select tid from u order by 1 desc"))
+        assertEquals(500, surface.sql("select id from t intersect all select tid from u").status, "INTERSECT ALL is refused for now")
+    }
+
+    @Test
     fun anErrorNamesTheColumnNotTheWindowItWasReadFrom() {
         val ambiguous = surface.sql("select id from t, u where id = 1")
         assertEquals(400, ambiguous.status)
