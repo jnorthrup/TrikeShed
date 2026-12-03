@@ -241,12 +241,13 @@ fun RowVec.step(key: CharSequence, src: Series<Byte>): RowVec? {
     val name = key.toString()
     // Confix flat-kid order for objects: (key, value) pairs — JSON and CBOR scanners both
     // emit the key token before its value token (see TreeCursor kids in Confix.kt).
-    var i = 0
-    while (i + 1 < ch.size) {
+    // A name that repeats answers its last value, as JSON.parse and PostgreSQL's json and jsonb read it.
+    var i = (ch.size / 2) * 2 - 2
+    while (i >= 0) {
         val k = ch[i]
         val v = ch[i + 1]
         if (k.tag == borg.trikeshed.cursor.IOMemento.IoString && k.reify(src) == name) return v
-        i += 2
+        i -= 2
     }
     return null
 }

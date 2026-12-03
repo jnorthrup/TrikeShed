@@ -223,6 +223,8 @@ fun navigate(value: Any?, path: Series<borg.trikeshed.parse.confix.JsPathElement
     return when (cell.row.tag) {
         IOMemento.IoObject, IOMemento.IoArray -> if (text) cell.src.spanStr(cell.row.open, cell.row.close) else cell
         IOMemento.IoNothing -> null
+        // a JSON number's text is the number as it was written (1, not 1.0), as PostgreSQL's json gives it
+        IOMemento.IoDouble -> if (text) cell.src.spanStr(cell.row.open, cell.row.close) else cell.reify()
         else -> cell.reify().let { scalar -> if (text) scalar?.toString() else scalar }
     }
 }
