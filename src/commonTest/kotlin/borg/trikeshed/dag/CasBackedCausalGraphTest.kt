@@ -2,6 +2,7 @@ package borg.trikeshed.dag
 
 import borg.trikeshed.job.CasStore
 import borg.trikeshed.job.ContentId
+import borg.trikeshed.parse.reifyStrict
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -57,6 +58,35 @@ class CasBackedCausalGraphTest {
         val other = g.casStore.put("{\"kind\":\"manifest\"}".encodeToByteArray())
         val x = g.casStore.put("{\"kind\":\"causal-node\",\"causalKey\":\"x\",\"deps\":[\"not a content id\",\"${other.value}\",\"${a.value}\"],\"payload\":{}}".encodeToByteArray())
         assertEquals(listOf(x, a), g.traverse(x))
+    }
+
+    @Test
+    fun aDependencyListThatIsNotAnArrayFollowsNothing() {
+        val g = graph()
+        val a = g.submitNode("a", emptyList(), "{\"n\":1}")
+        val asObject = g.casStore.put("{\"kind\":\"causal-node\",\"causalKey\":\"o\",\"deps\":{\"k\":\"${a.value}\"},\"payload\":{}}".encodeToByteArray())
+        val asText = g.casStore.put("{\"kind\":\"causal-node\",\"causalKey\":\"t\",\"deps\":\"${a.value}\",\"payload\":{}}".encodeToByteArray())
+        assertEquals(listOf(asObject), g.traverse(asObject))
+        assertEquals(listOf(asText), g.traverse(asText))
+    }
+
+    @Test
+    fun everyNodeIsAStrictJsonDocumentOfTheShapeTheClassDocSays() {
+        val g = graph()
+        val a = g.submitNode("a", emptyList(), "{\"n\":1}")
+        val b = g.submitNode("b", listOf(a), "{\"n\":2}")
+        val c = g.submitNode("c", listOf(a, b), "{\"n\":3}")
+        val tombstone = g.retractNode("a", a)
+        for ((key, id, deps) in listOf(Triple("a", a, listOf<ContentId>()), Triple("b", b, listOf(a)), Triple("c", c, listOf(a, b)))) {
+            val doc = reifyStrict(g.casStore.get(id)!!.decodeToString()) as Map<*, *>
+            assertEquals(listOf("kind", "causalKey", "deps", "payload"), doc.keys.toList(), key)
+            assertEquals("causal-node", doc["kind"], key)
+            assertEquals(key, doc["causalKey"])
+            assertEquals(deps.map { it.value }, doc["deps"] as List<*>, key)
+        }
+        val dead = reifyStrict(g.casStore.get(tombstone)!!.decodeToString()) as Map<*, *>
+        assertEquals(true, dead["tombstone"])
+        assertEquals(a.value, dead["retracts"])
     }
 
     @Test
