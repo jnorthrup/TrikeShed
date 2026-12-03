@@ -97,6 +97,12 @@ class BigInt internal constructor(internal val sign: Boolean?, internal val magn
         return if (s > 0) c else -c
     }
 
+    /** The same number: a [BigInt] the order puts level with this one, so a map or a set keeps one entry for a value however it was built. */
+    override fun equals(other: Any?): Boolean = other is BigInt && compareTo(other) == 0
+
+    /** Over the sign and the limbs without their high zeros, the form [compareTo] reads: numbers that are equal hash alike. */
+    override fun hashCode(): Int = 31 * trimmed(limbs()).contentHashCode() + signum()
+
     /** inverts the bits (but not xor?).  Assumes that the sign of the result should be opposite of the current instance's sign */
     operator fun not(): BigInt = BigInt(sign?.let(Boolean::not), magnitude α UInt::inv)
 

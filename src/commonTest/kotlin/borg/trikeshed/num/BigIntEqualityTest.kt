@@ -65,6 +65,7 @@ class BigIntEqualityTest {
             assertEquals(a.compareTo(b) == 0, a == b, "$a against $b")
             if (a == b) assertEquals(a.hashCode(), b.hashCode(), "hash of $a and $b")
         }
+        assertEquals(texts.size, grid.map { it.hashCode() }.toSet().size, "distinct numbers hash apart on this grid")
     }
 
     @Test
