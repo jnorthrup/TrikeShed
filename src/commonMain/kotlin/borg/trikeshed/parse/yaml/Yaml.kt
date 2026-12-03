@@ -368,6 +368,8 @@ class DirectYamlParser(val lines: List<String>, val anchors: MutableMap<String, 
             endLine = line.lineNum
             
             val rest0 = line.content.substring(1).trim()
+            // the mapping of an item begins where its first key does: after the dash and the spaces that follow it (`-   key: v`)
+            val itemIndent = indent + line.content.length - line.content.substring(1).trimStart().length
             val anchor = anchorOf(rest0)
             val rest = if (anchor != null) rest0.substring(anchor.length + 1).trim() else rest0
             val alias = aliasOf(rest, line.lineNum)
@@ -385,10 +387,10 @@ class DirectYamlParser(val lines: List<String>, val anchors: MutableMap<String, 
                 if (colonIdx >= 0 && !rest.startsWith("[") && !rest.startsWith("{")) {
                     val savedLines = lines.toMutableList()
                     val savedIdx = lineIdx
-                    savedLines[savedIdx - 1] = " ".repeat(indent + 2) + rest
+                    savedLines[savedIdx - 1] = " ".repeat(itemIndent) + rest
                     val parser = DirectYamlParser(savedLines, anchors)
                     parser.lineIdx = savedIdx - 1
-                    valNode = parser.parseBlock(indent + 2)
+                    valNode = parser.parseBlock(itemIndent)
                     lineIdx = parser.lineIdx
                     endLine = valNode.span.b
                 } else {
