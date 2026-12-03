@@ -96,6 +96,31 @@ internal fun commentStart(text: String): Int {
 /** A `-` that begins a sequence entry: alone, or before white space (`-1` and `---` are text). */
 internal fun isSequenceEntry(content: String): Boolean = content == "-" || content.startsWith("- ") || content.startsWith("-\t")
 
+/** What a block scalar's header says: `|` keeps the lines, `>` folds them; [indentation] is its digit (0 when it has none); [chomp] is `-` (strip), `+` (keep) or a space (clip). */
+internal class BlockHeader(val folded: Boolean, val indentation: Int, val chomp: Char)
+
+/** The header of a block scalar, `|` or `>` and then a digit and a chomping sign in either order, or null for any other text. */
+internal fun blockScalarHeader(text: String): BlockHeader? {
+    if (text.isEmpty() || text.length > 3 || (text[0] != '|' && text[0] != '>')) return null
+    var indentation = 0
+    var chomp = ' '
+    for (i in 1 until text.length) {
+        val c = text[i]
+        when {
+            c in '1'..'9' && indentation == 0 -> indentation = c - '0'
+            (c == '-' || c == '+') && chomp == ' ' -> chomp = c
+            else -> return null
+        }
+    }
+    return BlockHeader(text[0] == '>', indentation, chomp)
+}
+
+/** The spaces a line begins with: a tab is not indentation. */
+private fun blockIndentOf(line: String): Int = line.length - line.trimStart(' ').length
+
+/** A line PyYAML counts as a break inside a block scalar of [indent]: nothing but spaces, and no more of them than the indent. */
+private fun isBlockBlank(line: String, indent: Int): Boolean = line.length <= indent && line.all { it == ' ' }
+
 /** A mapping key as YAML reads it: a quoted key (`"200":`, `'404':`) loses its quotes, as a quoted scalar does. */
 val Series<Char>.yamlKey: String
     get() {
@@ -115,6 +140,8 @@ sealed interface YamlNode {
 data class YamlScalarNode(
     val value: Series<Char>?,
     override val span: YamlSpan,
+    /** a block scalar's text: a string, whatever it looks like */
+    val verbatim: Boolean = false,
 ) : YamlNode {
     override fun reify(
         nodeEvidence: MutableList<TypeEvidence>,
@@ -123,7 +150,7 @@ data class YamlScalarNode(
         val evidence = TypeEvidence.sample(value ?: "".toSeries())
         nodeEvidence.add(evidence)
         rowVecCallback(evidence.toRowVec())
-        return parseScalar(value)
+        return if (verbatim) value?.asString() ?: "" else parseScalar(value)
     }
 }
 
@@ -256,7 +283,11 @@ class DirectYamlParser(val lines: List<String>) {
             val keySeries = keyStr.toSeries()
             val valNode: YamlNode
             
-            if (valStr.isNotEmpty()) {
+            val header = blockScalarHeader(valStr)
+            if (header != null) {
+                valNode = readBlockScalar(header, indent, line.lineNum)
+                endLine = valNode.span.b
+            } else if (valStr.isNotEmpty()) {
                 if (valStr.startsWith("[") || valStr.startsWith("{") || valStr.startsWith("\"") || valStr.startsWith("'")) {
                     val slice = valStr.toSeries()
                     valNode = if (valStr.startsWith("[")) {
@@ -300,7 +331,11 @@ class DirectYamlParser(val lines: List<String>) {
             val rest = line.content.substring(1).trim()
             val valNode: YamlNode
             
-            if (rest.isNotEmpty()) {
+            val header = blockScalarHeader(rest)
+            if (header != null) {
+                valNode = readBlockScalar(header, indent, line.lineNum)
+                endLine = valNode.span.b
+            } else if (rest.isNotEmpty()) {
                 val colonIdx = findColon(rest)
                 // `- { name: id, in: query }` is a flow mapping item, not a block mapping whose key is `{ name`.
                 if (colonIdx >= 0 && !rest.startsWith("[") && !rest.startsWith("{")) {
@@ -338,6 +373,50 @@ class DirectYamlParser(val lines: List<String>) {
         return YamlSequenceNode(items.toSeries(), startLine j endLine)
     }
 
+    /**
+     * The text of the block scalar that [header] begins on line [headerLine], in a collection indented [parentIndent]: the lines that are
+     * blank or indented to the scalar's own indent, which its first line sets unless the header gives a digit. A literal keeps its
+     * line breaks. A folded scalar turns the break between two lines that are not indented further into a space, and a blank line
+     * into a break. As PyYAML reads them, a blank line is at most the indent in spaces and a line of more holds the rest of them.
+     * The chomping sign decides the breaks at the end: clip keeps the last one, strip none, keep that one and every blank line after it.
+     */
+    internal fun readBlockScalar(header: BlockHeader, parentIndent: Int, headerLine: Int): YamlScalarNode {
+        // a text that ends in a line feed splits into one empty line more than it holds
+        val end = if (lines.isNotEmpty() && lines.last().isEmpty()) lines.size - 1 else lines.size
+        val minIndent = parentIndent + 1
+        var i = lineIdx
+        var breaks = 0
+        val indent: Int
+        if (header.indentation > 0) {
+            indent = minIndent + header.indentation - 1
+            while (i < end && isBlockBlank(lines[i], indent)) { breaks++; i++ }
+        } else {
+            var widest = 0
+            while (i < end && lines[i].all { it == ' ' }) { widest = maxOf(widest, lines[i].length); breaks++; i++ }
+            if (i < end) widest = maxOf(widest, blockIndentOf(lines[i]))
+            indent = maxOf(minIndent, widest)
+        }
+        val text = StringBuilder()
+        var lineBreak = ""
+        while (i < end && blockIndentOf(lines[i]) >= indent) {
+            repeat(breaks) { text.append('\n') }
+            val line = lines[i]
+            text.append(line.substring(indent))
+            lineBreak = if (i < lines.size - 1) "\n" else ""
+            val plain = line[indent] != ' ' && line[indent] != '\t'
+            i++
+            breaks = 0
+            while (i < end && isBlockBlank(lines[i], indent)) { breaks++; i++ }
+            if (i >= end || blockIndentOf(lines[i]) < indent) break
+            // PyYAML's own comment calls these folding rules ambiguous; this is the one it applies
+            if (header.folded && plain && lines[i][indent] != ' ' && lines[i][indent] != '\t') { if (breaks == 0) text.append(' ') } else text.append(lineBreak)
+        }
+        if (header.chomp != '-') text.append(lineBreak)
+        if (header.chomp == '+') repeat(breaks) { text.append('\n') }
+        lineIdx = i
+        return YamlScalarNode(text.toString().toSeries(), headerLine j i, verbatim = true)
+    }
+
     fun parseScalar(indent: Int): YamlNode {
         val startLine = lineIdx + 1
         val line = peekLine() ?: return YamlScalarNode(null, startLine j startLine)
@@ -361,7 +440,7 @@ class DirectYamlParser(val lines: List<String>) {
 object YamlParser {
     /** Parse a YAML string into a YamlNode AST, then wrap as YamlDocument */
     fun parse(text: String): YamlDocument {
-        val lines = text.replace("\r\n", "\n").replace('\r', '\n').lines()
+        val lines = text.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n').lines()
         val parser = DirectYamlParser(lines)
         val root = parser.parseBlock(0)
         return YamlDocument(root)

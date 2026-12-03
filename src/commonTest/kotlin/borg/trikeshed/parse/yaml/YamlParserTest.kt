@@ -239,6 +239,17 @@ class YamlParserTest {
         check("- |\n  a\n- b\n", listOf("a\n", "b"))
         check("- k: |\n    a\n  m: 1\n", listOf(mapOf("k" to "a\n", "m" to 1)))
         check("a:\n  - |\n    x\n  - >-\n    y\n    z\n", mapOf("a" to listOf("x\n", "y z")))
+        // a blank line of exactly the indent in spaces, and blank lines after a strip
+        check("a: |\n  x\n  \n  y\n", mapOf("a" to "x\n\ny\n"))
+        check("a: |-\n  x\n\n\nb: 1\n", mapOf("a" to "x", "b" to 1))
+        // an indentation indicator with a blank line before the text
+        check("a: |2\n\n    x\n", mapOf("a" to "\n  x\n"))
+        // a line of more spaces than the indent, before the text, holds the rest of them
+        check("a: |2\n      \n    x\n", mapOf("a" to "    \n  x\n"))
+        // the key after it is shorter than the indent and is not a blank line
+        check("a: |\n    x\nb: 1\n", mapOf("a" to "x\n", "b" to 1))
+        // two in a row
+        check("a: |\n  x\n  y\nb: |\n  z\n", mapOf("a" to "x\ny\n", "b" to "z\n"))
         // carriage returns are line breaks
         check("a: |\r\n  x\r\n  y\r\n", mapOf("a" to "x\ny\n"))
     }
@@ -256,6 +267,10 @@ class YamlParserTest {
         check("a: >+\n  x\n  y\n\n", mapOf("a" to "x y\n\n"))
         check("a: >\n  x\n  y\n\n\n", mapOf("a" to "x y\n"))
         check("a: >2\n   x\n  y\n", mapOf("a" to " x\ny\n"))
+        // a blank line of exactly the indent in spaces, a strip with blank lines after, and two in a row
+        check("a: >\n  x\n  \n  y\n", mapOf("a" to "x\ny\n"))
+        check("a: >-\n  x\n\n\nb: 1\n", mapOf("a" to "x", "b" to 1))
+        check("a: >\n  x\n  y\nb: >\n  z\n", mapOf("a" to "x y\n", "b" to "z\n"))
         // the items of a catalog entry: a folded scalar that holds a colon
         check("- >-\n  A session-scoped /yolo and one-shot runs\n  plugins: there Hermes passes\n- >-\n  Real boards need\n",
             listOf("A session-scoped /yolo and one-shot runs plugins: there Hermes passes", "Real boards need"))
