@@ -56,7 +56,9 @@ fun SelectStmt.plan(
     /** The statement text the receipt hashes when this SELECT was lowered from another language; the rendered SQL otherwise. */
     statement: String? = null,
 ): QueryCursor {
+    if (union.size > 0 && setOps.size > 0) error("a chain mixing UNION with INTERSECT or EXCEPT is not read: pg's precedence would group it differently")
     if (union.size > 0) return planUnion(resolve, ops, compiler, provenance, prelude, statement)
+    if (setOps.size > 0) return planSetOps(resolve, ops, compiler, provenance, prelude, statement)
     if (distinct) return planDistinct(resolve, ops, compiler, provenance, prelude, statement)
     val table = from
     // A FROM-less SELECT (`SELECT 1`, `SELECT version()`) reads the one-row, no-column relation, as pg's Result node does.
@@ -275,6 +277,52 @@ fun SelectStmt.planDistinct(
     return QueryCursor(head, stages.toSeries(), ops, compiler, statement ?: render(), tables.associateWith(provenance))
 }
 
+/**
+ * `INTERSECT [ALL]` / `EXCEPT [ALL]`, folded left to right: each arm's rows are marked with a side column (0 for the
+ * rows so far, 1 for the arm's), grouped on every output column, and kept by which sides the copies came from
+ * (min and max of the side). The DISTINCT form; `ALL` is refused until a stage can repeat a row.
+ */
+fun SelectStmt.planSetOps(
+    resolve: (String) -> Cursor,
+    ops: ColumnOperations,
+    compiler: ExprCompiler,
+    provenance: (String) -> borg.trikeshed.job.ContentId?,
+    prelude: List<QueryK<Cursor>>,
+    statement: String?,
+): QueryCursor {
+    require(setOps.view.none { it.all }) { "INTERSECT ALL and EXCEPT ALL are not read yet" }
+    val head = copy(orderBy = emptySeriesOf(), limit = null, offset = null, setOps = emptySeriesOf()).plan(resolve, ops, compiler, provenance, prelude)
+    val outputs = outputNames(head)
+    val side = "#side"
+    // an arm's columns are matched to the head's by position, as pg matches a set operation's operands; an empty side
+    // contributes no rows and needs no marker
+    fun marked(c: Cursor, value: Int): Cursor {
+        if (c.size == 0) return c
+        val own = c.names.view.map { it.toString() }.toList()
+        require(own.size == outputs.size) { "each INTERSECT or EXCEPT query must have the same number of columns" }
+        return c.facet(QueryK.Derive(side, LitExpr(NumericLiteral(value))), ops, compiler)
+            .facet(QueryK.Project((own.indices.map { own[it] j outputs[it] } + (side j side)).toSeries()), ops, compiler)
+    }
+    var current: Cursor = marked(head, 0)
+    for (op in setOps.view) {
+        val arm = marked(op.select.plan(resolve, ops, compiler, provenance), 1)
+        val lo = ColumnRef(Identifier("#lo".toSeries()))
+        val hi = ColumnRef(Identifier("#hi".toSeries()))
+        val zero = LitExpr(NumericLiteral(0))
+        val keep: Expr = if (op.intersect) BinaryExpr(BinaryExpr(lo, "=", zero), "AND", BinaryExpr(hi, "=", LitExpr(NumericLiteral(1))))
+        else BinaryExpr(hi, "=", zero)
+        current = current
+            .facet(QueryK.Combine(s_[arm]), ops, compiler)
+            .facet(QueryK.Aggregate(outputs.toSeries(), s_[Reduction(Reduce.MIN, side, "#lo"), Reduction(Reduce.MAX, side, "#hi")]), ops, compiler)
+            .facet(QueryK.Filter(keep), ops, compiler)
+            // the survivors came from the left (their min side is 0), so they go on as the left of the next arm
+            .facet(QueryK.Project((outputs.map { it j it } + ("#lo" j side)).toSeries()), ops, compiler)
+    }
+    current = current.facet(QueryK.Project(outputs.map { it j it }.toSeries()), ops, compiler)
+    val tables = (listOf(this) + setOps.view.map { it.select }).flatMap { s -> listOfNotNull(s.from?.scanName()) + s.joins.view.mapNotNull { it.table.scanName() } }
+    return QueryCursor(current, orderStages(outputs, "a set operation").toSeries(), ops, compiler, statement ?: render(), tables.associateWith(provenance))
+}
+
 /** The ORDER BY, LIMIT and OFFSET of a statement whose rows are its outputs already (a union, a DISTINCT): one Order stage, or none. */
 private fun SelectStmt.orderStages(outputs: List<String>, owner: String): List<QueryK<Cursor>> {
     if (orderBy.size == 0 && limit == null && offset == null) return emptyList()
@@ -369,7 +417,7 @@ private fun Expr.starQualifier(): String? {
 fun SelectStmt.expressions(): List<Expr> =
     columns.view.map { it.expr } + listOfNotNull(where, having) + (from?.args?.view?.toList() ?: emptyList()) +
         joins.view.flatMap { listOfNotNull(it.on) + (it.table.args?.view?.toList() ?: emptyList()) } + groupBy.view.toList() +
-        orderBy.view.map { it.expr } + union.view.flatMap { it.b.expressions() }
+        orderBy.view.map { it.expr } + union.view.flatMap { it.b.expressions() } + setOps.view.flatMap { it.select.expressions() }
 
 /** Whether a reference qualified by one of [outer]'s names and none of [inner]'s occurs anywhere, nested subselects included. */
 fun SelectStmt.correlated(outer: List<Series<Char>>, inner: List<Series<Char>> = scopes()): Boolean {
@@ -411,6 +459,7 @@ fun SelectStmt.bind(row: RowVec, inner: List<Series<Char>> = scopes()): SelectSt
         having = having?.let(::g),
         orderBy = orderBy.view.map { OrderItem(g(it.expr), it.descending, it.nullsFirst) }.toSeries(),
         union = union.view.map { it.a j it.b.bind(row, it.b.scopes()) }.toSeries(),
+        setOps = setOps.view.map { it.copy(select = it.select.bind(row, it.select.scopes())) }.toSeries(),
     )
 }
 

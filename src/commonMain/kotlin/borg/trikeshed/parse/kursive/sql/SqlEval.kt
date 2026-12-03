@@ -342,6 +342,7 @@ fun SelectStmt.render(): String = buildString {
     if (groupBy.size > 0) append(" GROUP BY ").append(groupBy.view.joinToString(", ") { it.render() })
     having?.let { append(" HAVING ").append(it.render()) }
     for ((all, arm) in union.view) append(if (all) " UNION ALL " else " UNION ").append(arm.render())
+    for (op in setOps.view) append(if (op.intersect) " INTERSECT " else " EXCEPT ").append(if (op.all) "ALL " else "").append(op.select.render())
     if (orderBy.size > 0) append(" ORDER BY ").append(orderBy.view.joinToString(", ") { o ->
         o.expr.render() + (if (o.descending) " DESC" else " ASC") + (o.nullsFirst?.let { if (it) " NULLS FIRST" else " NULLS LAST" } ?: "")
     })

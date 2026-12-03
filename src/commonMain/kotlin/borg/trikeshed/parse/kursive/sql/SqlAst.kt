@@ -125,6 +125,13 @@ data class TableRef(val name: Identifier, val alias: Identifier? = null, val arg
 data class JoinClause(val table: TableRef, val on: Expr?, val outer: Boolean) : SqlNode
 /** [nullsFirst] null is pg's default: NULLS LAST ascending, NULLS FIRST descending. */
 data class OrderItem(val expr: Expr, val descending: Boolean, val nullsFirst: Boolean? = null) : SqlNode
+
+/**
+ * One `INTERSECT [ALL]` or `EXCEPT [ALL]` arm of a SELECT: the rows common to both sides, or the left's that the
+ * right lacks (a grouping per side, see `planSetOps`). [intersect] distinguishes the two; [all] keeps duplicates.
+ */
+data class SetOp(val intersect: Boolean, val all: Boolean, val select: SelectStmt) : SqlNode
+
 /** A SELECT; [union] holds the `UNION [ALL]` arms (ALL as the flag), whose ORDER BY, LIMIT and OFFSET are this statement's. */
 data class SelectStmt(
     val columns: Series<Column>,
@@ -139,6 +146,8 @@ data class SelectStmt(
     val union: Series<Join<Boolean, SelectStmt>> = emptySeriesOf(),
     /** `SELECT DISTINCT`: one row per distinct output row, before this statement's ORDER BY, LIMIT and OFFSET. */
     val distinct: Boolean = false,
+    /** `INTERSECT` / `EXCEPT` arms, read left to right; a statement with these has no [union] arms (pg's precedence is not modelled). */
+    val setOps: Series<SetOp> = emptySeriesOf(),
 ) : SqlNode
 
 /**
@@ -149,6 +158,7 @@ class SqlParser(private val cs: CharSeries) {
     companion object {
         val RESERVED = setOf(
             "FROM", "WHERE", "GROUP", "ORDER", "HAVING", "LIMIT", "OFFSET", "JOIN", "ON", "AS", "UNION", "DISTINCT",
+            "INTERSECT", "EXCEPT", "FETCH",
             "LEFT", "RIGHT", "INNER", "OUTER", "FULL", "CROSS", "ASC", "DESC", "AND", "OR",
             "NOT", "IN", "IS", "NULL", "TRUE", "FALSE", "LIKE", "ILIKE", "CASE", "WHEN", "THEN", "ELSE", "END",
             "ANY", "SOME", "ALL", "ARRAY",
@@ -889,13 +899,20 @@ class SqlParser(private val cs: CharSeries) {
         val having = if (matchKeyword("HAVING")) { skipWs(); parseExpr() } else null
         skipWs()
         val union = SeriesBuffer<Join<Boolean, SelectStmt>>()
+        val setOps = SeriesBuffer<SetOp>()
         if (tail) while (true) {
             val save = cs.pos
-            if (!matchKeyword("UNION")) { cs.pos = save; break }
+            val op = when {
+                matchKeyword("UNION") -> "UNION"
+                matchKeyword("INTERSECT") -> "INTERSECT"
+                matchKeyword("EXCEPT") -> "EXCEPT"
+                else -> { cs.pos = save; break }
+            }
             skipWs()
             val all = matchKeyword("ALL")
             skipWs()
-            union += all j (parseSelectBody(tail = false) ?: return null)
+            val arm = parseSelectBody(tail = false) ?: return null
+            if (op == "UNION") union += all j arm else setOps += SetOp(op == "INTERSECT", all, arm)
             skipWs()
         }
         if (!tail) return SelectStmt(cols, from, where, joins.drain(), groupBy.drain(), having, distinct = distinct)
@@ -962,6 +979,6 @@ class SqlParser(private val cs: CharSeries) {
             }
             skipWs()
         }
-        return SelectStmt(cols, from, where, joins.drain(), groupBy.drain(), having, orderBy.drain(), limit, offset, union.drain(), distinct)
+        return SelectStmt(cols, from, where, joins.drain(), groupBy.drain(), having, orderBy.drain(), limit, offset, union.drain(), distinct, setOps.drain())
     }
 }
