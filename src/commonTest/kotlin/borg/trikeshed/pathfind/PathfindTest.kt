@@ -139,8 +139,42 @@ class PathfindTest {
     }
 
     @Test
+    fun theHeapPollsInSortedOrderWhateverTheMixOfAddsAndPolls() {
+        // PriorityQueue is internal to the file under test; its model is a sorted list
+        for (seed in 0 until 300) {
+            val random = Random(seed)
+            val heap = PriorityQueue<Int>(compareBy { it })
+            val model = ArrayList<Int>()
+            for (step in 0 until 80) {
+                val where = "seed $seed step $step"
+                if (random.nextInt(3) > 0) {
+                    val x = random.nextInt(0, 20)
+                    heap.add(x)
+                    model.add(x)
+                    model.sort()
+                } else {
+                    val want = if (model.isEmpty()) null else model.removeAt(0)
+                    assertEquals(want, heap.poll(), "poll: $where")
+                }
+                assertEquals(model.isEmpty(), heap.isEmpty(), "isEmpty: $where")
+                assertEquals(model.isNotEmpty(), heap.isNotEmpty(), "isNotEmpty: $where")
+            }
+            while (model.isNotEmpty()) assertEquals(model.removeAt(0), heap.poll(), "drain: seed $seed")
+            assertNull(heap.poll(), "an empty heap polls null: seed $seed")
+        }
+    }
+
+    @Test
     fun aNegativeWeightTheSearchMeetsIsRefused() {
         val g = graphOf(e(0, 1, 1.0), e(1, 2, -1.0))
+        assertFailsWith<IllegalArgumentException> { g.dijkstra(0, 2) { it } }
+        assertFailsWith<IllegalArgumentException> { g.aStar(0, 2, { it }) { 0.0 } }
+    }
+
+    @Test
+    fun aNegativeCycleIsRefusedWhereItWouldNeverEnd() {
+        // 0->1 1, 1->0 -2, 0->2 5: each lap through 0 and 1 lowers the cost of both, so a search that took the weights would not return
+        val g = graphOf(e(0, 1, 1.0), e(1, 0, -2.0), e(0, 2, 5.0))
         assertFailsWith<IllegalArgumentException> { g.dijkstra(0, 2) { it } }
         assertFailsWith<IllegalArgumentException> { g.aStar(0, 2, { it }) { 0.0 } }
     }
