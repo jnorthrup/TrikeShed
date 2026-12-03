@@ -82,6 +82,45 @@ class TreeSetTest {
     }
 
     @Test
+    fun retainAllKeepsOnlyTheElementsOfItsArgumentAndAnswersWhetherAnythingWasRemoved() {
+        val s = setOf(1, 2, 3, 4)
+        assertTrue(s.retainAll(listOf(2, 4, 9)))
+        assertEquals(listOf(2, 4), s.toList()); assertEquals(2, s.size)
+        assertFalse(s.retainAll(listOf(2, 4, 9)), "nothing left to remove")
+        assertTrue(s.retainAll(emptyList())); assertTrue(s.isEmpty()); assertEquals(0, s.size)
+    }
+
+    @Test
+    fun clearEmptiesTheSetAndItIsUsableAfterwards() {
+        val s = setOf(3, 1, 2)
+        s.clear()
+        assertEquals(0, s.size); assertTrue(s.isEmpty()); assertEquals(emptyList(), s.toList()); assertFalse(s.contains(1))
+        assertTrue(s.add(1)); assertEquals(1, s.size); assertEquals(listOf(1), s.toList())
+    }
+
+    @Test
+    fun addAllAnswersTrueWhenAnyElementWasNewNotOnlyTheLast() {
+        val s = setOf(1, 2, 3)
+        assertTrue(s.addAll(listOf(9, 1, 2, 3)), "the new element is first, the others are present")
+        assertFalse(s.addAll(listOf(9, 1)), "nothing new")
+        assertEquals(listOf(1, 2, 3, 9), s.toList())
+    }
+
+    @Test
+    fun theTreeStaysBalancedSoSortedInsertsAndRemovalsStayFast() {
+        // an unbalanced tree built from sorted keys is a list: n inserts then cost n squared steps and the recursion is n deep.
+        // 200,000 sorted inserts, 100,000 removals from one end and the same again from the other end must finish and answer right.
+        val n = 200_000
+        val s = TreeSet<Int>()
+        for (i in 0 until n) s.add(i)
+        assertEquals(n, s.size)
+        for (i in 0 until n / 2) assertTrue(s.remove(i), "remove($i)")
+        for (i in n - 1 downTo n - n / 4) assertTrue(s.remove(i), "remove($i)")
+        assertEquals(n - n / 2 - n / 4, s.size)
+        assertEquals(n / 2, s.first()); assertEquals(n - n / 4 - 1, s.last())
+    }
+
+    @Test
     fun anySequenceOfOperationsAgreesWithASortedListOfTheDistinctElements() {
         var steps = 0
         for (seed in 0 until 300) {
