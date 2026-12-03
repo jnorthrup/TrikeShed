@@ -42,6 +42,48 @@ private fun hexInteger(value: Series<Char>): Any? {
 }
 
 /**
+ * The scalar [raw] as the tag [tag] reads it: `!!str` keeps its text, `!!int`, `!!float`, `!!bool` and `!!null` read it as that type
+ * whatever it looks like, and any other tag (a tag of this application's own, `!!binary`, `!!timestamp`, `!!set`, `!!omap`) is dropped
+ * and the text read as it stands: a decision, the tag is metadata and refusing would lose the 4,094 `!REF` files of the corpus.
+ */
+private fun taggedScalar(tag: String?, raw: Series<Char>?): Any? {
+    if (tag == null) return parseScalar(raw)
+    val text = raw?.trim() ?: return null
+    val name = if (tag.startsWith("!<")) tag.substring(2, tag.length - 1) else tag
+    val resolved = parseScalar(raw)
+    return when (name) {
+        "!!str", "tag:yaml.org,2002:str" -> when {
+            text.isQuoted('"') -> unescapeDoubleQuoted(text.slice(1, text.size - 1).asString())
+            text.isQuoted('\'') -> text.slice(1, text.size - 1).asString().replace("''", "'")
+            else -> text.asString()
+        }
+        "!!int", "tag:yaml.org,2002:int" -> when (resolved) {
+            is Int, is Long -> resolved
+            is Double -> resolved.toLong()
+            else -> (resolved as? String)?.removePrefix("+")?.toIntOrNull() ?: (resolved as? String)?.toLongOrNull() ?: resolved
+        }
+        "!!float", "tag:yaml.org,2002:float" -> (resolved as? Number)?.toDouble() ?: (resolved as? String)?.toDoubleOrNull() ?: resolved
+        "!!bool", "tag:yaml.org,2002:bool" -> when ((resolved as? String ?: text.asString()).lowercase()) { "true" -> true; "false" -> false; else -> resolved }
+        "!!null", "tag:yaml.org,2002:null" -> null
+        else -> resolved
+    }
+}
+
+/** The tag that begins [text] (`!name`, `!!name`, `!<verbatim>`), and the text after it; (null, text) when it begins with none. */
+private fun splitTag(text: String): Pair<String?, String> {
+    if (text.isEmpty() || text[0] != '!') return null to text
+    if (text.startsWith("!<")) {
+        val end = text.indexOf('>')
+        return if (end > 0) text.substring(0, end + 1) to text.substring(end + 1).trimStart() else null to text
+    }
+    val name = text.takeWhile { !it.isWhitespace() }
+    return name to text.substring(name.length).trimStart()
+}
+
+/** [node] with [tag] attached when it is a scalar: a tag on a collection names its kind, which the collection already is. */
+private fun tagged(node: YamlNode, tag: String?): YamlNode = if (tag != null && node is YamlScalarNode) node.copy(tag = tag) else node
+
+/**
  * The text a double-quoted scalar encodes: its backslash escapes read as YAML reads them (`\"`, `\\`, `\/`, `\n`, `\t`, `\r`, `\0`, `\a`, `\b`,
  * `\e`, `\f`, `\v`, `\ `, `\N`, `\_`, `\L`, `\P`, `\xNN`, `\uNNNN`, `\UNNNNNNNN`). An escape YAML has no meaning for stays as written.
  */
@@ -197,6 +239,8 @@ data class YamlScalarNode(
     override val span: YamlSpan,
     /** a block scalar's text: a string, whatever it looks like */
     val verbatim: Boolean = false,
+    /** the tag that named this scalar (`!!str`, `!Foo`), which decides how its text reads; null for none */
+    val tag: String? = null,
 ) : YamlNode {
     override val weight: Long get() = 1L
 
@@ -207,7 +251,7 @@ data class YamlScalarNode(
         val evidence = TypeEvidence.sample(value ?: "".toSeries())
         nodeEvidence.add(evidence)
         rowVecCallback(evidence.toRowVec())
-        return if (verbatim) value?.asString() ?: "" else parseScalar(value)
+        return if (verbatim) value?.asString() ?: "" else taggedScalar(tag, value)
     }
 }
 
@@ -310,16 +354,17 @@ class DirectYamlParser(val lines: List<String>, val anchors: YamlAnchors = YamlA
     fun parseBlock(indent: Int, parentIndent: Int = -1): YamlNode {
         val first = peekLine() ?: return YamlScalarNode(null, lines.size j lines.size)
         val anchor = anchorOf(first.content)
-        val rest = if (anchor == null) first.content else first.content.substring(anchor.length + 1).trim()
+        val afterAnchor = if (anchor == null) first.content else first.content.substring(anchor.length + 1).trim()
+        val (tag, rest) = splitTag(afterAnchor)
         val node = when {
-            // an anchor alone on its line names the node on the lines below it
-            anchor != null && rest.isEmpty() -> { lineIdx = first.lineNum; parseBlock(indent, parentIndent) }
+            // an anchor or a tag alone on its line names the node on the lines below it
+            (anchor != null || tag != null) && rest.isEmpty() -> { lineIdx = first.lineNum; parseBlock(indent, parentIndent) }
             // `&a k: v` anchors the key, which this reader does not read: the line is read as it stands
-            anchor != null && findColon(rest) >= 0 && !rest.startsWith("[") && !rest.startsWith("{") -> blockOf(first, parentIndent)
+            anchor != null && findColon(rest) >= 0 && !rest.startsWith("[") && !rest.startsWith("{") -> blockOf(first.copy(content = afterAnchor), parentIndent)
             else -> blockOf(first.copy(content = rest), parentIndent)
         }
         if (anchor != null) anchors.name(anchor, node)
-        return node
+        return tagged(node, tag)
     }
 
     /** The block that begins with [first], whose content may have lost an anchor that began it. */
@@ -332,7 +377,8 @@ class DirectYamlParser(val lines: List<String>, val anchors: YamlAnchors = YamlA
             lineIdx = first.lineNum
             return flowNode(first.content, first.lineNum)
         }
-        if (findColon(first.content) >= 0) {
+        // an explicit key begins a mapping though its line has no colon: `? key` and the `: value` under it
+        if (findColon(first.content) >= 0 || first.content == "?" || first.content.startsWith("? ")) {
             return parseMapping(first.indent)
         }
         return parseScalar(parentIndent, first.content)
@@ -358,29 +404,44 @@ class DirectYamlParser(val lines: List<String>, val anchors: YamlAnchors = YamlA
                 endLine = line.lineNum
                 continue
             }
-            val colonIdx = findColon(line.content)
-            if (colonIdx < 0) break
-            
             lineIdx = line.lineNum
             endLine = line.lineNum
-            
-            val keyStr = line.content.substring(0, colonIdx).trim()
-            var valStr = line.content.substring(colonIdx + 1).trim()
-            val anchor = anchorOf(valStr)
-            if (anchor != null) valStr = valStr.substring(anchor.length + 1).trim()
-            val alias = aliasOf(valStr, line.lineNum)
+            val keyStr: String
+            val valStr: String?
+            if (line.content == "?" || line.content.startsWith("? ")) {
+                // an explicit key: `? key` on this line, its value on a `: value` line at the same indent, or under it
+                keyStr = splitTag(line.content.substring(1).trim()).second
+                val next = peekLine()
+                if (next != null && next.indent == indent && (next.content == ":" || next.content.startsWith(": "))) {
+                    lineIdx = next.lineNum
+                    endLine = next.lineNum
+                    valStr = next.content.substring(1).trim()
+                } else valStr = null
+            } else {
+                val colonIdx = findColon(line.content)
+                if (colonIdx < 0) break
+                keyStr = splitTag(line.content.substring(0, colonIdx).trim()).second
+                valStr = line.content.substring(colonIdx + 1).trim()
+            }
+
+            val valAnchor = valStr?.let { anchorOf(it) }
+            val afterAnchor = if (valStr == null || valAnchor == null) valStr else valStr.substring(valAnchor.length + 1).trim()
+            val (valTag, valText) = if (afterAnchor == null) null to null else splitTag(afterAnchor)
+            val alias = valText?.let { aliasOf(it, line.lineNum) }
             
             val keySeries = keyStr.toSeries()
-            val valNode: YamlNode
+            var valNode: YamlNode
             
-            val header = blockScalarHeader(valStr)
-            if (alias != null) {
+            val header = valText?.let { blockScalarHeader(it) }
+            if (valStr == null) {
+                valNode = YamlScalarNode(null, line.lineNum j line.lineNum)
+            } else if (alias != null) {
                 valNode = alias
             } else if (header != null) {
                 valNode = readBlockScalar(header, indent, line.lineNum)
                 endLine = valNode.span.b
-            } else if (valStr.isNotEmpty()) {
-                valNode = if (valStr.startsWith("[") || valStr.startsWith("{")) flowNode(valStr, line.lineNum) else continuedScalarNode(valStr, indent, line.lineNum)
+            } else if (!valText.isNullOrEmpty()) {
+                valNode = if (valText.startsWith("[") || valText.startsWith("{")) flowNode(valText, line.lineNum) else continuedScalarNode(valText, indent, line.lineNum)
                 endLine = valNode.span.b
             } else {
                 val nextLine = peekLine()
@@ -392,7 +453,8 @@ class DirectYamlParser(val lines: List<String>, val anchors: YamlAnchors = YamlA
                     valNode = YamlScalarNode(null, line.lineNum j line.lineNum)
                 }
             }
-            if (anchor != null) anchors.name(anchor, valNode)
+            valNode = tagged(valNode, valTag)
+            if (valAnchor != null) anchors.name(valAnchor, valNode)
             val sources = if (keyStr == "<<") mergeSources(valNode) else null
             if (sources != null) sources.reversed().forEach { merged.addAll(it.entries.toList()) }
             else entries.add(YamlMappingEntry(keySeries, valNode, line.lineNum j endLine))
@@ -417,7 +479,8 @@ class DirectYamlParser(val lines: List<String>, val anchors: YamlAnchors = YamlA
             // the mapping of an item begins where its first key does: after the dash and the spaces that follow it (`-   key: v`)
             val itemIndent = indent + line.content.length - line.content.substring(1).trimStart().length
             val anchor = anchorOf(rest0)
-            val rest = if (anchor != null) rest0.substring(anchor.length + 1).trim() else rest0
+            val afterAnchor0 = if (anchor != null) rest0.substring(anchor.length + 1).trim() else rest0
+            val (tag, rest) = splitTag(afterAnchor0)
             val alias = aliasOf(rest, line.lineNum)
             val valNode: YamlNode
             
@@ -453,7 +516,7 @@ class DirectYamlParser(val lines: List<String>, val anchors: YamlAnchors = YamlA
                 }
             }
             if (anchor != null) anchors.name(anchor, valNode)
-            items.add(valNode)
+            items.add(tagged(valNode, tag))
         }
         return YamlSequenceNode(items.toSeries(), startLine j endLine)
     }
@@ -677,7 +740,7 @@ object YamlParser {
         if (colon < 0) return null
         val key = trimmed.slice(0, colon).trimInlineWhitespace()
         val value = parseInlineToken(trimmed.slice(colon + 1, trimmed.size), anchors)
-        return YamlMappingEntry(key, value, 1 j 1)
+        return YamlMappingEntry(splitTag(key.asString()).second.toSeries(), value, 1 j 1)
     }
 
     /** An item of a flow mapping that has no colon is a key with no value (`{a, b}`); an item with nothing in it is no item. */
@@ -701,6 +764,7 @@ object YamlParser {
             '[' -> YamlSequenceNode(parseInlineSequence(t, anchors), 1 j 1)
             '{' -> YamlMappingNode(parseInlineMapping(t, anchors), 1 j 1)
             '*' -> anchors?.alias(t.asString().substring(1)) ?: YamlScalarNode(t, 1 j 1)
+            '!' -> { val (tag, rest) = splitTag(t.asString()); tagged(parseInlineToken(rest.toSeries().trimInlineWhitespace(), anchors, inSequence), tag) }
             else -> (if (inSequence) parseInlinePair(t, anchors) else null)?.let { YamlMappingNode(listOf(it).toSeries(), 1 j 1) } ?: YamlScalarNode(t, 1 j 1)
         }
     }
