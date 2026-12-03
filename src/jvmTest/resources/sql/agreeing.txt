@@ -201,3 +201,15 @@ select id, substr(s, 0, 3), substr(s, 10) from t where s is not null order by id
 select id, reverse(s) from t where s is not null order by id
 select concat('a', null, 'b')
 select concat(1, 2)
+# pass 5a: the set operations, t.*, subselect IN and EXISTS, and aggregates over DISTINCT
+select t.* from t order by id
+select u.*, t.id from t join u on t.id = u.tid order by u.id
+select id from t intersect select tid from u order by 1
+select id from t except select tid from u order by 1
+select id from t where id in (select tid from u) order by id
+select id from t where id not in (select tid from u where tid is not null) order by id
+select id from t where exists (select 1 from u where u.tid = t.id) order by id
+select id from t where not exists (select 1 from u where u.tid = t.id) order by id
+select count(distinct s), count(distinct a) from t
+select sum(distinct a), avg(distinct b) from t
+select t.id, count(distinct v) from t join u on t.id = u.tid group by t.id order by t.id
