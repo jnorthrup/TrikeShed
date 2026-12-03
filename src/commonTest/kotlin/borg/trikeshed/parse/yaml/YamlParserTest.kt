@@ -477,4 +477,41 @@ class YamlParserTest {
         assertEquals(1 to 2, root.entries[0].span.let { it.a to it.b })
         assertEquals(3 to 3, root.entries[1].span.let { it.a to it.b })
     }
+
+    @Test fun anAliasIsTheNodeItsAnchorNames() {
+        // an anchor on a mapping, a sequence and a scalar, and the alias of each
+        check("x: &a\n  k: 1\ny: *a\nz: &s text\nw: *s\nv: &l\n  - 1\n  - 2\nu: *l\n",
+            mapOf("x" to mapOf("k" to 1), "y" to mapOf("k" to 1), "z" to "text", "w" to "text", "v" to listOf(1, 2), "u" to listOf(1, 2)))
+        // in a sequence
+        check("- &a one\n- *a\n- &m\n  k: v\n- *m\n", listOf("one", "one", mapOf("k" to "v"), mapOf("k" to "v")))
+        // before a plain scalar of punctuation, a quoted scalar, a flow collection and a block scalar
+        check("a: &f tests(/\\w*)*/x|y\nb: &q \"x y\"\nc: &l [1, 2]\nd: &t |\n  one\n  two\ne: *f\nf: *q\ng: *l\nh: *t\n",
+            mapOf("a" to "tests(/\\w*)*/x|y", "b" to "x y", "c" to listOf(1, 2), "d" to "one\ntwo\n", "e" to "tests(/\\w*)*/x|y", "f" to "x y", "g" to listOf(1, 2), "h" to "one\ntwo\n"))
+        // in a flow collection
+        check("a: &x 1\nb: [*x, *x]\nc: {k: *x}\n", mapOf("a" to 1, "b" to listOf(1, 1), "c" to mapOf("k" to 1)))
+        // an anchor met again names the latest
+        check("a: &x 1\nb: *x\nc: &x 2\nd: *x\n", mapOf("a" to 1, "b" to 1, "c" to 2, "d" to 2))
+        // an anchor inside a mapping that is an item, and an alias inside another item
+        check("- k: &v 1\n- m: *v\n", listOf(mapOf("k" to 1), mapOf("m" to 1)))
+    }
+
+    @Test fun aMergeKeyTakesTheEntriesOfTheMappingsItNames() {
+        check("base: &b\n  k: 1\n  m: 2\nd:\n  <<: *b\n  m: 3\n", mapOf("base" to mapOf("k" to 1, "m" to 2), "d" to mapOf("k" to 1, "m" to 3)))
+        // the key's own entries win whatever their order
+        check("a: &a {k: 1}\nb:\n  m: 2\n  <<: *a\n  k: 9\n", mapOf("a" to mapOf("k" to 1), "b" to mapOf("m" to 2, "k" to 9)))
+        // a list of mappings: the first has the last word
+        check("a: &a\n  k: 1\n  m: 1\nb: &b\n  m: 2\n  n: 2\nc:\n  <<: [*a, *b]\n  z: 0\n",
+            mapOf("a" to mapOf("k" to 1, "m" to 1), "b" to mapOf("m" to 2, "n" to 2), "c" to mapOf("k" to 1, "m" to 1, "n" to 2, "z" to 0)))
+        // in a mapping that is an item of a sequence
+        check("- &d\n  k: 1\n- <<: *d\n  m: 2\n", listOf(mapOf("k" to 1), mapOf("k" to 1, "m" to 2)))
+        // a mapping written in the key's place
+        check("a:\n  <<: {k: 1}\n  m: 2\n", mapOf("a" to mapOf("k" to 1, "m" to 2)))
+    }
+
+    @Test fun anAliasSpansItsOwnLine() {
+        val root = YamlParser.parse("x: &a\n  k: 1\ny: *a\nz:\n  - *a\n").root as YamlMappingNode
+        assertEquals(2 to 2, root.entries[0].value.span.let { it.a to it.b })
+        assertEquals(3 to 3, root.entries[1].value.span.let { it.a to it.b })
+        assertEquals(5 to 5, (root.entries[2].value as YamlSequenceNode).items[0].span.let { it.a to it.b })
+    }
 }
