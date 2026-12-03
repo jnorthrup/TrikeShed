@@ -24,6 +24,10 @@ class JobDependencyProduction : ReteProduction {
     companion object {
         const val START_RULE = "start-job"
         const val BLOCK_RULE = "block-job"
+
+        /** The ids of the two rule versions: digests of constants, taken once and not for every activation of every op. */
+        private val START_VERSION = borg.trikeshed.job.ContentId.of("rule-start-v1".encodeToByteArray())
+        private val BLOCK_VERSION = borg.trikeshed.job.ContentId.of("rule-block-v1".encodeToByteArray())
     }
 
     override val ruleId: String = "job-dependency"
@@ -65,7 +69,7 @@ class JobDependencyProduction : ReteProduction {
     private fun start(jobFact: ReteStoredFact, supportFacts: Series<ReteStoredFact>): Activation = Activation(
         activationId = "start-${jobFact.factId.b}",
         ruleId = START_RULE,
-        ruleVersionCid = borg.trikeshed.job.ContentId.of("rule-start-v1".encodeToByteArray()),
+        ruleVersionCid = START_VERSION,
         salience = 100,
         sequence = (jobFact.fields["revision"] as? Long) ?: 0L,
         supportCids = (s_[jobFact.versionCid] + supportFacts.α { it.versionCid }).toList(),
@@ -75,7 +79,7 @@ class JobDependencyProduction : ReteProduction {
     private fun block(jobFact: ReteStoredFact, supportFacts: Series<ReteStoredFact>): Activation = Activation(
         activationId = "block-${jobFact.factId.b}",
         ruleId = BLOCK_RULE,
-        ruleVersionCid = borg.trikeshed.job.ContentId.of("rule-block-v1".encodeToByteArray()),
+        ruleVersionCid = BLOCK_VERSION,
         salience = 100,
         sequence = (jobFact.fields["revision"] as? Long) ?: 0L,
         supportCids = (s_[jobFact.versionCid] + supportFacts.α { it.versionCid }).toList(),
