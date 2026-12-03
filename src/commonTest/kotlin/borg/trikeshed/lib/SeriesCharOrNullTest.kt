@@ -19,7 +19,7 @@ class SeriesCharOrNullTest {
         val texts = mutableListOf<String>()
         for (text in _l["0", "-0", "+0", "7", "-7", "+7", "007", "9223372036854775807", "+9223372036854775807", "-9223372036854775807",
             "-9223372036854775808", "9223372036854775808", "-9223372036854775809", "92233720368547758070", "-92233720368547758080",
-            "00000000000000000000000000009223372036854775807", "", "+", "-", "--1", "1-", "1_0", "1.0", " 1", "1 ", "0x10", "1e3"]) texts.add(text)
+            "00000000000000000000000000009223372036854775807", "", "+", "-", "--1", "1-", "1_0", "1.0", " 1", "1 ", "0x10", "1e3", "1/1", "1:1"]) texts.add(text)
         repeat(4000) { texts.add((if (random.nextInt(3) == 0) "-" else if (random.nextInt(5) == 0) "+" else "") + digits(random.nextInt(1, 22))) }
         val mismatches = texts.filter { it.toSeries().toLongOrNull() != it.toLongOrNull() }
             .map { "\"$it\": got ${it.toSeries().toLongOrNull()} expected ${it.toLongOrNull()}" }
@@ -30,7 +30,7 @@ class SeriesCharOrNullTest {
     fun intsReadLikeToIntOrNullAcrossTheWholeRange() {
         val texts = mutableListOf<String>()
         for (text in _l["0", "-0", "+0", "7", "-7", "007", "2147483647", "+2147483647", "-2147483647", "-2147483648", "2147483648", "-2147483649",
-            "21474836470", "-21474836480", "000000000000000000002147483647", "", "+", "-", "1-", "1.0", " 1", "1 ", "1e3"]) texts.add(text)
+            "21474836470", "-21474836480", "000000000000000000002147483647", "", "+", "-", "1-", "1.0", " 1", "1 ", "1e3", "1/1", "1:1"]) texts.add(text)
         repeat(4000) { texts.add((if (random.nextInt(3) == 0) "-" else if (random.nextInt(5) == 0) "+" else "") + digits(random.nextInt(1, 13))) }
         val mismatches = texts.filter { it.toSeries().toIntOrNull() != it.toIntOrNull() }
             .map { "\"$it\": got ${it.toSeries().toIntOrNull()} expected ${it.toIntOrNull()}" }

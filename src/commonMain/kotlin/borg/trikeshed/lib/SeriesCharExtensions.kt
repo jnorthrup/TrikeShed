@@ -2,8 +2,6 @@
 
 package borg.trikeshed.lib
 
-import kotlin.math.pow
-
 /**
  * Centralized Series<Char> helpers backed by CharSeries.
  * Moved out of Yaml.kt to avoid duplicate inline implementations and reduce GC churn.
@@ -63,70 +61,54 @@ fun Series<Char>.toIntOrNull(): Int? {
     return (res * sign).toInt()
 }
 
+/** [parseLong] that answers null where it throws: an optional sign and digits, a value that fits, Long.MIN_VALUE included. */
 fun Series<Char>.toLongOrNull(): Long? {
-    if (size == 0) return null
     var idx = 0
-    var sign = 1
-    if (this[0] == '+' || this[0] == '-') {
-        if (this[0] == '-') sign = -1
-        idx++
-        if (idx >= size) return null
+    var negative = false
+    if (size > 0) when (this[0]) {
+        '-' -> { negative = true; idx++ }
+        '+' -> idx++
     }
+    if (idx == size) return null
+    // accumulate toward the sign, so that Long.MIN_VALUE has no positive twin to overflow
+    val limit = if (negative) Long.MIN_VALUE else -Long.MAX_VALUE
     var res = 0L
     while (idx < size) {
-        val c = this[idx]
-        if (c < '0' || c > '9') return null
-        val digit = (c - '0')
-        if (res > (Long.MAX_VALUE - digit) / 10) return null
-        res = res * 10 + digit
+        val digit = this[idx] - '0'
+        if (digit < 0 || digit > 9) return null
+        if (res < limit / 10) return null
+        res *= 10
+        if (res < limit + digit) return null
+        res -= digit
         idx++
     }
-    return res * sign
+    return if (negative) res else -res
 }
 
+/**
+ * [parseDouble] that answers null where it throws, and keeps the sign of a negative zero as [String.toDoubleOrNull] does: an optional
+ * sign, digits with at most one point and at least one digit, and an optional exponent with its own optional sign and at least one
+ * digit. The text is checked here and read by [parseDouble], which rounds correctly.
+ */
 fun Series<Char>.toDoubleOrNull(): Double? {
-    if (size == 0) return null
-    var idx = 0
     val n = size
-    var sign = 1.0
-    if (this[idx] == '+' || this[idx] == '-') {
-        if (this[idx] == '-') sign = -1.0
-        idx++
-        if (idx >= n) return null
-    }
-    var intPart = 0L
-    while (idx < n && this[idx] in '0'..'9') {
-        intPart = intPart * 10 + (this[idx] - '0')
-        idx++
-    }
-    var fracPart = 0.0
-    var fracDiv = 1.0
+    var idx = 0
+    if (idx < n && (this[idx] == '+' || this[idx] == '-')) idx++
+    var digits = 0
+    while (idx < n && this[idx] in '0'..'9') { idx++; digits++ }
     if (idx < n && this[idx] == '.') {
         idx++
-        if (idx >= n) return null
-        while (idx < n && this[idx] in '0'..'9') {
-            fracPart = fracPart * 10 + (this[idx] - '0')
-            fracDiv *= 10.0
-            idx++
-        }
+        while (idx < n && this[idx] in '0'..'9') { idx++; digits++ }
     }
-    var exp = 0
-    var expSign = 1
+    if (digits == 0) return null
     if (idx < n && (this[idx] == 'e' || this[idx] == 'E')) {
         idx++
-        if (idx >= n) return null
-        if (this[idx] == '+' || this[idx] == '-') {
-            if (this[idx] == '-') expSign = -1
-            idx++
-        }
-        if (idx >= n) return null
-        while (idx < n && this[idx] in '0'..'9') {
-            exp = exp * 10 + (this[idx] - '0')
-            idx++
-        }
+        if (idx < n && (this[idx] == '+' || this[idx] == '-')) idx++
+        val exponentStart = idx
+        while (idx < n && this[idx] in '0'..'9') idx++
+        if (idx == exponentStart) return null
     }
     if (idx != n) return null
-    var value = (intPart.toDouble() + if (fracDiv > 1.0) fracPart / fracDiv else 0.0) * sign
-    if (exp != 0) value *= 10.0.pow((expSign * exp).toDouble())
-    return value
+    val value = parseDouble()
+    return if (value == 0.0 && this[0] == '-') -0.0 else value
 }
