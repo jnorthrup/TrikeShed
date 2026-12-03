@@ -128,7 +128,7 @@ fun SelectStmt.plan(
     val subqueries = LinkedHashMap<String, String>()
     val scopes = scopes()
     fun subquery(e: Subselect): String = subqueries.getOrPut(e.render()) {
-        "#s${subqueries.size}".also { name -> stages += QueryK.Subquery(name, e.array, e.select.subqueryRows(resolve, ops, compiler, scopes)) }
+        "#s${subqueries.size}".also { name -> stages += QueryK.Subquery(name, e.array, e.select.subqueryRows(resolve, ops, compiler, scopes), e.exists) }
     }
     /**
      * [e] with every marker read as its score column. Series are rebuilt through `map { }`, not
@@ -595,7 +595,7 @@ fun Expr.forEachReference(f: (Series<Char>) -> Unit) {
 fun displayName(item: Column): String = item.alias?.asString() ?: when (val e = item.expr) {
     is ColumnRef -> e.id.name.let { n -> n.slice(n.lastDot() + 1, n.size).asString() }
     is Call -> if (e.name == SqlParser.CASE_WHEN) SqlParser.CASE else e.name
-    is Subselect -> if (e.array) "array" else e.select.columns.view.singleOrNull()?.let(::displayName) ?: "?column?"
+    is Subselect -> if (e.exists) "exists" else if (e.array) "array" else e.select.columns.view.singleOrNull()?.let(::displayName) ?: "?column?"
     else -> "?column?"
 }
 

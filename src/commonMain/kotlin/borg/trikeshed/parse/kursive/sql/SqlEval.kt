@@ -267,7 +267,7 @@ fun Expr.render(): String = when (this) {
     is Not -> "(NOT ${expr.render()})"
     is Is -> "(${expr.render()} IS ${if (negated) "NOT " else ""}${when (value) { null -> "NULL"; true -> "TRUE"; false -> "FALSE" }})"
     is InList -> "(${expr.render()} ${if (negated) "NOT " else ""}IN (${(items α { it.render() }).view.joinToString(", ")}))"
-    is Subselect -> (if (array) "ARRAY" else "") + "(" + select.render() + ")"
+    is Subselect -> (if (exists) "EXISTS" else if (array) "ARRAY" else "") + "(" + select.render() + ")"
     is Quantified -> "(${left.render()} $op ${if (all) "ALL" else "ANY"} (${right.render()}))"
     is Call -> "$name(${(args α { it.render() }).view.joinToString(", ")})"
     is Path -> cell.render() + path.view.mapIndexed { i, step ->

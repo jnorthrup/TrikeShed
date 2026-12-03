@@ -110,10 +110,11 @@ data class Is(val expr: Expr, val value: Boolean?, val negated: Boolean = false)
 data class InList(val expr: Expr, val items: Series<Expr>, val negated: Boolean = false) : Expr
 /**
  * `(SELECT …)` as a value: one column, one row (NULL for none, pg's 21000 for more); with [array],
- * `ARRAY(SELECT …)`: the column's values as one array cell. A reference qualified by an outer FROM
+ * `ARRAY(SELECT …)`: the column's values as one array cell; with [exists], `EXISTS (SELECT …)`: whether the
+ * statement answers any row at all (its select list is not read, as pg). A reference qualified by an outer FROM
  * item makes it correlated: the planner binds that row's cell before planning it.
  */
-data class Subselect(val select: SelectStmt, val array: Boolean = false) : Expr
+data class Subselect(val select: SelectStmt, val array: Boolean = false, val exists: Boolean = false) : Expr
 /** `left op ANY|SOME (right)` or `left op ALL (right)`: [right] is array-valued, an `ARRAY(SELECT …)`, a subselect read as its column, or an array cell. */
 data class Quantified(val left: Expr, val op: String, val right: Expr, val all: Boolean = false) : Expr
 /** A cell the planner bound into a statement (an outer row's value inside a correlated subselect); it has no source text of its own. */
@@ -161,7 +162,7 @@ class SqlParser(private val cs: CharSeries) {
             "INTERSECT", "EXCEPT", "FETCH",
             "LEFT", "RIGHT", "INNER", "OUTER", "FULL", "CROSS", "ASC", "DESC", "AND", "OR",
             "NOT", "IN", "IS", "NULL", "TRUE", "FALSE", "LIKE", "ILIKE", "CASE", "WHEN", "THEN", "ELSE", "END",
-            "ANY", "SOME", "ALL", "ARRAY",
+            "ANY", "SOME", "ALL", "ARRAY", "EXISTS",
         )
 
         /** pg's bare session words: a zero-argument call without parentheses. */
@@ -390,6 +391,13 @@ class SqlParser(private val cs: CharSeries) {
                 return parsePostfix(Cast(operand, type))
             }
             cs.pos = beforeCast
+        }
+        // `EXISTS (SELECT …)`: a subselect read as whether it answers any row
+        if (matchKeyword("EXISTS")) {
+            skipWs()
+            if (peek() != '(') return null
+            cs.pos++
+            return parsePostfix(Subselect(parseParenthesisedSelect() ?: return null, exists = true))
         }
         parseStringLiteral()?.let { return parsePostfix(LitExpr(it)) }
         parseNumberLit()?.let { return parsePostfix(LitExpr(it)) }
@@ -670,6 +678,15 @@ class SqlParser(private val cs: CharSeries) {
             skipWs()
             if (peek() != '(') { cs.pos = save; return left }
             cs.pos++
+            skipWs()
+            // `x IN (SELECT …)` is `x = ANY (…)` and `x NOT IN` is `x <> ALL (…)`, NULLs and all
+            val beforeSelect = cs.pos
+            if (matchKeyword("SELECT")) {
+                cs.pos = beforeSelect
+                val sel = parseParenthesisedSelect() ?: run { cs.pos = save; return left }
+                val sub = Subselect(sel, array = true)
+                return if (negated) Quantified(left, "<>", sub, all = true) else Quantified(left, "=", sub)
+            }
             val items = SeriesBuffer<Expr>()
             while (true) {
                 items += parseExpr() ?: run { cs.pos = save; return left }

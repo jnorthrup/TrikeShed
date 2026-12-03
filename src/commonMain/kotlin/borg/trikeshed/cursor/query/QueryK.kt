@@ -52,7 +52,7 @@ sealed class QueryK<out R> : OpK<R>() {
      * planner binds a correlated row's cells first); the one cell of its one column (NULL for no row, pg's 21000
      * for more) or, with [array], the column's values as one array cell. Every row's value is computed once.
      */
-    class Subquery(val name: String, val array: Boolean, val rows: (RowVec) -> Cursor) : QueryK<Cursor>()
+    class Subquery(val name: String, val array: Boolean, val rows: (RowVec) -> Cursor, val exists: Boolean = false) : QueryK<Cursor>()
 
     /** `UNION ALL`: the input's rows then each of [arms]', which must answer the same column count. */
     class Combine(val arms: Series<Cursor>) : QueryK<Cursor>()

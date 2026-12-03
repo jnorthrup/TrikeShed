@@ -70,16 +70,19 @@ fun Cursor.subquery(stage: QueryK.Subquery): Cursor {
     val cells: Array<Any?> by lazy {
         Array(size) { r ->
             val result = stage.rows(this[r])
-            if (result.size > 0) require(result[0].size == 1) { "subquery must return only one column" }
-            if (stage.array) Array<Any?>(result.size) { i -> result[i].values[0] }
-            else when (result.size) {
-                0 -> null
-                1 -> result[0].values[0]
-                else -> error("more than one row returned by a subquery used as an expression")
+            if (stage.exists) result.size > 0
+            else {
+                if (result.size > 0) require(result[0].size == 1) { "subquery must return only one column" }
+                if (stage.array) Array<Any?>(result.size) { i -> result[i].values[0] }
+                else when (result.size) {
+                    0 -> null
+                    1 -> result[0].values[0]
+                    else -> error("more than one row returned by a subquery used as an expression")
+                }
             }
         }
     }
-    val meta: `ColumnMeta↻` = { ColumnMeta(stage.name, if (stage.array) IOMemento.IoArray else mementoOf(cells.firstOrNull { it != null })) }
+    val meta: `ColumnMeta↻` = { ColumnMeta(stage.name, if (stage.exists) IOMemento.IoBoolean else if (stage.array) IOMemento.IoArray else mementoOf(cells.firstOrNull { it != null })) }
     val metas = this[0].metas
     val width = metas.size
     val widened: Series<`ColumnMeta↻`> = width + 1 j { c: Int -> if (c < width) metas[c] else meta }
