@@ -250,7 +250,7 @@ class DirectYamlParser(val lines: List<String>) {
         return null
     }
 
-    fun parseBlock(indent: Int): YamlNode {
+    fun parseBlock(indent: Int, parentIndent: Int = -1): YamlNode {
         val firstLine = peekLine() ?: return YamlScalarNode(null, lines.size j lines.size)
         if (isSequenceEntry(firstLine.content)) {
             return parseSequence(firstLine.indent)
@@ -259,7 +259,7 @@ class DirectYamlParser(val lines: List<String>) {
         if (colonIdx >= 0) {
             return parseMapping(firstLine.indent)
         }
-        return parseScalar(firstLine.indent)
+        return parseScalar(parentIndent)
     }
 
     fun findColon(str: String): Int {
@@ -315,7 +315,7 @@ class DirectYamlParser(val lines: List<String>) {
                 val nextLine = peekLine()
                 // a block sequence may sit at its key's own indent: `a:` and then `- x` in the same column
                 if (nextLine != null && (nextLine.indent > indent || (nextLine.indent == indent && isSequenceEntry(nextLine.content)))) {
-                    valNode = parseBlock(nextLine.indent)
+                    valNode = parseBlock(nextLine.indent, indent)
                     endLine = valNode.span.b
                 } else {
                     valNode = YamlScalarNode(null, line.lineNum j line.lineNum)
@@ -374,7 +374,7 @@ class DirectYamlParser(val lines: List<String>) {
             } else {
                 val nextLine = peekLine()
                 if (nextLine != null && nextLine.indent > indent) {
-                    valNode = parseBlock(nextLine.indent)
+                    valNode = parseBlock(nextLine.indent, indent)
                     endLine = valNode.span.b
                 } else {
                     valNode = YamlScalarNode(null, line.lineNum j line.lineNum)
@@ -463,23 +463,15 @@ class DirectYamlParser(val lines: List<String>) {
         return if (end >= 0) text.substring(0, end + 1) else text.toString()
     }
 
-    fun parseScalar(indent: Int): YamlNode {
+    /**
+     * The scalar that begins on the next line, in a collection indented [parentIndent] (-1 at the root): a plain or quoted scalar, which goes on
+     * over the lines under it that are indented further than that collection, as a scalar after its key does ([continuedScalar]).
+     */
+    fun parseScalar(parentIndent: Int): YamlNode {
         val startLine = lineIdx + 1
         val line = peekLine() ?: return YamlScalarNode(null, startLine j startLine)
         lineIdx = line.lineNum
-        var endLine = line.lineNum
-        val sb = StringBuilder(line.content)
-        while (true) {
-            val nextLine = peekLine() ?: break
-            if (nextLine.indent <= indent) break
-            val colonIdx = findColon(nextLine.content)
-            if (colonIdx >= 0) break
-            lineIdx = nextLine.lineNum
-            endLine = nextLine.lineNum
-            sb.append(" ").append(nextLine.content)
-        }
-        val text = sb.toString().trim()
-        return YamlScalarNode(text.toSeries(), startLine j endLine)
+        return continuedScalarNode(line.content, parentIndent, line.lineNum)
     }
 }
 
