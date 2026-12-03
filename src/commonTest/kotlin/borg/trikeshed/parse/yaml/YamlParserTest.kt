@@ -205,4 +205,63 @@ class YamlParserTest {
         // digits and a trailing point are a float
         check("a: 5.\n", mapOf("a" to 5.0))
     }
+
+    @Test fun aBlockScalarIsTheTextItHolds() {
+        // literal: the lines as they are, and one final break (clip)
+        check("a: |\n  x\n  y\n", mapOf("a" to "x\ny\n"))
+        // strip drops the final break, keep holds every blank line that follows
+        check("a: |-\n  x\n  y\n", mapOf("a" to "x\ny"))
+        check("a: |+\n  x\n\n\nb: 1\n", mapOf("a" to "x\n\n\n", "b" to 1))
+        // a text that does not end in a line feed has no final break to keep
+        check("a: |\n  x", mapOf("a" to "x"))
+        // what follows it, and a block scalar that holds nothing
+        check("a: |\n  x\nb: 2\n", mapOf("a" to "x\n", "b" to 2))
+        check("a: |\nb: 1\n", mapOf("a" to "", "b" to 1))
+        // the text is not typed, not split at a colon, not cut at a hash
+        check("a: |\n  123\n", mapOf("a" to "123\n"))
+        check("a: |\n  b: c\n", mapOf("a" to "b: c\n"))
+        check("a: |\n  # not a comment\n  b\n", mapOf("a" to "# not a comment\nb\n"))
+        // a comment on the header line is a comment
+        check("a: | # note\n  x\n", mapOf("a" to "x\n"))
+        // blank lines before, inside and after
+        check("a: |\n\n  x\n\n  y\n\n", mapOf("a" to "\nx\n\ny\n"))
+        check("a: |+\n\n  x\n", mapOf("a" to "\nx\n"))
+        // a line that is only spaces, longer than the indent, holds the spaces beyond it
+        check("a: |\n  x\n   \n  y\n", mapOf("a" to "x\n \ny\n"))
+        // lines indented further keep their spaces
+        check("a: |\n  one\n   two\n    three\n", mapOf("a" to "one\n two\n  three\n"))
+        // an indentation indicator, with and without a chomping sign
+        check("a: |2\n    x\n", mapOf("a" to "  x\n"))
+        check("a: |1\n  x\n", mapOf("a" to " x\n"))
+        check("a: |-2\n    x\n", mapOf("a" to "  x"))
+        // in a mapping that is nested, and in a sequence
+        check("a:\n  b: |\n    x\n    y\n  c: 1\nd: 2\n", mapOf("a" to mapOf("b" to "x\ny\n", "c" to 1), "d" to 2))
+        check("- |\n  a\n- b\n", listOf("a\n", "b"))
+        check("- k: |\n    a\n  m: 1\n", listOf(mapOf("k" to "a\n", "m" to 1)))
+        check("a:\n  - |\n    x\n  - >-\n    y\n    z\n", mapOf("a" to listOf("x\n", "y z")))
+        // carriage returns are line breaks
+        check("a: |\r\n  x\r\n  y\r\n", mapOf("a" to "x\ny\n"))
+    }
+
+    @Test fun aFoldedBlockScalarJoinsItsLines() {
+        // a break between two lines is a space, a blank line is a break
+        check("a: >\n  x\n  y\n\n  z\n", mapOf("a" to "x y\nz\n"))
+        check("a: >\n\n  x\n  y\n\n\n  z\n", mapOf("a" to "\nx y\n\nz\n"))
+        // a line indented further is not folded into its neighbours
+        check("a: >\n  x\n    y\n  z\n", mapOf("a" to "x\n  y\nz\n"))
+        check("a: >\n  one\n   two\n  three\n", mapOf("a" to "one\n two\nthree\n"))
+        check("a: >\n  x\n\n    y\n  z\n", mapOf("a" to "x\n\n  y\nz\n"))
+        // the three chomping signs, and an indentation indicator
+        check("a: >-\n  x\n  y\n", mapOf("a" to "x y"))
+        check("a: >+\n  x\n  y\n\n", mapOf("a" to "x y\n\n"))
+        check("a: >\n  x\n  y\n\n\n", mapOf("a" to "x y\n"))
+        check("a: >2\n   x\n  y\n", mapOf("a" to " x\ny\n"))
+        // the items of a catalog entry: a folded scalar that holds a colon
+        check("- >-\n  A session-scoped /yolo and one-shot runs\n  plugins: there Hermes passes\n- >-\n  Real boards need\n",
+            listOf("A session-scoped /yolo and one-shot runs plugins: there Hermes passes", "Real boards need"))
+    }
+
+    @Test fun aByteOrderMarkIsNotPartOfTheFirstKey() {
+        check("\uFEFFname: x\nb: y\n", mapOf("name" to "x", "b" to "y"))
+    }
 }
