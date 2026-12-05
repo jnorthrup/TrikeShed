@@ -8,6 +8,12 @@ TrikeShed is licensed under the GNU Affero General Public License, version 3
 Existing contributor attributions and third-party copyright and license notices
 remain in their respective files.
 
+## SUMO ontology
+
+The taxonomy integration uses the [Suggested Upper Merged Ontology (SUMO)](https://www.ontologyportal.org/) from the [official upstream repository](https://github.com/ontologyportal/sumo); see the [full-corpus pin](utils/sumo/sumo-full-corpus.pins) and [core-corpus pin](utils/sumo/sumo-corpus.pins). IEEE is the source and copyright owner of the upper ontology, `Merge.kif`. Credit Teknowledge and Articulate Software for MILO; the upstream project notice also credits Articulate Software (© 2004 onward) and Infosys (2017–2020). The corpus and excerpts retain their upstream terms; TrikeShed's AGPL does not relicense them. See the [pinned SUMO notices](https://github.com/jnorthrup/sumo-nix/blob/master/sumo.full/NOTICE.md).
+
+When citing SUMO, credit Ian Niles and Adam Pease, “Towards a Standard Upper Ontology,” FOIS 2001, and acknowledge the applicable source and copyright owners.
+
 ## Jeva inference port
 
 Jeva: System One Models from First Principles

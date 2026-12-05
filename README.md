@@ -4,6 +4,7 @@
  
 # TrikeShed  
 
+**Ontology integration:** TrikeShed's SUMO workflows use the upstream [Suggested Upper Merged Ontology](https://www.ontologyportal.org/) ([official repository](https://github.com/ontologyportal/sumo)). See [SUMO attribution and terms](NOTICE.md#sumo-ontology) for the pinned corpus and citation.
 
 ## tldr 
 this is the backbone of the json scanner and the fast-enough single-threaded database within trappings.
