@@ -76,29 +76,27 @@ class BtrfsPegCacheTest {
         }
     }
 
-    @Test fun residentBatchesEvictFromTheMinEndOfATunableOrder() {
-        val a = body(2000); val b = body(2000).reversedArray()
-        trie("order").use { trie ->
+    @Test fun residentBatchesAreAHeapKeyedByDiskBytenrEvictingTheFartherEnd() {
+        trie("resident").use { trie ->
             val cas = CasStore.inMemory()
             val writer = BtrfsPegCache(cas, trie)
-            val ia = writer.put(a, 1).also { writer.commit() }
-            val ib = writer.put(b, 1)
-            val ba = assertNotNull(writer.items(ia)).view.single().b.diskBytenr
-            val bb = assertNotNull(writer.items(ib)).view.single().b.diskBytenr
-            assertEquals(1L, trie.get(ba)!!.offset); assertEquals(2L, trie.get(bb)!!.offset)
-            val one = maxOf(trie.get(ba)!!.length, trie.get(bb)!!.length).toLong()
+            val bodies = (0 until 6).toSeries() α { body(1500 + it * 50) }
+            val ids = bodies α { writer.put(it, 1) }
+            val bytenrs = ids α { assertNotNull(writer.items(it)).view.single().b.diskBytenr }
+            val one = (bytenrs α { trie.get(it)!!.length.toLong() }).view.max()
 
-            // Generation order: the older generation leaves first, however recently it was read.
-            val byGeneration = BtrfsPegCache(cas, trie, resident = one)
-            for (id in s_[ib, ia, ib, ia].view) assertContentEquals(if (id == ia) a else b, byGeneration.get(id))
-            assertTrue(bb in byGeneration.hot); assertFalse(ba in byGeneration.hot)
-            assertTrue(byGeneration.held <= one)
-
-            // Tuned to read recency: the batch read last stays.
-            val byRecency = BtrfsPegCache(cas, trie, resident = one, order = BtrfsPegCache.RECENCY)
-            for (id in s_[ib, ia, ib, ia].view) byRecency.get(id)
-            assertTrue(ba in byRecency.hot); assertFalse(bb in byRecency.hot)
-            assertEquals(ba, byRecency.hottest())
+            val peg = BtrfsPegCache(cas, trie, resident = 3 * one)
+            for (i in 0 until ids.size) {
+                assertContentEquals(bodies[i], peg.get(ids[i]))
+                // The batch just read is held; whatever left was at the heap end farther from it.
+                assertNotNull(peg.resident(bytenrs[i]))
+                assertTrue(peg.held <= peg.resident)
+            }
+            val held = bytenrs.view.sorted().filter { peg.resident(it) != null }
+            assertEquals(peg.heap.size, held.size)
+            assertEquals(held.first(), peg.heap.minKey)
+            assertEquals(held.last(), peg.heap.maxKey)
+            for (b in bytenrs.view) assertEquals(b in held, peg.heap.indexOf(b) >= 0)
         }
     }
 
@@ -115,8 +113,7 @@ class BtrfsPegCacheTest {
                     async { assertContentEquals(bodies[k % 8], coroutineContext[BtrfsPegCache]!!.get(ids[k % 8])) }
                 }.awaitAll()
             }
-            assertEquals(right.keys.entries().size, right.hot.entries().size)
-            assertEquals(right.hot.entries().view.sumOf { it.b.size.toLong() }, right.held)
+            assertEquals((0 until right.heap.size).sumOf { right.slots[right.heap.payload(it).toInt()]!!.size.toLong() }, right.held)
         }
     }
 }

@@ -131,6 +131,16 @@ value class MinMaxHeap(val slots: LongArray) {
 
     fun clear() { slots[0] = 0 }
 
+    /** The slot holding [key], or -1: a walk that skips a min-level subtree above [key] and a max-level one below it. */
+    fun indexOf(key: Long, slot: Int = 0): Int {
+        if (slot >= size) return -1
+        val k = key(slot)
+        if (k == key) return slot
+        if (if (minLevel(slot)) key < k else key > k) return -1
+        val left = indexOf(key, 2 * slot + 1)
+        return if (left >= 0) left else indexOf(key, 2 * slot + 2)
+    }
+
     fun maxSlot(): Int = when (size) { 0, 1 -> 0; 2 -> 1; else -> if (before(1, 2)) 2 else 1 }
 
     fun remove(slot: Int) {

@@ -13,9 +13,6 @@ import borg.trikeshed.util.toLowerHex
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.coroutines.CoroutineContext
 
-/** Heap key of a resident batch from the generation that wrote it and the read tick that touched it. Min end evicts first. */
-typealias PegOrder = (generation: Long, tick: Long) -> Long
-
 /**
  * The Btrfs inode peg cache. Storage is not Btrfs: each artifact is framed as [BtrfsInodeExtents] frames an inode,
  * and each compressed (or raw) extent it emits is one batch, put in [cas] and keyed in [trie] by the fold of its
@@ -27,22 +24,19 @@ typealias PegOrder = (generation: Long, tick: Long) -> Long
  * rows keyed by the artifact digest's second and third words. Another cache over the same trie and CAS reads an
  * artifact as soon as it is put, without reopening.
  *
- * Resident batches are the compressed disk bytes, at most [resident] of them, in a [MinMaxHeap] keyed by [order]:
- * the transaction generation by default, so the oldest generation sits at the min end and is evicted first. A
- * cache is a coroutine context element; coroutines sharing it share one resident set.
+ * Resident batches are the compressed disk bytes, at most [resident] of them, in a [MinMaxHeap] keyed by disk_bytenr,
+ * the fold the trie keys them by, so the heap is an ordered map in the trie's order: a lookup walks it pruning by
+ * its min and max levels, and admission evicts from the end farther from the batch admitted. A cache is a coroutine
+ * context element; coroutines sharing it share one resident set.
  */
 class BtrfsPegCache(
     val cas: CasStore,
     val trie: HashTrie,
     val compression: BtrfsCompression = BtrfsCompression.ZSTD,
     val resident: Long = 64L * BtrfsInodeExtents.MAX_UNCOMPRESSED,
-    val order: PegOrder = GENERATION,
     var generation: Long = 1,
 ) : CoroutineContext.Element {
     companion object Key : CoroutineContext.Key<BtrfsPegCache> {
-        val GENERATION: PegOrder = { generation, _ -> generation }
-        val RECENCY: PegOrder = { _, tick -> tick }
-
         fun word(digest: ByteArray, w: Int): Long { var f = 0L; for (i in 8 * w until 8 * w + 8) f = (f shl 8) or (digest[i].toLong() and 0xff); return f }
 
         fun sha256Of(id: ContentId): ByteArray = ByteArray(32) { id.hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
@@ -52,11 +46,9 @@ class BtrfsPegCache(
 
     override val key: CoroutineContext.Key<*> get() = Key
 
-    val hot: LinearHashMap<Long, ByteArray> = LinearHashMap()
-    val keys: LinearHashMap<Long, Long> = LinearHashMap()
-    val heap: MinMaxHeap = MinMaxHeap((2 * resident / BtrfsInodeExtents.SECTOR + 16).toInt())
+    val heap: MinMaxHeap = MinMaxHeap((resident / BtrfsInodeExtents.SECTOR + 1).toInt())
+    val slots: Array<ByteArray?> = arrayOfNulls(heap.capacity)
     var held: Long = 0
-    var tick: Long = 0
     val latch = AtomicBoolean(false)
 
     inline fun <T> locked(block: () -> T): T {
@@ -154,36 +146,26 @@ class BtrfsPegCache(
 
     /** The disk bytes of batch [bytenr], resident or read from [cas] and admitted. */
     fun batch(bytenr: Long, id: ContentId): ByteArray {
-        locked { hot[bytenr]?.let { touch(bytenr); return it } }
+        locked { resident(bytenr)?.let { return it } }
         val disk = checkNotNull(cas.get(id)) { "Btrfs peg batch missing from CAS" }
-        return locked {
-            hot[bytenr] ?: disk.also { hot[bytenr] = it; held += it.size; touch(bytenr); evict() }
+        return locked { resident(bytenr) ?: disk.also { admit(bytenr, it) } }
+    }
+
+    /** The resident bytes of [bytenr], or null. */
+    fun resident(bytenr: Long): ByteArray? = heap.indexOf(bytenr).let { if (it < 0) null else slots[heap.payload(it).toInt()] }
+
+    /** Evicts from the end farther from [bytenr] until it fits, then holds it; a batch over [resident] is not held. */
+    fun admit(bytenr: Long, disk: ByteArray) {
+        if (disk.size > resident) return
+        while (held + disk.size > resident) {
+            val min = bytenr / 2 - heap.minKey / 2 > heap.maxKey / 2 - bytenr / 2
+            val slot = (if (min) heap.minPayload else heap.maxPayload).toInt()
+            if (min) heap.popMin() else heap.popMax()
+            held -= slots[slot]!!.size; slots[slot] = null
         }
-    }
-
-    /** Re-keys a resident batch; a key that did not move leaves the heap as it is. */
-    fun touch(bytenr: Long) {
-        val key = order(trie.get(bytenr)?.offset ?: generation, ++tick)
-        if (keys[bytenr] == key) return
-        keys[bytenr] = key
-        if (heap.size == heap.capacity) { heap.clear(); for ((b, k) in keys.entries().view) if (b != bytenr) heap.push(k, b) }
-        heap.push(key, bytenr)
-    }
-
-    /** Evicts from the min end, past stale keys, until the resident bytes fit. */
-    fun evict() {
-        while (held > resident && heap.size > 0) {
-            val k = heap.minKey; val b = heap.minPayload
-            heap.popMin()
-            if (keys[b] != k) continue
-            keys.remove(b); held -= hot.remove(b)!!.size
-        }
-    }
-
-    /** The resident batch at the max end of [order], or null. */
-    fun hottest(): Long? = locked {
-        while (heap.size > 0 && keys[heap.maxPayload] != heap.maxKey) heap.popMax()
-        if (heap.size > 0) heap.maxPayload else null
+        val slot = slots.indexOfFirst { it == null }
+        slots[slot] = disk; held += disk.size
+        heap.push(bytenr, slot.toLong())
     }
 
     /** Closes a transaction: later batches carry the next generation. */

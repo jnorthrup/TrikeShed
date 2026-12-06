@@ -22,6 +22,9 @@ class MinMaxHeapTest {
                 }
             }
             assertEquals(held.size, heap.size)
+            val probe = r.nextLong(1000)
+            val at = heap.indexOf(probe)
+            if (probe in held) assertEquals(probe, heap.key(at)) else assertEquals(-1, at)
         }
     }
 
