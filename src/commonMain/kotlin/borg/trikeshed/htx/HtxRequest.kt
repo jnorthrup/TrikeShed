@@ -65,6 +65,8 @@ data class HtxRequest(
     val timeoutMs: Long = DEFAULT_TIMEOUT_MS,
     /** Maximum HTTP response bytes, including headers/framing; checked before accumulator growth. */
     val maxResponseBytes: Int = Int.MAX_VALUE,
+    /** Longest wait for the next bytes of the connection, the TLS handshake or the response; null is [timeoutMs]. */
+    val idleTimeoutMs: Long? = null,
 ) {
     init {
         require(timeoutMs in 1..Int.MAX_VALUE.toLong()) {
@@ -121,7 +123,8 @@ fun parseHtxRequest(
     )
 }
 
-fun HtxRequest.renderWireRequest(): String {
+/** The HTTP/1.1 request head; [close] asks the server to close the connection after the response. */
+fun HtxRequest.renderWireRequest(close: Boolean = true): String {
     val methodToken = method.wireToken()
     val hostHeader = if (target.port == target.transportProtocol.defaultPort()) {
         target.host
@@ -148,7 +151,7 @@ fun HtxRequest.renderWireRequest(): String {
             append(body.rem)
             append("\r\n")
         }
-        append("Connection: close\r\n")
+        if (close) append("Connection: close\r\n")
         range?.let {
             append("Range: bytes=${it.startInclusive}-${it.endInclusive}\r\n")
         }
@@ -248,7 +251,7 @@ private fun parseIpfsTarget(
     )
 }
 
-private fun HtxTransportProtocol.defaultPort(): Int =
+fun HtxTransportProtocol.defaultPort(): Int =
     when (this) {
         HtxTransportProtocol.HTTP -> 80
         HtxTransportProtocol.HTTPS -> 443
@@ -264,7 +267,7 @@ fun HtxHeaders.headerValue(name: String): String? {
     return null
 }
 
-private fun HtxMethod.wireToken(): String =
+fun HtxMethod.wireToken(): String =
     when (this) {
         HtxMethod.GET -> "GET"
         HtxMethod.HEAD -> "HEAD"

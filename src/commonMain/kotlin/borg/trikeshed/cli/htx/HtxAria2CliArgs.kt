@@ -1,5 +1,7 @@
 package borg.trikeshed.cli.htx
 
+import borg.trikeshed.lib.*
+
 data class Aria2Options(
     val dir: String? = null,
     val out: String? = null,
@@ -13,6 +15,14 @@ data class Aria2Options(
     val uris: List<String> = emptyList(),
     /** The length the file is pinned at, checked with [checksum]; aria2 itself has no switch for it. */
     val length: Long? = null,
+    val fileAllocation: Aria2FileAllocation = Aria2FileAllocation.PREALLOC,
+    /** Tries of one span per mirror; 0 is unlimited. */
+    val maxTries: Int = 5,
+    /** Seconds between tries; 0 backs off from 250 ms instead. */
+    val retryWait: Int = 0,
+    /** Seconds a connection may sit idle. */
+    val timeout: Int = 60,
+    val pieceLength: Int = Aria2Control.PIECE_LENGTH,
 )
 
 object HtxAria2CliArgs {
@@ -74,6 +84,11 @@ object HtxAria2CliArgs {
         var continueDownload = false
         var checkIntegrity = false
         var checksum: String? = null
+        var fileAllocation = Aria2FileAllocation.PREALLOC
+        var maxTries = 5
+        var retryWait = 0
+        var timeout = 60
+        var pieceLength = Aria2Control.PIECE_LENGTH
         val uris = mutableListOf<String>()
 
         var i = 0
@@ -87,7 +102,7 @@ object HtxAria2CliArgs {
 
             if (arg.startsWith("-")) {
                 val key = arg.substringBefore("=")
-                val value = if (arg.contains("=")) arg.substringAfter("=") else {
+                val value = if (arg.contains("=")) arg.substringAfter("=") else if (key in FLAGS) null else {
                     if (i + 1 < args.size && !args[i + 1].startsWith("-")) {
                         i++
                         args[i]
@@ -102,9 +117,15 @@ object HtxAria2CliArgs {
                         "--max-connection-per-server" -> maxConnectionPerServer = value?.toIntOrNull() ?: throw IllegalArgumentException("Invalid value for --max-connection-per-server")
                         "--min-split-size" -> minSplitSize = parseSize(value ?: throw IllegalArgumentException("Missing value for --min-split-size"))
                         "--max-concurrent-downloads" -> maxConcurrentDownloads = value?.toIntOrNull() ?: throw IllegalArgumentException("Invalid value for --max-concurrent-downloads")
-                        "--continue" -> continueDownload = true
-                        "--check-integrity" -> checkIntegrity = true
+                        "--continue" -> continueDownload = flag(key, value)
+                        "--check-integrity" -> checkIntegrity = flag(key, value)
                         "--checksum" -> checksum = value ?: throw IllegalArgumentException("Missing value for --checksum")
+                        "--file-allocation" -> fileAllocation = Aria2FileAllocation.of(value ?: throw IllegalArgumentException("Missing value for --file-allocation"))
+                        "--max-tries" -> maxTries = value?.toIntOrNull()?.takeIf { it >= 0 } ?: throw IllegalArgumentException("Invalid value for --max-tries")
+                        "--retry-wait" -> retryWait = value?.toIntOrNull()?.takeIf { it in 0..600 } ?: throw IllegalArgumentException("Invalid value for --retry-wait")
+                        "--timeout" -> timeout = value?.toIntOrNull()?.takeIf { it in 1..600 } ?: throw IllegalArgumentException("Invalid value for --timeout")
+                        "--piece-length" -> pieceLength = parseSize(value ?: throw IllegalArgumentException("Missing value for --piece-length"))
+                            .takeIf { it in 1024L * 1024..1024L * 1024 * 1024 }?.toInt() ?: throw IllegalArgumentException("Invalid value for --piece-length")
                         else -> throw UnsupportedOperationException("Unsupported option: $key")
                     }
                 } else {
@@ -126,11 +147,25 @@ object HtxAria2CliArgs {
             continueDownload = continueDownload,
             checkIntegrity = checkIntegrity,
             checksum = checksum,
-            uris = uris
+            uris = uris,
+            fileAllocation = fileAllocation,
+            maxTries = maxTries,
+            retryWait = retryWait,
+            timeout = timeout,
+            pieceLength = pieceLength,
         )
     }
 
-    private fun parseSize(sizeStr: String): Long {
+    /** Switches that are true when given bare and take `=true` or `=false`, never the next argument. */
+    val FLAGS = _s["--continue", "--check-integrity"]
+
+    fun flag(key: String, value: String?): Boolean = when (value) {
+        null, "true" -> true
+        "false" -> false
+        else -> throw IllegalArgumentException("Invalid value for $key: $value")
+    }
+
+    fun parseSize(sizeStr: String): Long {
         val multiplier = when {
             sizeStr.endsWith("K", ignoreCase = true) -> 1024L
             sizeStr.endsWith("M", ignoreCase = true) -> 1024L * 1024L
@@ -141,10 +176,11 @@ object HtxAria2CliArgs {
         return (numStr.toLongOrNull() ?: throw IllegalArgumentException("Invalid size: $sizeStr")) * multiplier
     }
 
-    private fun printHelp() {
+    fun printHelp() {
         println("TrikeShed HTX Aria2 CLI")
         println("Supported core switches:")
-        println("  --dir, --out, --split, --max-connection-per-server, --min-split-size, --max-concurrent-downloads, --continue, --check-integrity, --checksum")
+        println("  --dir, --out, --split, --max-connection-per-server, --min-split-size, --max-concurrent-downloads, --continue, --check-integrity, --checksum,")
+        println("  --file-allocation, --max-tries, --retry-wait, --timeout, --piece-length")
         println("Use 'aria2c --help=#all' for the full list of unsupported switches that will explicitly fail.")
     }
 }
