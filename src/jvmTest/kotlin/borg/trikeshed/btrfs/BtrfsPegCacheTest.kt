@@ -32,8 +32,9 @@ class BtrfsPegCacheTest {
             assertEquals(4L, peg.trie.size)
             val store = QuadStore()
             val read = assertNotNull(peg.logicIndex(doc, store))
-            for (key in s_[ConfixIndexK.Sentences, ConfixIndexK.StructuralHash, ConfixIndexK.Atoms].view)
-                assertEquals(scanned.facet(key).view.toList(), read.facet(key).view.toList())
+            assertEquals(scanned.facet(ConfixIndexK.Sentences).view.toList(), read.facet(ConfixIndexK.Sentences).view.toList())
+            assertEquals(scanned.facet(ConfixIndexK.StructuralHash).view.toList(), read.facet(ConfixIndexK.StructuralHash).view.toList())
+            assertEquals(scanned.facet(ConfixIndexK.Atoms).view.toList(), read.facet(ConfixIndexK.Atoms).view.toList())
             assertEquals(scanned.facet(ConfixIndexK.Spans).view.map { it.pair }, read.facet(ConfixIndexK.Spans).view.map { it.pair })
 
             // Each sentence is a small inode: one inline extent, zstd-compressed when that is smaller.
