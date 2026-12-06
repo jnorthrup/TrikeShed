@@ -9,7 +9,8 @@ package borg.trikeshed.ontology
  * Each term carries its SUO-KIF name, WordNet mapping hook, and doc.
  *
  * Source authority: https://github.com/ontologyportal/sumo (Merge.kif, Mid-level-ontology.kif)
- * License: SUMO is IEEE-owned, open-source (GNU GPL for domain ontologies).
+ * Terms: the IEEE is the source and copyright owner of Merge.kif, the source of the class names and
+ * definitions below; other SUMO files carry the upstream GNU GPL notice. See NOTICE.md#sumo-ontology.
  *
  * This object is the commonMain-sourced spine — every KIF, CycL, RDF node
  * serializes through it. JVM actuals may load the full .kif/.owl if present.

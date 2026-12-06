@@ -1,6 +1,7 @@
 # SUMO — Suggested Upper Merged Ontology (IEEE P1600.1)
 # Upstream: https://github.com/ontologyportal/sumo
-# License:  GNU GPL v3 (domain ontologies); IEEE-owned upper tier.
+# License:  Merge.kif is IEEE-owned (terms in its header); other files carry the upstream
+#           "GNU Public License" notice, which names no version. See NOTICE.md#sumo-ontology.
 #
 # Inert data dependency. Not vendored into the tree — fetched once by
 # `fetchSumoCorpus`, verified against the checksums below, cached in the
