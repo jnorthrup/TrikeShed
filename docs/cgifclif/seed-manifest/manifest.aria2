@@ -1,0 +1,1507 @@
+# aria2c input file for the pinned scans (main PDF, else page-image zip). Not run here.
+# Each entry: mirror URIs (TAB-separated), then dir/out/checksum. Torrent: <id>_archive.torrent / magnet in manifest.json.
+
+https://archive.org/download/TheCityOfGodV1/TheCityOfGodV1.pdf	https://ia601507.us.archive.org/25/items/TheCityOfGodV1/TheCityOfGodV1.pdf	https://ia801507.us.archive.org/25/items/TheCityOfGodV1/TheCityOfGodV1.pdf
+ dir=legal-seeds/TheCityOfGodV1
+ out=TheCityOfGodV1.pdf
+ checksum=sha-1=285c4c69cd7d7ef90f90a0d0d341c43712f0ce1b
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/TheCityOfGodV2/TheCityOfGodV2.pdf	https://ia601508.us.archive.org/16/items/TheCityOfGodV2/TheCityOfGodV2.pdf	https://ia801508.us.archive.org/16/items/TheCityOfGodV2/TheCityOfGodV2.pdf
+ dir=legal-seeds/TheCityOfGodV2
+ out=TheCityOfGodV2.pdf
+ checksum=sha-1=a44c72105d5dd7ca85a9d6b7c991747c294e99b5
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/albericigentili00gentgoog/albericigentili00gentgoog.pdf	https://ia601409.us.archive.org/35/items/albericigentili00gentgoog/albericigentili00gentgoog.pdf	https://ia801409.us.archive.org/35/items/albericigentili00gentgoog/albericigentili00gentgoog.pdf
+ dir=legal-seeds/albericigentili00gentgoog
+ out=albericigentili00gentgoog.pdf
+ checksum=sha-1=45a69bf56da5436185bd312d0d93cc845c360ef2
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/atranslationgla00beamgoog/atranslationgla00beamgoog.pdf	https://ia601404.us.archive.org/8/items/atranslationgla00beamgoog/atranslationgla00beamgoog.pdf	https://ia801404.us.archive.org/8/items/atranslationgla00beamgoog/atranslationgla00beamgoog.pdf
+ dir=legal-seeds/atranslationgla00beamgoog
+ out=atranslationgla00beamgoog.pdf
+ checksum=sha-1=c4ae36753fa1277baa5954f29b0cdcc34d4ab124
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/atreatiseonequi01pomegoog/atreatiseonequi01pomegoog.pdf	https://ia601600.us.archive.org/1/items/atreatiseonequi01pomegoog/atreatiseonequi01pomegoog.pdf	https://ia801600.us.archive.org/1/items/atreatiseonequi01pomegoog/atreatiseonequi01pomegoog.pdf
+ dir=legal-seeds/atreatiseonequi01pomegoog
+ out=atreatiseonequi01pomegoog.pdf
+ checksum=sha-1=e4cf8461bd6a6483ecde01b5b9649a7d19cff3a6
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/atreatiseonlawo00evangoog/atreatiseonlawo00evangoog.pdf	https://ia903205.us.archive.org/7/items/atreatiseonlawo00evangoog/atreatiseonlawo00evangoog.pdf	https://ia803205.us.archive.org/7/items/atreatiseonlawo00evangoog/atreatiseonlawo00evangoog.pdf
+ dir=legal-seeds/atreatiseonlawo00evangoog
+ out=atreatiseonlawo00evangoog.pdf
+ checksum=sha-1=9b92419c1390ad0860714f77a9211edd8a6cb0fc
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/atreatiseonlawp00chitgoog/atreatiseonlawp00chitgoog.pdf	https://ia903100.us.archive.org/3/items/atreatiseonlawp00chitgoog/atreatiseonlawp00chitgoog.pdf	https://ia803100.us.archive.org/3/items/atreatiseonlawp00chitgoog/atreatiseonlawp00chitgoog.pdf
+ dir=legal-seeds/atreatiseonlawp00chitgoog
+ out=atreatiseonlawp00chitgoog.pdf
+ checksum=sha-1=b60d2027d8a4db8e7f3f7d585afb20188fa5b30d
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/atreatiseonprac04changoog/atreatiseonprac04changoog.pdf	https://ia902900.us.archive.org/9/items/atreatiseonprac04changoog/atreatiseonprac04changoog.pdf	https://ia802900.us.archive.org/9/items/atreatiseonprac04changoog/atreatiseonprac04changoog.pdf
+ dir=legal-seeds/atreatiseonprac04changoog
+ out=atreatiseonprac04changoog.pdf
+ checksum=sha-1=6280acede98089edea755d6a66b37bd9fea8b4ed
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/babyloniantalm02rodk/babyloniantalm02rodk.pdf	https://ia600507.us.archive.org/34/items/babyloniantalm02rodk/babyloniantalm02rodk.pdf	https://ia800507.us.archive.org/34/items/babyloniantalm02rodk/babyloniantalm02rodk.pdf
+ dir=legal-seeds/babyloniantalm02rodk
+ out=babyloniantalm02rodk.pdf
+ checksum=sha-1=d8f4b4d251c02173eb2450b3e1e159770ad36244
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/babyloniantalm04rodk/babyloniantalm04rodk.pdf	https://ia601503.us.archive.org/13/items/babyloniantalm04rodk/babyloniantalm04rodk.pdf	https://ia801503.us.archive.org/13/items/babyloniantalm04rodk/babyloniantalm04rodk.pdf
+ dir=legal-seeds/babyloniantalm04rodk
+ out=babyloniantalm04rodk.pdf
+ checksum=sha-1=4bb357a543059f88fac2e8ce67ffbe6d5acb6370
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/babyloniantalm05rodk/babyloniantalm05rodk.pdf	https://ia601605.us.archive.org/4/items/babyloniantalm05rodk/babyloniantalm05rodk.pdf	https://ia801605.us.archive.org/4/items/babyloniantalm05rodk/babyloniantalm05rodk.pdf
+ dir=legal-seeds/babyloniantalm05rodk
+ out=babyloniantalm05rodk.pdf
+ checksum=sha-1=81f472c54ed35da3e0c1ad5675dc262f257168e3
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/babyloniantalm06rodk/babyloniantalm06rodk.pdf	https://ia600408.us.archive.org/12/items/babyloniantalm06rodk/babyloniantalm06rodk.pdf	https://ia800408.us.archive.org/12/items/babyloniantalm06rodk/babyloniantalm06rodk.pdf
+ dir=legal-seeds/babyloniantalm06rodk
+ out=babyloniantalm06rodk.pdf
+ checksum=sha-1=3102f127d20cfe942cd70f1b17628aca8eb85d9f
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/babyloniantalmu03rodk/babyloniantalmu03rodk.pdf	https://ia601506.us.archive.org/1/items/babyloniantalmu03rodk/babyloniantalmu03rodk.pdf	https://ia801506.us.archive.org/1/items/babyloniantalmu03rodk/babyloniantalmu03rodk.pdf
+ dir=legal-seeds/babyloniantalmu03rodk
+ out=babyloniantalmu03rodk.pdf
+ checksum=sha-1=4ac4009a4b6501f1d58e57419bc06885bde99848
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_early-english-books-1475-1640_an-exposicion-of-the-kin_stanford-sir-william_1607/bim_early-english-books-1475-1640_an-exposicion-of-the-kin_stanford-sir-william_1607.pdf	https://ia903209.us.archive.org/30/items/bim_early-english-books-1475-1640_an-exposicion-of-the-kin_stanford-sir-william_1607/bim_early-english-books-1475-1640_an-exposicion-of-the-kin_stanford-sir-william_1607.pdf	https://ia803209.us.archive.org/30/items/bim_early-english-books-1475-1640_an-exposicion-of-the-kin_stanford-sir-william_1607/bim_early-english-books-1475-1640_an-exposicion-of-the-kin_stanford-sir-william_1607.pdf
+ dir=legal-seeds/bim_early-english-books-1475-1640_an-exposicion-of-the-kin_stanford-sir-william_1607
+ out=bim_early-english-books-1475-1640_an-exposicion-of-the-kin_stanford-sir-william_1607.pdf
+ checksum=sha-1=f44feec1260b1d340c0677cd7213b9ec5dc48d77
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1622/bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1622.pdf	https://ia600502.us.archive.org/14/items/bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1622/bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1622.pdf	https://ia800502.us.archive.org/14/items/bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1622/bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1622.pdf
+ dir=legal-seeds/bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1622
+ out=bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1622.pdf
+ checksum=sha-1=9e2f8b6dcef7b60159b9c1c27959a28f3bb4f783
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1636/bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1636.pdf	https://ia600106.us.archive.org/0/items/bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1636/bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1636.pdf	https://ia800106.us.archive.org/0/items/bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1636/bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1636.pdf
+ dir=legal-seeds/bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1636
+ out=bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1636.pdf
+ checksum=sha-1=8846a2f14460d9c8980f732a2eb330a7434c6706
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_early-english-books-1475-1640_la-novel-natura-brevium_fitzherbert-sir-a_1534/bim_early-english-books-1475-1640_la-novel-natura-brevium_fitzherbert-sir-a_1534.pdf	https://ia902804.us.archive.org/34/items/bim_early-english-books-1475-1640_la-novel-natura-brevium_fitzherbert-sir-a_1534/bim_early-english-books-1475-1640_la-novel-natura-brevium_fitzherbert-sir-a_1534.pdf	https://ia802804.us.archive.org/34/items/bim_early-english-books-1475-1640_la-novel-natura-brevium_fitzherbert-sir-a_1534/bim_early-english-books-1475-1640_la-novel-natura-brevium_fitzherbert-sir-a_1534.pdf
+ dir=legal-seeds/bim_early-english-books-1475-1640_la-novel-natura-brevium_fitzherbert-sir-a_1534
+ out=bim_early-english-books-1475-1640_la-novel-natura-brevium_fitzherbert-sir-a_1534.pdf
+ checksum=sha-1=aba354e39ca0f76b9a0dc242832a1ba4b36c77e5
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_early-english-books-1475-1640_law-or-a-discourse-ther_finch-sir-henry_1627/bim_early-english-books-1475-1640_law-or-a-discourse-ther_finch-sir-henry_1627.pdf	https://ia601008.us.archive.org/8/items/bim_early-english-books-1475-1640_law-or-a-discourse-ther_finch-sir-henry_1627/bim_early-english-books-1475-1640_law-or-a-discourse-ther_finch-sir-henry_1627.pdf	https://ia801008.us.archive.org/8/items/bim_early-english-books-1475-1640_law-or-a-discourse-ther_finch-sir-henry_1627/bim_early-english-books-1475-1640_law-or-a-discourse-ther_finch-sir-henry_1627.pdf
+ dir=legal-seeds/bim_early-english-books-1475-1640_law-or-a-discourse-ther_finch-sir-henry_1627
+ out=bim_early-english-books-1475-1640_law-or-a-discourse-ther_finch-sir-henry_1627.pdf
+ checksum=sha-1=046b67ec0d95dfdede31a9f798e086660e5e801e
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_early-english-books-1475-1640_motexnia-cestascavoir_finch-sir-henry_1613/bim_early-english-books-1475-1640_motexnia-cestascavoir_finch-sir-henry_1613.pdf	https://ia903105.us.archive.org/0/items/bim_early-english-books-1475-1640_motexnia-cestascavoir_finch-sir-henry_1613/bim_early-english-books-1475-1640_motexnia-cestascavoir_finch-sir-henry_1613.pdf	https://ia803105.us.archive.org/0/items/bim_early-english-books-1475-1640_motexnia-cestascavoir_finch-sir-henry_1613/bim_early-english-books-1475-1640_motexnia-cestascavoir_finch-sir-henry_1613.pdf
+ dir=legal-seeds/bim_early-english-books-1475-1640_motexnia-cestascavoir_finch-sir-henry_1613
+ out=bim_early-english-books-1475-1640_motexnia-cestascavoir_finch-sir-henry_1613.pdf
+ checksum=sha-1=934d4aa08a2ca0f8bfe033695e109bac510df84b
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_early-english-books-1641-1700_an-exposicion-of-the-hin_stanford-sir-william_1567/bim_early-english-books-1641-1700_an-exposicion-of-the-hin_stanford-sir-william_1567.pdf	https://ia600809.us.archive.org/24/items/bim_early-english-books-1641-1700_an-exposicion-of-the-hin_stanford-sir-william_1567/bim_early-english-books-1641-1700_an-exposicion-of-the-hin_stanford-sir-william_1567.pdf	https://ia800809.us.archive.org/24/items/bim_early-english-books-1641-1700_an-exposicion-of-the-hin_stanford-sir-william_1567/bim_early-english-books-1641-1700_an-exposicion-of-the-hin_stanford-sir-william_1567.pdf
+ dir=legal-seeds/bim_early-english-books-1641-1700_an-exposicion-of-the-hin_stanford-sir-william_1567
+ out=bim_early-english-books-1641-1700_an-exposicion-of-the-hin_stanford-sir-william_1567.pdf
+ checksum=sha-1=88e077d516df1c5aa91c16be628bb67c8d79efb3
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_early-english-books-1641-1700_the-ancient-law-merchant_malynes-gerard_1686/bim_early-english-books-1641-1700_the-ancient-law-merchant_malynes-gerard_1686.pdf	https://ia600502.us.archive.org/23/items/bim_early-english-books-1641-1700_the-ancient-law-merchant_malynes-gerard_1686/bim_early-english-books-1641-1700_the-ancient-law-merchant_malynes-gerard_1686.pdf	https://ia800502.us.archive.org/23/items/bim_early-english-books-1641-1700_the-ancient-law-merchant_malynes-gerard_1686/bim_early-english-books-1641-1700_the-ancient-law-merchant_malynes-gerard_1686.pdf
+ dir=legal-seeds/bim_early-english-books-1641-1700_the-ancient-law-merchant_malynes-gerard_1686
+ out=bim_early-english-books-1641-1700_the-ancient-law-merchant_malynes-gerard_1686.pdf
+ checksum=sha-1=0e96651d10c653d1254791c8f885d234c23c5be7
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_early-english-books-1641-1700_the-second-part-of-the-i_coke-sir-edward_1642/bim_early-english-books-1641-1700_the-second-part-of-the-i_coke-sir-edward_1642.pdf	https://ia601403.us.archive.org/27/items/bim_early-english-books-1641-1700_the-second-part-of-the-i_coke-sir-edward_1642/bim_early-english-books-1641-1700_the-second-part-of-the-i_coke-sir-edward_1642.pdf	https://ia801403.us.archive.org/27/items/bim_early-english-books-1641-1700_the-second-part-of-the-i_coke-sir-edward_1642/bim_early-english-books-1641-1700_the-second-part-of-the-i_coke-sir-edward_1642.pdf
+ dir=legal-seeds/bim_early-english-books-1641-1700_the-second-part-of-the-i_coke-sir-edward_1642
+ out=bim_early-english-books-1641-1700_the-second-part-of-the-i_coke-sir-edward_1642.pdf
+ checksum=sha-1=ef39d39e5569eda1a8ab1738bd43fb8c1098fdac
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_a-treatise-of-equity-wi_1793_1/bim_eighteenth-century_a-treatise-of-equity-wi_1793_1.pdf	https://ia601806.us.archive.org/34/items/bim_eighteenth-century_a-treatise-of-equity-wi_1793_1/bim_eighteenth-century_a-treatise-of-equity-wi_1793_1.pdf	https://ia801806.us.archive.org/34/items/bim_eighteenth-century_a-treatise-of-equity-wi_1793_1/bim_eighteenth-century_a-treatise-of-equity-wi_1793_1.pdf
+ dir=legal-seeds/bim_eighteenth-century_a-treatise-of-equity-wi_1793_1
+ out=bim_eighteenth-century_a-treatise-of-equity-wi_1793_1.pdf
+ checksum=sha-1=a950550f4b484fa5b87296404907a923db7b63d7
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_a-treatise-of-equity-wi_1793_2/bim_eighteenth-century_a-treatise-of-equity-wi_1793_2.pdf	https://ia601805.us.archive.org/21/items/bim_eighteenth-century_a-treatise-of-equity-wi_1793_2/bim_eighteenth-century_a-treatise-of-equity-wi_1793_2.pdf	https://ia801805.us.archive.org/21/items/bim_eighteenth-century_a-treatise-of-equity-wi_1793_2/bim_eighteenth-century_a-treatise-of-equity-wi_1793_2.pdf
+ dir=legal-seeds/bim_eighteenth-century_a-treatise-of-equity-wi_1793_2
+ out=bim_eighteenth-century_a-treatise-of-equity-wi_1793_2.pdf
+ checksum=sha-1=7a0839b33ec3439d0bd4de1959a0b72d2eb976da
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_a-treatise-on-the-pleadi_redesdale-john-mitford-_1787/bim_eighteenth-century_a-treatise-on-the-pleadi_redesdale-john-mitford-_1787.pdf	https://ia600505.us.archive.org/21/items/bim_eighteenth-century_a-treatise-on-the-pleadi_redesdale-john-mitford-_1787/bim_eighteenth-century_a-treatise-on-the-pleadi_redesdale-john-mitford-_1787.pdf	https://ia800505.us.archive.org/21/items/bim_eighteenth-century_a-treatise-on-the-pleadi_redesdale-john-mitford-_1787/bim_eighteenth-century_a-treatise-on-the-pleadi_redesdale-john-mitford-_1787.pdf
+ dir=legal-seeds/bim_eighteenth-century_a-treatise-on-the-pleadi_redesdale-john-mitford-_1787
+ out=bim_eighteenth-century_a-treatise-on-the-pleadi_redesdale-john-mitford-_1787.pdf
+ checksum=sha-1=60c69873308ffe0f05c9297beca01a7a963cf952
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1737/bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1737.pdf	https://ia600107.us.archive.org/9/items/bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1737/bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1737.pdf	https://ia800107.us.archive.org/9/items/bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1737/bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1737.pdf
+ dir=legal-seeds/bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1737
+ out=bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1737.pdf
+ checksum=sha-1=8a5d0d9c1b3db797a4d83c758db1a8bdadce9a75
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1775/bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1775.pdf	https://ia600603.us.archive.org/7/items/bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1775/bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1775.pdf	https://ia800603.us.archive.org/7/items/bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1775/bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1775.pdf
+ dir=legal-seeds/bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1775
+ out=bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1775.pdf
+ checksum=sha-1=f8eb4af2f3915c357f4e6d59b3a26a23f62399f5
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_doctor-and-student-or-_saint-german-christophe_1787/bim_eighteenth-century_doctor-and-student-or-_saint-german-christophe_1787.pdf	https://ia600509.us.archive.org/6/items/bim_eighteenth-century_doctor-and-student-or-_saint-german-christophe_1787/bim_eighteenth-century_doctor-and-student-or-_saint-german-christophe_1787.pdf	https://ia800509.us.archive.org/6/items/bim_eighteenth-century_doctor-and-student-or-_saint-german-christophe_1787/bim_eighteenth-century_doctor-and-student-or-_saint-german-christophe_1787.pdf
+ dir=legal-seeds/bim_eighteenth-century_doctor-and-student-or-_saint-german-christophe_1787
+ out=bim_eighteenth-century_doctor-and-student-or-_saint-german-christophe_1787.pdf
+ checksum=sha-1=cb7753d890fae334b0e638ac50ee5d3279720512
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_law-or-a-discourse-the_finch-henry-sir_1759/bim_eighteenth-century_law-or-a-discourse-the_finch-henry-sir_1759.pdf	https://ia600508.us.archive.org/32/items/bim_eighteenth-century_law-or-a-discourse-the_finch-henry-sir_1759/bim_eighteenth-century_law-or-a-discourse-the_finch-henry-sir_1759.pdf	https://ia800508.us.archive.org/32/items/bim_eighteenth-century_law-or-a-discourse-the_finch-henry-sir_1759/bim_eighteenth-century_law-or-a-discourse-the_finch-henry-sir_1759.pdf
+ dir=legal-seeds/bim_eighteenth-century_law-or-a-discourse-the_finch-henry-sir_1759
+ out=bim_eighteenth-century_law-or-a-discourse-the_finch-henry-sir_1759.pdf
+ checksum=sha-1=fb7b1f7c4cd9657bf79314b2e97b0295f56361b3
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_loix-oiviles-dans-leur-_domat-jean_1722/bim_eighteenth-century_loix-oiviles-dans-leur-_domat-jean_1722.pdf	https://ia600800.us.archive.org/26/items/bim_eighteenth-century_loix-oiviles-dans-leur-_domat-jean_1722/bim_eighteenth-century_loix-oiviles-dans-leur-_domat-jean_1722.pdf	https://ia800800.us.archive.org/26/items/bim_eighteenth-century_loix-oiviles-dans-leur-_domat-jean_1722/bim_eighteenth-century_loix-oiviles-dans-leur-_domat-jean_1722.pdf
+ dir=legal-seeds/bim_eighteenth-century_loix-oiviles-dans-leur-_domat-jean_1722
+ out=bim_eighteenth-century_loix-oiviles-dans-leur-_domat-jean_1722.pdf
+ checksum=sha-1=c3f57177fee19e3c12badfe2fdde23870f9e843c
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_of-the-law-of-nature-and_pufendorf-samuel-freihe_1703/bim_eighteenth-century_of-the-law-of-nature-and_pufendorf-samuel-freihe_1703.pdf	https://ia601407.us.archive.org/26/items/bim_eighteenth-century_of-the-law-of-nature-and_pufendorf-samuel-freihe_1703/bim_eighteenth-century_of-the-law-of-nature-and_pufendorf-samuel-freihe_1703.pdf	https://ia801407.us.archive.org/26/items/bim_eighteenth-century_of-the-law-of-nature-and_pufendorf-samuel-freihe_1703/bim_eighteenth-century_of-the-law-of-nature-and_pufendorf-samuel-freihe_1703.pdf
+ dir=legal-seeds/bim_eighteenth-century_of-the-law-of-nature-and_pufendorf-samuel-freihe_1703
+ out=bim_eighteenth-century_of-the-law-of-nature-and_pufendorf-samuel-freihe_1703.pdf
+ checksum=sha-1=1a116bdaa4d5d6172c6da506792b4329a03ef98a
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_reports-of-cases-argued-_great-britain-court-of-_1793_0/bim_eighteenth-century_reports-of-cases-argued-_great-britain-court-of-_1793_0.pdf	https://ia600507.us.archive.org/13/items/bim_eighteenth-century_reports-of-cases-argued-_great-britain-court-of-_1793_0/bim_eighteenth-century_reports-of-cases-argued-_great-britain-court-of-_1793_0.pdf	https://ia800507.us.archive.org/13/items/bim_eighteenth-century_reports-of-cases-argued-_great-britain-court-of-_1793_0/bim_eighteenth-century_reports-of-cases-argued-_great-britain-court-of-_1793_0.pdf
+ dir=legal-seeds/bim_eighteenth-century_reports-of-cases-argued-_great-britain-court-of-_1793_0
+ out=bim_eighteenth-century_reports-of-cases-argued-_great-britain-court-of-_1793_0.pdf
+ checksum=sha-1=f3fed4fa26c82ef777906dc4a494fba13d201277
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_reports-of-cases-argued-_great-britain_1795_2/bim_eighteenth-century_reports-of-cases-argued-_great-britain_1795_2.pdf	https://ia601503.us.archive.org/12/items/bim_eighteenth-century_reports-of-cases-argued-_great-britain_1795_2/bim_eighteenth-century_reports-of-cases-argued-_great-britain_1795_2.pdf	https://ia801503.us.archive.org/12/items/bim_eighteenth-century_reports-of-cases-argued-_great-britain_1795_2/bim_eighteenth-century_reports-of-cases-argued-_great-britain_1795_2.pdf
+ dir=legal-seeds/bim_eighteenth-century_reports-of-cases-argued-_great-britain_1795_2
+ out=bim_eighteenth-century_reports-of-cases-argued-_great-britain_1795_2.pdf
+ checksum=sha-1=895629071248da5330093d1102cbe3202fe2268f
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_the-analysis-of-the-law_hale-sir-matthew_1713/bim_eighteenth-century_the-analysis-of-the-law_hale-sir-matthew_1713.pdf	https://ia600609.us.archive.org/14/items/bim_eighteenth-century_the-analysis-of-the-law_hale-sir-matthew_1713/bim_eighteenth-century_the-analysis-of-the-law_hale-sir-matthew_1713.pdf	https://ia800609.us.archive.org/14/items/bim_eighteenth-century_the-analysis-of-the-law_hale-sir-matthew_1713/bim_eighteenth-century_the-analysis-of-the-law_hale-sir-matthew_1713.pdf
+ dir=legal-seeds/bim_eighteenth-century_the-analysis-of-the-law_hale-sir-matthew_1713
+ out=bim_eighteenth-century_the-analysis-of-the-law_hale-sir-matthew_1713.pdf
+ checksum=sha-1=a31fb5e521d65ebf79e7f3e14211f5e8c0847403
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_the-civil-law-in-its-nat_domat-jean_1737_1/bim_eighteenth-century_the-civil-law-in-its-nat_domat-jean_1737_1.pdf	https://ia600508.us.archive.org/4/items/bim_eighteenth-century_the-civil-law-in-its-nat_domat-jean_1737_1/bim_eighteenth-century_the-civil-law-in-its-nat_domat-jean_1737_1.pdf	https://ia800508.us.archive.org/4/items/bim_eighteenth-century_the-civil-law-in-its-nat_domat-jean_1737_1/bim_eighteenth-century_the-civil-law-in-its-nat_domat-jean_1737_1.pdf
+ dir=legal-seeds/bim_eighteenth-century_the-civil-law-in-its-nat_domat-jean_1737_1
+ out=bim_eighteenth-century_the-civil-law-in-its-nat_domat-jean_1737_1.pdf
+ checksum=sha-1=a98cb07c14d374cffb218824cfb5b864f9afd328
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_the-fourth-part-of-the-i_coke-edward-sir_1797/bim_eighteenth-century_the-fourth-part-of-the-i_coke-edward-sir_1797.pdf	https://ia600104.us.archive.org/33/items/bim_eighteenth-century_the-fourth-part-of-the-i_coke-edward-sir_1797/bim_eighteenth-century_the-fourth-part-of-the-i_coke-edward-sir_1797.pdf	https://ia800104.us.archive.org/33/items/bim_eighteenth-century_the-fourth-part-of-the-i_coke-edward-sir_1797/bim_eighteenth-century_the-fourth-part-of-the-i_coke-edward-sir_1797.pdf
+ dir=legal-seeds/bim_eighteenth-century_the-fourth-part-of-the-i_coke-edward-sir_1797
+ out=bim_eighteenth-century_the-fourth-part-of-the-i_coke-edward-sir_1797.pdf
+ checksum=sha-1=09fdeb1368c229f1d50509a4fae9aa218c8dd302
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_the-history-and-analysis_hale-sir-matthew_1713/bim_eighteenth-century_the-history-and-analysis_hale-sir-matthew_1713.pdf	https://ia601400.us.archive.org/34/items/bim_eighteenth-century_the-history-and-analysis_hale-sir-matthew_1713/bim_eighteenth-century_the-history-and-analysis_hale-sir-matthew_1713.pdf	https://ia801400.us.archive.org/34/items/bim_eighteenth-century_the-history-and-analysis_hale-sir-matthew_1713/bim_eighteenth-century_the-history-and-analysis_hale-sir-matthew_1713.pdf
+ dir=legal-seeds/bim_eighteenth-century_the-history-and-analysis_hale-sir-matthew_1713
+ out=bim_eighteenth-century_the-history-and-analysis_hale-sir-matthew_1713.pdf
+ checksum=sha-1=d9c7d96640fa1437058cf9224e403eb2c488938a
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_the-history-and-antiquit_madox-thomas_1711/bim_eighteenth-century_the-history-and-antiquit_madox-thomas_1711.pdf	https://ia600501.us.archive.org/35/items/bim_eighteenth-century_the-history-and-antiquit_madox-thomas_1711/bim_eighteenth-century_the-history-and-antiquit_madox-thomas_1711.pdf	https://ia800501.us.archive.org/35/items/bim_eighteenth-century_the-history-and-antiquit_madox-thomas_1711/bim_eighteenth-century_the-history-and-antiquit_madox-thomas_1711.pdf
+ dir=legal-seeds/bim_eighteenth-century_the-history-and-antiquit_madox-thomas_1711
+ out=bim_eighteenth-century_the-history-and-antiquit_madox-thomas_1711.pdf
+ checksum=sha-1=7ee34eeb890213b974e8effb4d11523c3bb71c6f
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_the-history-and-practice_gilbert-geoffrey-sir_1758/bim_eighteenth-century_the-history-and-practice_gilbert-geoffrey-sir_1758.pdf	https://ia600509.us.archive.org/15/items/bim_eighteenth-century_the-history-and-practice_gilbert-geoffrey-sir_1758/bim_eighteenth-century_the-history-and-practice_gilbert-geoffrey-sir_1758.pdf	https://ia800509.us.archive.org/15/items/bim_eighteenth-century_the-history-and-practice_gilbert-geoffrey-sir_1758/bim_eighteenth-century_the-history-and-practice_gilbert-geoffrey-sir_1758.pdf
+ dir=legal-seeds/bim_eighteenth-century_the-history-and-practice_gilbert-geoffrey-sir_1758
+ out=bim_eighteenth-century_the-history-and-practice_gilbert-geoffrey-sir_1758.pdf
+ checksum=sha-1=44002be36d13edee6b4e2f18fdb7419c7a40c5ae
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_the-law-of-nature-and-na_pufendorf-samuel-freih_1749/bim_eighteenth-century_the-law-of-nature-and-na_pufendorf-samuel-freih_1749.pdf	https://ia600501.us.archive.org/23/items/bim_eighteenth-century_the-law-of-nature-and-na_pufendorf-samuel-freih_1749/bim_eighteenth-century_the-law-of-nature-and-na_pufendorf-samuel-freih_1749.pdf	https://ia800501.us.archive.org/23/items/bim_eighteenth-century_the-law-of-nature-and-na_pufendorf-samuel-freih_1749/bim_eighteenth-century_the-law-of-nature-and-na_pufendorf-samuel-freih_1749.pdf
+ dir=legal-seeds/bim_eighteenth-century_the-law-of-nature-and-na_pufendorf-samuel-freih_1749
+ out=bim_eighteenth-century_the-law-of-nature-and-na_pufendorf-samuel-freih_1749.pdf
+ checksum=sha-1=5513e1bc86704d32d7885fb42a10325b1838b393
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1730/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1730.pdf	https://ia600500.us.archive.org/12/items/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1730/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1730.pdf	https://ia800500.us.archive.org/12/items/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1730/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1730.pdf
+ dir=legal-seeds/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1730
+ out=bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1730.pdf
+ checksum=sha-1=a792be2660f2376a1e86e657f6f0abb145b779ea
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1794_1/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1794_1.pdf	https://ia600505.us.archive.org/16/items/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1794_1/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1794_1.pdf	https://ia800505.us.archive.org/16/items/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1794_1/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1794_1.pdf
+ dir=legal-seeds/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1794_1
+ out=bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1794_1.pdf
+ checksum=sha-1=ed93f0cc0f2f13732a7a33ce63424d6d923012d0
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony_1755/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony_1755.pdf	https://ia903201.us.archive.org/25/items/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony_1755/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony_1755.pdf	https://ia803201.us.archive.org/25/items/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony_1755/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony_1755.pdf
+ dir=legal-seeds/bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony_1755
+ out=bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony_1755.pdf
+ checksum=sha-1=a7c8732e14bd8cbf39349ccee360bc1b4972fd9a
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_1/bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_1.pdf	https://ia600504.us.archive.org/9/items/bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_1/bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_1.pdf	https://ia800504.us.archive.org/9/items/bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_1/bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_1.pdf
+ dir=legal-seeds/bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_1
+ out=bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_1.pdf
+ checksum=sha-1=11ae40e74bd6e7609ef46b2ff4c5261c0b323e73
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_2/bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_2.pdf	https://ia601503.us.archive.org/28/items/bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_2/bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_2.pdf	https://ia801503.us.archive.org/28/items/bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_2/bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_2.pdf
+ dir=legal-seeds/bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_2
+ out=bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_2.pdf
+ checksum=sha-1=98a8a6d20ba181d30090fa347f040d4ba146e7ca
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bub_gb_ICdEhDE4O_sC/bub_gb_ICdEhDE4O_sC.pdf	https://ia903204.us.archive.org/24/items/bub_gb_ICdEhDE4O_sC/bub_gb_ICdEhDE4O_sC.pdf	https://ia803204.us.archive.org/24/items/bub_gb_ICdEhDE4O_sC/bub_gb_ICdEhDE4O_sC.pdf
+ dir=legal-seeds/bub_gb_ICdEhDE4O_sC
+ out=bub_gb_ICdEhDE4O_sC.pdf
+ checksum=sha-1=20f4853dd267e706ca63f1c275281838f8f9eb63
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bub_gb_XRaiMV3T5osC/bub_gb_XRaiMV3T5osC.pdf	https://ia601903.us.archive.org/23/items/bub_gb_XRaiMV3T5osC/bub_gb_XRaiMV3T5osC.pdf	https://ia801903.us.archive.org/23/items/bub_gb_XRaiMV3T5osC/bub_gb_XRaiMV3T5osC.pdf
+ dir=legal-seeds/bub_gb_XRaiMV3T5osC
+ out=bub_gb_XRaiMV3T5osC.pdf
+ checksum=sha-1=9cfd775687dfe5cfad7425027e7935240ce0b56e
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/bub_gb_bSiPoST0df0C/bub_gb_bSiPoST0df0C_jp2.zip	https://ia600902.us.archive.org/16/items/bub_gb_bSiPoST0df0C/bub_gb_bSiPoST0df0C_jp2.zip	https://ia800902.us.archive.org/16/items/bub_gb_bSiPoST0df0C/bub_gb_bSiPoST0df0C_jp2.zip
+ dir=legal-seeds/bub_gb_bSiPoST0df0C
+ out=bub_gb_bSiPoST0df0C_jp2.zip
+ checksum=sha-1=2d0bab5ff544e39efa54b49b325baa5a1cd6ed16
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/casesarguedadjud01grea/casesarguedadjud01grea.pdf	https://ia600102.us.archive.org/18/items/casesarguedadjud01grea/casesarguedadjud01grea.pdf	https://ia800102.us.archive.org/18/items/casesarguedadjud01grea/casesarguedadjud01grea.pdf
+ dir=legal-seeds/casesarguedadjud01grea
+ out=casesarguedadjud01grea.pdf
+ checksum=sha-1=b727fce6d4d576f7dfa39091b09b279bf8f003d9
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/casesarguedanda01verngoog/casesarguedanda01verngoog.pdf	https://ia600603.us.archive.org/8/items/casesarguedanda01verngoog/casesarguedanda01verngoog.pdf	https://ia800603.us.archive.org/8/items/casesarguedanda01verngoog/casesarguedanda01verngoog.pdf
+ dir=legal-seeds/casesarguedanda01verngoog
+ out=casesarguedanda01verngoog.pdf
+ checksum=sha-1=1eff6663939de4737e9c01ab6f7107c54a566a9b
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/cicerodeofficiis0000walt_m8c4/cicerodeofficiis0000walt_m8c4.pdf	https://ia600104.us.archive.org/32/items/cicerodeofficiis0000walt_m8c4/cicerodeofficiis0000walt_m8c4.pdf	https://ia800104.us.archive.org/32/items/cicerodeofficiis0000walt_m8c4/cicerodeofficiis0000walt_m8c4.pdf
+ dir=legal-seeds/cicerodeofficiis0000walt_m8c4
+ out=cicerodeofficiis0000walt_m8c4.pdf
+ checksum=sha-1=a659b7fb04b43e8c66115c70225190c6a55e5a83
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/civillawinitsna01domagoog/civillawinitsna01domagoog.pdf	https://ia601804.us.archive.org/17/items/civillawinitsna01domagoog/civillawinitsna01domagoog.pdf	https://ia801804.us.archive.org/17/items/civillawinitsna01domagoog/civillawinitsna01domagoog.pdf
+ dir=legal-seeds/civillawinitsna01domagoog
+ out=civillawinitsna01domagoog.pdf
+ checksum=sha-1=86341d1965eff133521d5a63bcb64794a68a156e
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/codeofhammurabi00harp/codeofhammurabi00harp.pdf	https://ia903202.us.archive.org/27/items/codeofhammurabi00harp/codeofhammurabi00harp.pdf	https://ia803202.us.archive.org/27/items/codeofhammurabi00harp/codeofhammurabi00harp.pdf
+ dir=legal-seeds/codeofhammurabi00harp
+ out=codeofhammurabi00harp.pdf
+ checksum=sha-1=9982d10b2cdb89db702e7a69a7b34de5afadbbd1
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/commentariesone14storgoog/commentariesone14storgoog.pdf	https://ia601401.us.archive.org/33/items/commentariesone14storgoog/commentariesone14storgoog.pdf	https://ia801401.us.archive.org/33/items/commentariesone14storgoog/commentariesone14storgoog.pdf
+ dir=legal-seeds/commentariesone14storgoog
+ out=commentariesone14storgoog.pdf
+ checksum=sha-1=4f5a01068e2361d36a287b30f473e9dbf4454cd6
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/commentariesoneq01stor/commentariesoneq01stor.pdf	https://ia903205.us.archive.org/13/items/commentariesoneq01stor/commentariesoneq01stor.pdf	https://ia803205.us.archive.org/13/items/commentariesoneq01stor/commentariesoneq01stor.pdf
+ dir=legal-seeds/commentariesoneq01stor
+ out=commentariesoneq01stor.pdf
+ checksum=sha-1=66adfc0328e0e19479a862876e0b241b4d0a3ad9
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/commentariesoneq01storuoft/commentariesoneq01storuoft.pdf	https://ia601604.us.archive.org/35/items/commentariesoneq01storuoft/commentariesoneq01storuoft.pdf	https://ia801604.us.archive.org/35/items/commentariesoneq01storuoft/commentariesoneq01storuoft.pdf
+ dir=legal-seeds/commentariesoneq01storuoft
+ out=commentariesoneq01storuoft.pdf
+ checksum=sha-1=c0e420658570f7ccba513f8623f8d061f5032886
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/commentariesoneq02stor/commentariesoneq02stor.pdf	https://ia600409.us.archive.org/11/items/commentariesoneq02stor/commentariesoneq02stor.pdf	https://ia800409.us.archive.org/11/items/commentariesoneq02stor/commentariesoneq02stor.pdf
+ dir=legal-seeds/commentariesoneq02stor
+ out=commentariesoneq02stor.pdf
+ checksum=sha-1=583e5366268d3f878f8f449f509ac41a0c59493e
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/commentariesoneq02storuoft/commentariesoneq02storuoft.pdf	https://ia600504.us.archive.org/9/items/commentariesoneq02storuoft/commentariesoneq02storuoft.pdf	https://ia800504.us.archive.org/9/items/commentariesoneq02storuoft/commentariesoneq02storuoft.pdf
+ dir=legal-seeds/commentariesoneq02storuoft
+ out=commentariesoneq02storuoft.pdf
+ checksum=sha-1=8b907e85c014d0eafd2e7cb1604638e7d8e0b0f6
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/commentariesonla01blac/commentariesonla01blac.pdf	https://ia600809.us.archive.org/0/items/commentariesonla01blac/commentariesonla01blac.pdf	https://ia800809.us.archive.org/0/items/commentariesonla01blac/commentariesonla01blac.pdf
+ dir=legal-seeds/commentariesonla01blac
+ out=commentariesonla01blac.pdf
+ checksum=sha-1=755cf7a01535565b414d4b79a868d7a44578d8ef
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/commentariesonla021768blac/commentariesonla021768blac.pdf	https://ia902805.us.archive.org/1/items/commentariesonla021768blac/commentariesonla021768blac.pdf	https://ia802805.us.archive.org/1/items/commentariesonla021768blac/commentariesonla021768blac.pdf
+ dir=legal-seeds/commentariesonla021768blac
+ out=commentariesonla021768blac.pdf
+ checksum=sha-1=557b95d36b4efea58a040bb96d2eff76c0e1d81a
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/commentariesonla03blac/commentariesonla03blac.pdf	https://ia600705.us.archive.org/8/items/commentariesonla03blac/commentariesonla03blac.pdf	https://ia800705.us.archive.org/8/items/commentariesonla03blac/commentariesonla03blac.pdf
+ dir=legal-seeds/commentariesonla03blac
+ out=commentariesonla03blac.pdf
+ checksum=sha-1=4ac5bcccaef8922d216911488999cf2e0a4853fa
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/commentariesonla04blac/commentariesonla04blac.pdf	https://ia601600.us.archive.org/24/items/commentariesonla04blac/commentariesonla04blac.pdf	https://ia801600.us.archive.org/24/items/commentariesonla04blac/commentariesonla04blac.pdf
+ dir=legal-seeds/commentariesonla04blac
+ out=commentariesonla04blac.pdf
+ checksum=sha-1=e93cae82daa2315853bc672b374473d29705f2c9
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/commentjurispru02storuoft/commentjurispru02storuoft.pdf	https://ia601507.us.archive.org/5/items/commentjurispru02storuoft/commentjurispru02storuoft.pdf	https://ia801507.us.archive.org/5/items/commentjurispru02storuoft/commentjurispru02storuoft.pdf
+ dir=legal-seeds/commentjurispru02storuoft
+ out=commentjurispru02storuoft.pdf
+ checksum=sha-1=573f850f9fd8008d9991ab2bcb9af0673722dae4
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/consuetudovellex00maly/consuetudovellex00maly.pdf	https://ia601606.us.archive.org/12/items/consuetudovellex00maly/consuetudovellex00maly.pdf	https://ia801606.us.archive.org/12/items/consuetudovellex00maly/consuetudovellex00maly.pdf
+ dir=legal-seeds/consuetudovellex00maly
+ out=consuetudovellex00maly.pdf
+ checksum=sha-1=f9b857b8ed6af0073d05f6128573322bdaf8b17a
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/corpusiuriscivi00justgoog/corpusiuriscivi00justgoog.pdf	https://ia601602.us.archive.org/34/items/corpusiuriscivi00justgoog/corpusiuriscivi00justgoog.pdf	https://ia801602.us.archive.org/34/items/corpusiuriscivi00justgoog/corpusiuriscivi00justgoog.pdf
+ dir=legal-seeds/corpusiuriscivi00justgoog
+ out=corpusiuriscivi00justgoog.pdf
+ checksum=sha-1=fc687ff6cd22b699418a75b37830223511479a07
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/corpusiuriscivi00mommgoog/corpusiuriscivi00mommgoog.pdf	https://ia601804.us.archive.org/21/items/corpusiuriscivi00mommgoog/corpusiuriscivi00mommgoog.pdf	https://ia801804.us.archive.org/21/items/corpusiuriscivi00mommgoog/corpusiuriscivi00mommgoog.pdf
+ dir=legal-seeds/corpusiuriscivi00mommgoog
+ out=corpusiuriscivi00mommgoog.pdf
+ checksum=sha-1=6593be7ea233db3a4ac42655f4f6f6524ee729b4
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/corpusjuriscanon00richuoft/corpusjuriscanon00richuoft.pdf	https://ia601608.us.archive.org/7/items/corpusjuriscanon00richuoft/corpusjuriscanon00richuoft.pdf	https://ia801608.us.archive.org/7/items/corpusjuriscanon00richuoft/corpusjuriscanon00richuoft.pdf
+ dir=legal-seeds/corpusjuriscanon00richuoft
+ out=corpusjuriscanon00richuoft.pdf
+ checksum=sha-1=fd0dbae0150cddc5e9f49565f66b0c325029d780
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/corpusjuriscanon01rich/corpusjuriscanon01rich.pdf	https://ia600805.us.archive.org/23/items/corpusjuriscanon01rich/corpusjuriscanon01rich.pdf	https://ia800805.us.archive.org/23/items/corpusjuriscanon01rich/corpusjuriscanon01rich.pdf
+ dir=legal-seeds/corpusjuriscanon01rich
+ out=corpusjuriscanon01rich.pdf
+ checksum=sha-1=04e448cc22ad39f15a761b2f97e2cc9e5fb2a33b
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/cu31924017848122/cu31924017848122.pdf	https://ia600506.us.archive.org/30/items/cu31924017848122/cu31924017848122.pdf	https://ia800506.us.archive.org/30/items/cu31924017848122/cu31924017848122.pdf
+ dir=legal-seeds/cu31924017848122
+ out=cu31924017848122.pdf
+ checksum=sha-1=b6a28e6a99bd0c057e9fe9422f7eef3370936e14
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/cu31924018821284/cu31924018821284.pdf	https://ia903109.us.archive.org/22/items/cu31924018821284/cu31924018821284.pdf	https://ia803109.us.archive.org/22/items/cu31924018821284/cu31924018821284.pdf
+ dir=legal-seeds/cu31924018821284
+ out=cu31924018821284.pdf
+ checksum=sha-1=200ef69bb6ca87c29fafd64875ca7a8fa15573b5
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/cu31924018821292/cu31924018821292.pdf	https://ia903109.us.archive.org/26/items/cu31924018821292/cu31924018821292.pdf	https://ia803109.us.archive.org/26/items/cu31924018821292/cu31924018821292.pdf
+ dir=legal-seeds/cu31924018821292
+ out=cu31924018821292.pdf
+ checksum=sha-1=0a11e050ddc50121a59a9d59f536aa2a0efd4ba0
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/cu31924018821300/cu31924018821300.pdf	https://ia601806.us.archive.org/4/items/cu31924018821300/cu31924018821300.pdf	https://ia801806.us.archive.org/4/items/cu31924018821300/cu31924018821300.pdf
+ dir=legal-seeds/cu31924018821300
+ out=cu31924018821300.pdf
+ checksum=sha-1=5aaec8d19725c3725520a031a3d51c9c4422af9d
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/cu31924020198234/cu31924020198234.pdf	https://ia601907.us.archive.org/2/items/cu31924020198234/cu31924020198234.pdf	https://ia801907.us.archive.org/2/items/cu31924020198234/cu31924020198234.pdf
+ dir=legal-seeds/cu31924020198234
+ out=cu31924020198234.pdf
+ checksum=sha-1=64d6fb46a4753797018c3c2ad85f3898cbdeab21
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/cu31924020198242/cu31924020198242.pdf	https://ia601405.us.archive.org/29/items/cu31924020198242/cu31924020198242.pdf	https://ia801405.us.archive.org/29/items/cu31924020198242/cu31924020198242.pdf
+ dir=legal-seeds/cu31924020198242
+ out=cu31924020198242.pdf
+ checksum=sha-1=f65fd0871381e9d2874b024bf49fc0f36802dc34
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/cu31924021197573/cu31924021197573.pdf	https://ia903205.us.archive.org/17/items/cu31924021197573/cu31924021197573.pdf	https://ia803205.us.archive.org/17/items/cu31924021197573/cu31924021197573.pdf
+ dir=legal-seeds/cu31924021197573
+ out=cu31924021197573.pdf
+ checksum=sha-1=ab4f458c2fd1646f3abfb00f27485fc78662cf76
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/cu31924021661693/cu31924021661693.pdf	https://ia600705.us.archive.org/31/items/cu31924021661693/cu31924021661693.pdf	https://ia800705.us.archive.org/31/items/cu31924021661693/cu31924021661693.pdf
+ dir=legal-seeds/cu31924021661693
+ out=cu31924021661693.pdf
+ checksum=sha-1=147d8a3ab343a13e912d1adbc943dca585206610
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/cu31924021661701/cu31924021661701.pdf	https://ia600802.us.archive.org/25/items/cu31924021661701/cu31924021661701.pdf	https://ia800802.us.archive.org/25/items/cu31924021661701/cu31924021661701.pdf
+ dir=legal-seeds/cu31924021661701
+ out=cu31924021661701.pdf
+ checksum=sha-1=7edd5320916b9ba96e930b82aa37aef1e336e28c
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/cu31924022604734/cu31924022604734.pdf	https://ia600605.us.archive.org/29/items/cu31924022604734/cu31924022604734.pdf	https://ia800605.us.archive.org/29/items/cu31924022604734/cu31924022604734.pdf
+ dir=legal-seeds/cu31924022604734
+ out=cu31924022604734.pdf
+ checksum=sha-1=7a861141c62daa1ac0af5b95445f1770968ed844
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/cu31924030493153/cu31924030493153.pdf	https://ia601801.us.archive.org/24/items/cu31924030493153/cu31924030493153.pdf	https://ia801801.us.archive.org/24/items/cu31924030493153/cu31924030493153.pdf
+ dir=legal-seeds/cu31924030493153
+ out=cu31924030493153.pdf
+ checksum=sha-1=043bb2d1838e0740e0c7d8c3cc07eeffb045a242
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/cu31924084259872/cu31924084259872.pdf	https://ia600503.us.archive.org/2/items/cu31924084259872/cu31924084259872.pdf	https://ia800503.us.archive.org/2/items/cu31924084259872/cu31924084259872.pdf
+ dir=legal-seeds/cu31924084259872
+ out=cu31924084259872.pdf
+ checksum=sha-1=bc5615d703574f087075bb2bdca780113112be3a
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/cu31924088299213/cu31924088299213.pdf	https://ia601605.us.archive.org/12/items/cu31924088299213/cu31924088299213.pdf	https://ia801605.us.archive.org/12/items/cu31924088299213/cu31924088299213.pdf
+ dir=legal-seeds/cu31924088299213
+ out=cu31924088299213.pdf
+ checksum=sha-1=e6d936fb661320d7312c96b3986f5113bf7ac7d3
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/daniellchancery01dani/daniellchancery01dani.pdf	https://ia600703.us.archive.org/9/items/daniellchancery01dani/daniellchancery01dani.pdf	https://ia800703.us.archive.org/9/items/daniellchancery01dani/daniellchancery01dani.pdf
+ dir=legal-seeds/daniellchancery01dani
+ out=daniellchancery01dani.pdf
+ checksum=sha-1=53ab11874945824329c4424ca743430921b97bd1
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/delaudibusleguma00fort_0/delaudibusleguma00fort_0.pdf	https://ia600605.us.archive.org/13/items/delaudibusleguma00fort_0/delaudibusleguma00fort_0.pdf	https://ia800605.us.archive.org/13/items/delaudibusleguma00fort_0/delaudibusleguma00fort_0.pdf
+ dir=legal-seeds/delaudibusleguma00fort_0
+ out=delaudibusleguma00fort_0.pdf
+ checksum=sha-1=585b27b0a802abaa67f9d3af448e064cd9b83c13
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/delaudibusleguma00fortuoft/delaudibusleguma00fortuoft.pdf	https://ia600909.us.archive.org/26/items/delaudibusleguma00fortuoft/delaudibusleguma00fortuoft.pdf	https://ia800909.us.archive.org/26/items/delaudibusleguma00fortuoft/delaudibusleguma00fortuoft.pdf
+ dir=legal-seeds/delaudibusleguma00fortuoft
+ out=delaudibusleguma00fortuoft.pdf
+ checksum=sha-1=3100120a47f6735934260271f961cdf2603daf0a
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/derepublicadeleg0000cice_k7o1/derepublicadeleg0000cice_k7o1.pdf	https://ia600601.us.archive.org/23/items/derepublicadeleg0000cice_k7o1/derepublicadeleg0000cice_k7o1.pdf	https://ia800601.us.archive.org/23/items/derepublicadeleg0000cice_k7o1/derepublicadeleg0000cice_k7o1.pdf
+ dir=legal-seeds/derepublicadeleg0000cice_k7o1
+ out=derepublicadeleg0000cice_k7o1.pdf
+ checksum=sha-1=ed5446e2d8a1da46c505698d8484472c05f5692f
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/digestofjustinia01monruoft/digestofjustinia01monruoft.pdf	https://ia601405.us.archive.org/25/items/digestofjustinia01monruoft/digestofjustinia01monruoft.pdf	https://ia801405.us.archive.org/25/items/digestofjustinia01monruoft/digestofjustinia01monruoft.pdf
+ dir=legal-seeds/digestofjustinia01monruoft
+ out=digestofjustinia01monruoft.pdf
+ checksum=sha-1=31f52426c603083c60780d25643078834b2cbc97
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/doctorstudentord00sainuoft/doctorstudentord00sainuoft.pdf	https://ia600702.us.archive.org/20/items/doctorstudentord00sainuoft/doctorstudentord00sainuoft.pdf	https://ia800702.us.archive.org/20/items/doctorstudentord00sainuoft/doctorstudentord00sainuoft.pdf
+ dir=legal-seeds/doctorstudentord00sainuoft
+ out=doctorstudentord00sainuoft.pdf
+ checksum=sha-1=170fd397c92ca2061286110469633f5aa0b7b3a1
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/elliotsdebates0001unse/elliotsdebates0001unse.pdf	https://ia600105.us.archive.org/25/items/elliotsdebates0001unse/elliotsdebates0001unse.pdf	https://ia800105.us.archive.org/25/items/elliotsdebates0001unse/elliotsdebates0001unse.pdf
+ dir=legal-seeds/elliotsdebates0001unse
+ out=elliotsdebates0001unse.pdf
+ checksum=sha-1=6e1537dd944604826947023fd3e9ea25e5409f1e
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/englishreports21rent/englishreports21rent.pdf	https://ia600505.us.archive.org/17/items/englishreports21rent/englishreports21rent.pdf	https://ia800505.us.archive.org/17/items/englishreports21rent/englishreports21rent.pdf
+ dir=legal-seeds/englishreports21rent
+ out=englishreports21rent.pdf
+ checksum=sha-1=e14e18449a1603b74d691397fc9d715a5832b617
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/englishreports43rent/englishreports43rent.pdf	https://ia600801.us.archive.org/28/items/englishreports43rent/englishreports43rent.pdf	https://ia800801.us.archive.org/28/items/englishreports43rent/englishreports43rent.pdf
+ dir=legal-seeds/englishreports43rent
+ out=englishreports43rent.pdf
+ checksum=sha-1=5c1c8381986e76f1252d120dee507fa3492b96f9
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/englishreportsv03unkngoog/englishreportsv03unkngoog.pdf	https://ia600100.us.archive.org/18/items/englishreportsv03unkngoog/englishreportsv03unkngoog.pdf	https://ia800100.us.archive.org/18/items/englishreportsv03unkngoog/englishreportsv03unkngoog.pdf
+ dir=legal-seeds/englishreportsv03unkngoog
+ out=englishreportsv03unkngoog.pdf
+ checksum=sha-1=ca18b00d4acf72c4c6dbe261f76d1a57e4ebaa0c
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/equityjurisprude01pome/equityjurisprude01pome.pdf	https://ia600402.us.archive.org/15/items/equityjurisprude01pome/equityjurisprude01pome.pdf	https://ia800402.us.archive.org/15/items/equityjurisprude01pome/equityjurisprude01pome.pdf
+ dir=legal-seeds/equityjurisprude01pome
+ out=equityjurisprude01pome.pdf
+ checksum=sha-1=89440b1c33f54f0344e16bf30f5516a0a211ba3d
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/equityjurisprude02pome/equityjurisprude02pome.pdf	https://ia902803.us.archive.org/21/items/equityjurisprude02pome/equityjurisprude02pome.pdf	https://ia802803.us.archive.org/21/items/equityjurisprude02pome/equityjurisprude02pome.pdf
+ dir=legal-seeds/equityjurisprude02pome
+ out=equityjurisprude02pome.pdf
+ checksum=sha-1=35a675a20e6a43400a5781b4341d26b86083c4ad
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/equityjurisprude03pome/equityjurisprude03pome.pdf	https://ia601609.us.archive.org/34/items/equityjurisprude03pome/equityjurisprude03pome.pdf	https://ia801609.us.archive.org/34/items/equityjurisprude03pome/equityjurisprude03pome.pdf
+ dir=legal-seeds/equityjurisprude03pome
+ out=equityjurisprude03pome.pdf
+ checksum=sha-1=a7ebd9836bd0c76b14780a825877a0cce1dbe782
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/equityjurisprude05pome/equityjurisprude05pome.pdf	https://ia903105.us.archive.org/4/items/equityjurisprude05pome/equityjurisprude05pome.pdf	https://ia803105.us.archive.org/4/items/equityjurisprude05pome/equityjurisprude05pome.pdf
+ dir=legal-seeds/equityjurisprude05pome
+ out=equityjurisprude05pome.pdf
+ checksum=sha-1=5863e6313a6510bbf5380e17ca05c44b5cdb0a6c
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/federalstatecons06thor/federalstatecons06thor.pdf	https://ia600707.us.archive.org/33/items/federalstatecons06thor/federalstatecons06thor.pdf	https://ia800707.us.archive.org/33/items/federalstatecons06thor/federalstatecons06thor.pdf
+ dir=legal-seeds/federalstatecons06thor
+ out=federalstatecons06thor.pdf
+ checksum=sha-1=8abb3a35aeeaa3efda2ad2b699d04707567d325a
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/firstpartofinsti011628coke/firstpartofinsti011628coke.pdf	https://ia600606.us.archive.org/16/items/firstpartofinsti011628coke/firstpartofinsti011628coke.pdf	https://ia800606.us.archive.org/16/items/firstpartofinsti011628coke/firstpartofinsti011628coke.pdf
+ dir=legal-seeds/firstpartofinsti011628coke
+ out=firstpartofinsti011628coke.pdf
+ checksum=sha-1=f91d8b3ed1c6684ec2be07cc9f6ad0036f2d0166
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/fontesiurisroma03brungoog/fontesiurisroma03brungoog.pdf	https://ia601602.us.archive.org/10/items/fontesiurisroma03brungoog/fontesiurisroma03brungoog.pdf	https://ia801602.us.archive.org/10/items/fontesiurisroma03brungoog/fontesiurisroma03brungoog.pdf
+ dir=legal-seeds/fontesiurisroma03brungoog
+ out=fontesiurisroma03brungoog.pdf
+ checksum=sha-1=e4d9c45d6d77a9f6271883cd6e0af4de5b1f6d6e
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/fourthpartinsti00cokegoog/fourthpartinsti00cokegoog.pdf	https://ia600802.us.archive.org/11/items/fourthpartinsti00cokegoog/fourthpartinsti00cokegoog.pdf	https://ia800802.us.archive.org/11/items/fourthpartinsti00cokegoog/fourthpartinsti00cokegoog.pdf
+ dir=legal-seeds/fourthpartinsti00cokegoog
+ out=fourthpartinsti00cokegoog.pdf
+ checksum=sha-1=8bbd15c943a1a83eeeaf6b778e33a56cf7226138
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/fourthpartofinst04coke/fourthpartofinst04coke.pdf	https://ia902806.us.archive.org/12/items/fourthpartofinst04coke/fourthpartofinst04coke.pdf	https://ia802806.us.archive.org/12/items/fourthpartofinst04coke/fourthpartofinst04coke.pdf
+ dir=legal-seeds/fourthpartofinst04coke
+ out=fourthpartofinst04coke.pdf
+ checksum=sha-1=413bc95aedfdffa380062289382726e53aa30a54
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/franciscidevicto0000vito/franciscidevicto0000vito.pdf	https://ia601601.us.archive.org/9/items/franciscidevicto0000vito/franciscidevicto0000vito.pdf	https://ia801601.us.archive.org/9/items/franciscidevicto0000vito/franciscidevicto0000vito.pdf
+ dir=legal-seeds/franciscidevicto0000vito
+ out=franciscidevicto0000vito.pdf
+ checksum=sha-1=20584beac86220975433cc4e781660babb910bff
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/governanceofengl00fortuoft/governanceofengl00fortuoft.pdf	https://ia600408.us.archive.org/21/items/governanceofengl00fortuoft/governanceofengl00fortuoft.pdf	https://ia800408.us.archive.org/21/items/governanceofengl00fortuoft/governanceofengl00fortuoft.pdf
+ dir=legal-seeds/governanceofengl00fortuoft
+ out=governanceofengl00fortuoft.pdf
+ checksum=sha-1=b4067450c4e1fe2c89272b572b09f1ea34225cbf
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/halehistoryanalysiscommonlaw/halehistoryanalysiscommonlaw.pdf	https://ia601605.us.archive.org/7/items/halehistoryanalysiscommonlaw/halehistoryanalysiscommonlaw.pdf	https://ia801605.us.archive.org/7/items/halehistoryanalysiscommonlaw/halehistoryanalysiscommonlaw.pdf
+ dir=legal-seeds/halehistoryanalysiscommonlaw
+ out=halehistoryanalysiscommonlaw.pdf
+ checksum=sha-1=fb3b1fb0ba54d4e5eab4b9207b5f9b79715393bc
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/henricidebractondelegi1/henricidebractondelegi1.pdf	https://ia600805.us.archive.org/19/items/henricidebractondelegi1/henricidebractondelegi1.pdf	https://ia800805.us.archive.org/19/items/henricidebractondelegi1/henricidebractondelegi1.pdf
+ dir=legal-seeds/henricidebractondelegi1
+ out=henricidebractondelegi1.pdf
+ checksum=sha-1=710299a6df37cee19a1cbb3d3628e14cd8c17833
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/henricidebractondelegi2/henricidebractondelegi2.pdf	https://ia600508.us.archive.org/0/items/henricidebractondelegi2/henricidebractondelegi2.pdf	https://ia800508.us.archive.org/0/items/henricidebractondelegi2/henricidebractondelegi2.pdf
+ dir=legal-seeds/henricidebractondelegi2
+ out=henricidebractondelegi2.pdf
+ checksum=sha-1=522b2232ea4aa337b314c8b60fbdcad5ff317f53
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/henricidebractondelegi3/henricidebractondelegi3.pdf	https://ia601807.us.archive.org/7/items/henricidebractondelegi3/henricidebractondelegi3.pdf	https://ia801807.us.archive.org/7/items/henricidebractondelegi3/henricidebractondelegi3.pdf
+ dir=legal-seeds/henricidebractondelegi3
+ out=henricidebractondelegi3.pdf
+ checksum=sha-1=3ae0551a911c8515762ecb239c9390bbd0b4282a
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/henricidebractondelegi4/henricidebractondelegi4.pdf	https://ia601603.us.archive.org/10/items/henricidebractondelegi4/henricidebractondelegi4.pdf	https://ia801603.us.archive.org/10/items/henricidebractondelegi4/henricidebractondelegi4.pdf
+ dir=legal-seeds/henricidebractondelegi4
+ out=henricidebractondelegi4.pdf
+ checksum=sha-1=de8ae0d4b817a0a170da535c251f19437367be1c
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/henricidebractondelegi5/henricidebractondelegi5.pdf	https://ia902808.us.archive.org/29/items/henricidebractondelegi5/henricidebractondelegi5.pdf	https://ia802808.us.archive.org/29/items/henricidebractondelegi5/henricidebractondelegi5.pdf
+ dir=legal-seeds/henricidebractondelegi5
+ out=henricidebractondelegi5.pdf
+ checksum=sha-1=24f843d0cd02f47dd3e1a4cde7810fc91886089b
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/henricidebractondelegi6/henricidebractondelegi6.pdf	https://ia601509.us.archive.org/9/items/henricidebractondelegi6/henricidebractondelegi6.pdf	https://ia801509.us.archive.org/9/items/henricidebractondelegi6/henricidebractondelegi6.pdf
+ dir=legal-seeds/henricidebractondelegi6
+ out=henricidebractondelegi6.pdf
+ checksum=sha-1=c7e79f5f60978f0a76ec6cb6d6e7dcdb6c7b301d
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/historyantiquiti01mado/historyantiquiti01mado.pdf	https://ia601408.us.archive.org/19/items/historyantiquiti01mado/historyantiquiti01mado.pdf	https://ia801408.us.archive.org/19/items/historyantiquiti01mado/historyantiquiti01mado.pdf
+ dir=legal-seeds/historyantiquiti01mado
+ out=historyantiquiti01mado.pdf
+ checksum=sha-1=0749cd4d0ac2c9dee55baed2127ccf87fc92baae
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/historyantiquiti02mado/historyantiquiti02mado.pdf	https://ia601608.us.archive.org/18/items/historyantiquiti02mado/historyantiquiti02mado.pdf	https://ia801608.us.archive.org/18/items/historyantiquiti02mado/historyantiquiti02mado.pdf
+ dir=legal-seeds/historyantiquiti02mado
+ out=historyantiquiti02mado.pdf
+ checksum=sha-1=ccb592d300280d924df0395df34189a2cdcea324
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/historypracticeo00gilb/historypracticeo00gilb.pdf	https://ia601509.us.archive.org/29/items/historypracticeo00gilb/historypracticeo00gilb.pdf	https://ia801509.us.archive.org/29/items/historypracticeo00gilb/historypracticeo00gilb.pdf
+ dir=legal-seeds/historypracticeo00gilb
+ out=historypracticeo00gilb.pdf
+ checksum=sha-1=515d1ea52fa9ab3dac5a96794516c07e43a0a9ce
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/in.ernet.dli.2015.221849/2015.221849.Commentaries-On.pdf	https://ia601500.us.archive.org/30/items/in.ernet.dli.2015.221849/2015.221849.Commentaries-On.pdf	https://ia801500.us.archive.org/30/items/in.ernet.dli.2015.221849/2015.221849.Commentaries-On.pdf
+ dir=legal-seeds/in.ernet.dli.2015.221849
+ out=2015.221849.Commentaries-On.pdf
+ checksum=sha-1=b70ec1accba205dc0ac94a8f6baeb24d31a43ffc
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/in.ernet.dli.2015.23572/2015.23572.Treatise-Of-Equity--Vol-2.pdf	https://ia601501.us.archive.org/27/items/in.ernet.dli.2015.23572/2015.23572.Treatise-Of-Equity--Vol-2.pdf	https://ia801501.us.archive.org/27/items/in.ernet.dli.2015.23572/2015.23572.Treatise-Of-Equity--Vol-2.pdf
+ dir=legal-seeds/in.ernet.dli.2015.23572
+ out=2015.23572.Treatise-Of-Equity--Vol-2.pdf
+ checksum=sha-1=8013b21c6117e19da6f4d498a0a485e9fcb451c5
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/in.ernet.dli.2015.44670/2015.44670.Treatise-Of-Equity--Vol-1.pdf	https://ia600800.us.archive.org/14/items/in.ernet.dli.2015.44670/2015.44670.Treatise-Of-Equity--Vol-1.pdf	https://ia800800.us.archive.org/14/items/in.ernet.dli.2015.44670/2015.44670.Treatise-Of-Equity--Vol-1.pdf
+ dir=legal-seeds/in.ernet.dli.2015.44670
+ out=2015.44670.Treatise-Of-Equity--Vol-1.pdf
+ checksum=sha-1=fdf05abc53c3f9cec34fae85ca867bb736c39305
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/in.ernet.dli.2015.501605/2015.501605.Commentaries-on.pdf	https://ia601506.us.archive.org/28/items/in.ernet.dli.2015.501605/2015.501605.Commentaries-on.pdf	https://ia801506.us.archive.org/28/items/in.ernet.dli.2015.501605/2015.501605.Commentaries-on.pdf
+ dir=legal-seeds/in.ernet.dli.2015.501605
+ out=2015.501605.Commentaries-on.pdf
+ checksum=sha-1=1c17598abf770ab63156a4dd915b27165a965ae5
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/in.ernet.dli.2015.501606/2015.501606.Commentaries-on.pdf	https://ia601404.us.archive.org/9/items/in.ernet.dli.2015.501606/2015.501606.Commentaries-on.pdf	https://ia801404.us.archive.org/9/items/in.ernet.dli.2015.501606/2015.501606.Commentaries-on.pdf
+ dir=legal-seeds/in.ernet.dli.2015.501606
+ out=2015.501606.Commentaries-on.pdf
+ checksum=sha-1=116eaebea0bc3d2a75957d75ad197092b02706ce
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/in.ernet.dli.2015.548575/2015.548575.Reports-Of.pdf	https://ia601503.us.archive.org/8/items/in.ernet.dli.2015.548575/2015.548575.Reports-Of.pdf	https://ia801503.us.archive.org/8/items/in.ernet.dli.2015.548575/2015.548575.Reports-Of.pdf
+ dir=legal-seeds/in.ernet.dli.2015.548575
+ out=2015.548575.Reports-Of.pdf
+ checksum=sha-1=be6e636855f9ceae50990990d33694ea9836aac3
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/in.ernet.dli.2015.550863/2015.550863.Reports-Of.pdf	https://ia600905.us.archive.org/13/items/in.ernet.dli.2015.550863/2015.550863.Reports-Of.pdf	https://ia800905.us.archive.org/13/items/in.ernet.dli.2015.550863/2015.550863.Reports-Of.pdf
+ dir=legal-seeds/in.ernet.dli.2015.550863
+ out=2015.550863.Reports-Of.pdf
+ checksum=sha-1=3f053f5abca32761756f35cf389fc06dd16913f0
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/india.history.resource.112231/112231.pdf	https://ia903103.us.archive.org/21/items/india.history.resource.112231/112231.pdf	https://ia803103.us.archive.org/21/items/india.history.resource.112231/112231.pdf
+ dir=legal-seeds/india.history.resource.112231
+ out=112231.pdf
+ checksum=sha-1=743c6bf2170b6153950a6c9e548e8ef3eda4bc41
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/india.history.resource.73179/73179.pdf	https://ia600508.us.archive.org/0/items/india.history.resource.73179/73179.pdf	https://ia800508.us.archive.org/0/items/india.history.resource.73179/73179.pdf
+ dir=legal-seeds/india.history.resource.73179
+ out=73179.pdf
+ checksum=sha-1=6c77bf164e0946582c6c9f1755dfb1b5ab92c9fa
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/journalofconvent00tennrich/journalofconvent00tennrich.pdf	https://ia601605.us.archive.org/7/items/journalofconvent00tennrich/journalofconvent00tennrich.pdf	https://ia801605.us.archive.org/7/items/journalofconvent00tennrich/journalofconvent00tennrich.pdf
+ dir=legal-seeds/journalofconvent00tennrich
+ out=journalofconvent00tennrich.pdf
+ checksum=sha-1=26ba861649c57bd56b27d2947ec6fb6be7688899
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/journalofproceed00tennrich/journalofproceed00tennrich.pdf	https://ia600801.us.archive.org/12/items/journalofproceed00tennrich/journalofproceed00tennrich.pdf	https://ia800801.us.archive.org/12/items/journalofproceed00tennrich/journalofproceed00tennrich.pdf
+ dir=legal-seeds/journalofproceed00tennrich
+ out=journalofproceed00tennrich.pdf
+ checksum=sha-1=912a4a8a356e469026cb5ce567f6bf3616351bab
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/journalsofcontin01unit/journalsofcontin01unit.pdf	https://ia902900.us.archive.org/35/items/journalsofcontin01unit/journalsofcontin01unit.pdf	https://ia802900.us.archive.org/35/items/journalsofcontin01unit/journalsofcontin01unit.pdf
+ dir=legal-seeds/journalsofcontin01unit
+ out=journalsofcontin01unit.pdf
+ checksum=sha-1=0403836a7d04c0144f608cd2cae81afe0377889f
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/lawnationsorpri00chitgoog/lawnationsorpri00chitgoog.pdf	https://ia601502.us.archive.org/22/items/lawnationsorpri00chitgoog/lawnationsorpri00chitgoog.pdf	https://ia801502.us.archive.org/22/items/lawnationsorpri00chitgoog/lawnationsorpri00chitgoog.pdf
+ dir=legal-seeds/lawnationsorpri00chitgoog
+ out=lawnationsorpri00chitgoog.pdf
+ checksum=sha-1=2fd3381f6b94ea9601db6ca11ec3f6ff22082180
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/lawofnationsorpr0003edev/lawofnationsorpr0003edev.pdf	https://ia601408.us.archive.org/10/items/lawofnationsorpr0003edev/lawofnationsorpr0003edev.pdf	https://ia801408.us.archive.org/10/items/lawofnationsorpr0003edev/lawofnationsorpr0003edev.pdf
+ dir=legal-seeds/lawofnationsorpr0003edev
+ out=lawofnationsorpr0003edev.pdf
+ checksum=sha-1=c3c71e5a03676c438c69f84cb956c70d30df40bc
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/lawofnationsorpr00vatt/lawofnationsorpr00vatt.pdf	https://ia600904.us.archive.org/20/items/lawofnationsorpr00vatt/lawofnationsorpr00vatt.pdf	https://ia800904.us.archive.org/20/items/lawofnationsorpr00vatt/lawofnationsorpr00vatt.pdf
+ dir=legal-seeds/lawofnationsorpr00vatt
+ out=lawofnationsorpr00vatt.pdf
+ checksum=sha-1=4777f6af5fed09c4d10b4b39e6842c680f7bced3
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/lawofwarpeacedej0000grot/lawofwarpeacedej0000grot.pdf	https://ia601407.us.archive.org/32/items/lawofwarpeacedej0000grot/lawofwarpeacedej0000grot.pdf	https://ia801407.us.archive.org/32/items/lawofwarpeacedej0000grot/lawofwarpeacedej0000grot.pdf
+ dir=legal-seeds/lawofwarpeacedej0000grot
+ out=lawofwarpeacedej0000grot.pdf
+ checksum=sha-1=99e5808065a2a9bedf170df65d554e9eaf871c9d
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/lawsofengland02blacuoft/lawsofengland02blacuoft.pdf	https://ia601406.us.archive.org/14/items/lawsofengland02blacuoft/lawsofengland02blacuoft.pdf	https://ia801406.us.archive.org/14/items/lawsofengland02blacuoft/lawsofengland02blacuoft.pdf
+ dir=legal-seeds/lawsofengland02blacuoft
+ out=lawsofengland02blacuoft.pdf
+ checksum=sha-1=931f6f2272fa8a30b5dfeecfb6c42483e01fb1d3
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/lawsofenglandc01blacuoft/lawsofenglandc01blacuoft.pdf	https://ia600409.us.archive.org/11/items/lawsofenglandc01blacuoft/lawsofenglandc01blacuoft.pdf	https://ia800409.us.archive.org/11/items/lawsofenglandc01blacuoft/lawsofenglandc01blacuoft.pdf
+ dir=legal-seeds/lawsofenglandc01blacuoft
+ out=lawsofenglandc01blacuoft.pdf
+ checksum=sha-1=2fd86e491e5cff4a0c34496ba8f3f8e1296cd68f
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/lawsofenglandc04blacuoft/lawsofenglandc04blacuoft.pdf	https://ia902807.us.archive.org/12/items/lawsofenglandc04blacuoft/lawsofenglandc04blacuoft.pdf	https://ia802807.us.archive.org/12/items/lawsofenglandc04blacuoft/lawsofenglandc04blacuoft.pdf
+ dir=legal-seeds/lawsofenglandc04blacuoft
+ out=lawsofenglandc04blacuoft.pdf
+ checksum=sha-1=e0afceed1ee4341a93ebb99514d33af9d99386ac
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/lawsofmanu00manuuoft/lawsofmanu00manuuoft.pdf	https://ia600509.us.archive.org/1/items/lawsofmanu00manuuoft/lawsofmanu00manuuoft.pdf	https://ia800509.us.archive.org/1/items/lawsofmanu00manuuoft/lawsofmanu00manuuoft.pdf
+ dir=legal-seeds/lawsofmanu00manuuoft
+ out=lawsofmanu00manuuoft.pdf
+ checksum=sha-1=bcb1c968c51f94a23640ab3dd3ce041ed19d38de
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/lesloixcivilesda00doma/lesloixcivilesda00doma.pdf	https://ia600804.us.archive.org/1/items/lesloixcivilesda00doma/lesloixcivilesda00doma.pdf	https://ia800804.us.archive.org/1/items/lesloixcivilesda00doma/lesloixcivilesda00doma.pdf
+ dir=legal-seeds/lesloixcivilesda00doma
+ out=lesloixcivilesda00doma.pdf
+ checksum=sha-1=5e55f4a7ee82be74c3666f5403a77dc0e9442110
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/littletonstenur01wambgoog/littletonstenur01wambgoog.pdf	https://ia601601.us.archive.org/9/items/littletonstenur01wambgoog/littletonstenur01wambgoog.pdf	https://ia801601.us.archive.org/9/items/littletonstenur01wambgoog/littletonstenur01wambgoog.pdf
+ dir=legal-seeds/littletonstenur01wambgoog
+ out=littletonstenur01wambgoog.pdf
+ checksum=sha-1=0b96668ba523a34059e3df3f0935422fde4a3208
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/littletonstenure00litt/littletonstenure00litt.pdf	https://ia601902.us.archive.org/15/items/littletonstenure00litt/littletonstenure00litt.pdf	https://ia801902.us.archive.org/15/items/littletonstenure00litt/littletonstenure00litt.pdf
+ dir=legal-seeds/littletonstenure00litt
+ out=littletonstenure00litt.pdf
+ checksum=sha-1=b1b043207d0ca7d7e407040bdb8004b002f17acd
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/littletonstenure00littiala/littletonstenure00littiala.pdf	https://ia903101.us.archive.org/28/items/littletonstenure00littiala/littletonstenure00littiala.pdf	https://ia803101.us.archive.org/28/items/littletonstenure00littiala/littletonstenure00littiala.pdf
+ dir=legal-seeds/littletonstenure00littiala
+ out=littletonstenure00littiala.pdf
+ checksum=sha-1=83d464b4e2f5ed8bf2a46f8c07f6978a73cb16d7
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/newnaturabreviu00fitz/newnaturabreviu00fitz.pdf	https://ia601504.us.archive.org/10/items/newnaturabreviu00fitz/newnaturabreviu00fitz.pdf	https://ia801504.us.archive.org/10/items/newnaturabreviu00fitz/newnaturabreviu00fitz.pdf
+ dir=legal-seeds/newnaturabreviu00fitz
+ out=newnaturabreviu00fitz.pdf
+ checksum=sha-1=238750163324af7b5ad0a438d98fd60ead1fd1d7
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/newyorkchancery05newyiala/newyorkchancery05newyiala.pdf	https://ia601600.us.archive.org/33/items/newyorkchancery05newyiala/newyorkchancery05newyiala.pdf	https://ia801600.us.archive.org/33/items/newyorkchancery05newyiala/newyorkchancery05newyiala.pdf
+ dir=legal-seeds/newyorkchancery05newyiala
+ out=newyorkchancery05newyiala.pdf
+ checksum=sha-1=74d3c8b7b1aa02f2e94c62aeb74bfbddb996416c
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/nicomachethic00arisuoft/nicomachethic00arisuoft.pdf	https://ia600102.us.archive.org/9/items/nicomachethic00arisuoft/nicomachethic00arisuoft.pdf	https://ia800102.us.archive.org/9/items/nicomachethic00arisuoft/nicomachethic00arisuoft.pdf
+ dir=legal-seeds/nicomachethic00arisuoft
+ out=nicomachethic00arisuoft.pdf
+ checksum=sha-1=449204f2da4f1654ff583329283c9c004cc21c38
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/oflawofnaturenat00pufe/oflawofnaturenat00pufe.pdf	https://ia600904.us.archive.org/10/items/oflawofnaturenat00pufe/oflawofnaturenat00pufe.pdf	https://ia800904.us.archive.org/10/items/oflawofnaturenat00pufe/oflawofnaturenat00pufe.pdf
+ dir=legal-seeds/oflawofnaturenat00pufe
+ out=oflawofnaturenat00pufe.pdf
+ checksum=sha-1=51dd00d29630b978d197da7f34a405fc3456ecbf
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/pleadingsinsuits00rede/pleadingsinsuits00rede.pdf	https://ia601606.us.archive.org/8/items/pleadingsinsuits00rede/pleadingsinsuits00rede.pdf	https://ia801606.us.archive.org/8/items/pleadingsinsuits00rede/pleadingsinsuits00rede.pdf
+ dir=legal-seeds/pleadingsinsuits00rede
+ out=pleadingsinsuits00rede.pdf
+ checksum=sha-1=c1392ced9b2ac01331701a9f48c834d1d9d623b6
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/pleadingssuitsin00rede/pleadingssuitsin00rede.pdf	https://ia601603.us.archive.org/24/items/pleadingssuitsin00rede/pleadingssuitsin00rede.pdf	https://ia801603.us.archive.org/24/items/pleadingssuitsin00rede/pleadingssuitsin00rede.pdf
+ dir=legal-seeds/pleadingssuitsin00rede
+ out=pleadingssuitsin00rede.pdf
+ checksum=sha-1=b894b81ed95b26cf6c68ea25e3248efcf50bc4d8
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/recordsoffederal01unit/recordsoffederal01unit.pdf	https://ia601803.us.archive.org/9/items/recordsoffederal01unit/recordsoffederal01unit.pdf	https://ia801803.us.archive.org/9/items/recordsoffederal01unit/recordsoffederal01unit.pdf
+ dir=legal-seeds/recordsoffederal01unit
+ out=recordsoffederal01unit.pdf
+ checksum=sha-1=7b05a94d74c2f07f873abf5f3bc79ca8babd8689
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/recueildetraitsd01mart/recueildetraitsd01mart.pdf	https://ia600703.us.archive.org/24/items/recueildetraitsd01mart/recueildetraitsd01mart.pdf	https://ia800703.us.archive.org/24/items/recueildetraitsd01mart/recueildetraitsd01mart.pdf
+ dir=legal-seeds/recueildetraitsd01mart
+ out=recueildetraitsd01mart.pdf
+ checksum=sha-1=2b3f828de25a518ac8d241bb501c23957fa69262
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/reportscasesadj01stagoog/reportscasesadj01stagoog.pdf	https://ia601601.us.archive.org/5/items/reportscasesadj01stagoog/reportscasesadj01stagoog.pdf	https://ia801601.us.archive.org/5/items/reportscasesadj01stagoog/reportscasesadj01stagoog.pdf
+ dir=legal-seeds/reportscasesadj01stagoog
+ out=reportscasesadj01stagoog.pdf
+ checksum=sha-1=08d08c3d8453881da1dd42281579ff0fc602775a
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/reportscasesarg00meiggoog/reportscasesarg00meiggoog.pdf	https://ia601504.us.archive.org/19/items/reportscasesarg00meiggoog/reportscasesarg00meiggoog.pdf	https://ia801504.us.archive.org/19/items/reportscasesarg00meiggoog/reportscasesarg00meiggoog.pdf
+ dir=legal-seeds/reportscasesarg00meiggoog
+ out=reportscasesarg00meiggoog.pdf
+ checksum=sha-1=5549d52fe06c1bee3f6b65c6734f9368eda3cce1
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/reportscasesarg00swangoog/reportscasesarg00swangoog.pdf	https://ia903103.us.archive.org/27/items/reportscasesarg00swangoog/reportscasesarg00swangoog.pdf	https://ia803103.us.archive.org/27/items/reportscasesarg00swangoog/reportscasesarg00swangoog.pdf
+ dir=legal-seeds/reportscasesarg00swangoog
+ out=reportscasesarg00swangoog.pdf
+ checksum=sha-1=41d8d766895400bcc18fccfd39b4365d6c762f56
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/reportscasesarg00yerggoog/reportscasesarg00yerggoog.pdf	https://ia600100.us.archive.org/5/items/reportscasesarg00yerggoog/reportscasesarg00yerggoog.pdf	https://ia800100.us.archive.org/5/items/reportscasesarg00yerggoog/reportscasesarg00yerggoog.pdf
+ dir=legal-seeds/reportscasesarg00yerggoog
+ out=reportscasesarg00yerggoog.pdf
+ checksum=sha-1=52c62aaa7d28b6c6733db5cd937676f8081838c6
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/reportscasesarg01swangoog/reportscasesarg01swangoog.pdf	https://ia601404.us.archive.org/5/items/reportscasesarg01swangoog/reportscasesarg01swangoog.pdf	https://ia801404.us.archive.org/5/items/reportscasesarg01swangoog/reportscasesarg01swangoog.pdf
+ dir=legal-seeds/reportscasesarg01swangoog
+ out=reportscasesarg01swangoog.pdf
+ checksum=sha-1=9a2bb71a1f7504e3851ac930c3984d16355eecbe
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/reportscasesarg03tenngoog/reportscasesarg03tenngoog.pdf	https://ia601606.us.archive.org/26/items/reportscasesarg03tenngoog/reportscasesarg03tenngoog.pdf	https://ia801606.us.archive.org/26/items/reportscasesarg03tenngoog/reportscasesarg03tenngoog.pdf
+ dir=legal-seeds/reportscasesarg03tenngoog
+ out=reportscasesarg03tenngoog.pdf
+ checksum=sha-1=293fb14b807e12eb7452b6600a6bd78da7b8935d
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/reportscasesarg05tenngoog/reportscasesarg05tenngoog.pdf	https://ia600605.us.archive.org/16/items/reportscasesarg05tenngoog/reportscasesarg05tenngoog.pdf	https://ia800605.us.archive.org/16/items/reportscasesarg05tenngoog/reportscasesarg05tenngoog.pdf
+ dir=legal-seeds/reportscasesarg05tenngoog
+ out=reportscasesarg05tenngoog.pdf
+ checksum=sha-1=045c352e43d3b75adc2e01f80e974bf7844803d3
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/reportscasesarg93courgoog/reportscasesarg93courgoog.pdf	https://ia601604.us.archive.org/31/items/reportscasesarg93courgoog/reportscasesarg93courgoog.pdf	https://ia801604.us.archive.org/31/items/reportscasesarg93courgoog/reportscasesarg93courgoog.pdf
+ dir=legal-seeds/reportscasesarg93courgoog
+ out=reportscasesarg93courgoog.pdf
+ checksum=sha-1=ecf5d9f74056f1866db51aaefbc1edf1ae0f2621
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/reportsofcasesar01grea_0/reportsofcasesar01grea_0.pdf	https://ia601007.us.archive.org/34/items/reportsofcasesar01grea_0/reportsofcasesar01grea_0.pdf	https://ia801007.us.archive.org/34/items/reportsofcasesar01grea_0/reportsofcasesar01grea_0.pdf
+ dir=legal-seeds/reportsofcasesar01grea_0
+ out=reportsofcasesar01grea_0.pdf
+ checksum=sha-1=e13ed2577fabdcf9c9867845e062cf690effd08f
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/reportsofcasesar02grea_0/reportsofcasesar02grea_0.pdf	https://ia601400.us.archive.org/3/items/reportsofcasesar02grea_0/reportsofcasesar02grea_0.pdf	https://ia801400.us.archive.org/3/items/reportsofcasesar02grea_0/reportsofcasesar02grea_0.pdf
+ dir=legal-seeds/reportsofcasesar02grea_0
+ out=reportsofcasesar02grea_0.pdf
+ checksum=sha-1=ec063d05c010d3a81ad94544051645db2f0f48c7
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/reportsorcauses01changoog/reportsorcauses01changoog.pdf	https://ia601604.us.archive.org/27/items/reportsorcauses01changoog/reportsorcauses01changoog.pdf	https://ia801604.us.archive.org/27/items/reportsorcauses01changoog/reportsorcauses01changoog.pdf
+ dir=legal-seeds/reportsorcauses01changoog
+ out=reportsorcauses01changoog.pdf
+ checksum=sha-1=c8038187eea4a2cc552bd94572552a1b2617de06
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/reverendipatrisf00vito/reverendipatrisf00vito.pdf	https://ia600507.us.archive.org/31/items/reverendipatrisf00vito/reverendipatrisf00vito.pdf	https://ia800507.us.archive.org/31/items/reverendipatrisf00vito/reverendipatrisf00vito.pdf
+ dir=legal-seeds/reverendipatrisf00vito
+ out=reverendipatrisf00vito.pdf
+ checksum=sha-1=11fce9b6e9a7706b39897f7d4d6d0c40bffc3ef6
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/rhetorictranslat00arisuoft/rhetorictranslat00arisuoft.pdf	https://ia600607.us.archive.org/30/items/rhetorictranslat00arisuoft/rhetorictranslat00arisuoft.pdf	https://ia800607.us.archive.org/30/items/rhetorictranslat00arisuoft/rhetorictranslat00arisuoft.pdf
+ dir=legal-seeds/rhetorictranslat00arisuoft
+ out=rhetorictranslat00arisuoft.pdf
+ checksum=sha-1=83155c84f23a6ef2f00eaac103e99262d498df8a
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/rightsofwarpeace00grot/rightsofwarpeace00grot.pdf	https://ia600402.us.archive.org/24/items/rightsofwarpeace00grot/rightsofwarpeace00grot.pdf	https://ia800402.us.archive.org/24/items/rightsofwarpeace00grot/rightsofwarpeace00grot.pdf
+ dir=legal-seeds/rightsofwarpeace00grot
+ out=rightsofwarpeace00grot.pdf
+ checksum=sha-1=59526b6c0b7f6ab36541478f879ed20beaaf8a61
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/rightsofwarpeace00grotuoft/rightsofwarpeace00grotuoft.pdf	https://ia600508.us.archive.org/33/items/rightsofwarpeace00grotuoft/rightsofwarpeace00grotuoft.pdf	https://ia800508.us.archive.org/33/items/rightsofwarpeace00grotuoft/rightsofwarpeace00grotuoft.pdf
+ dir=legal-seeds/rightsofwarpeace00grotuoft
+ out=rightsofwarpeace00grotuoft.pdf
+ checksum=sha-1=014249109f52fded36bb3ae0433f08f27eb3b72e
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/secondpartofinst02coke/secondpartofinst02coke.pdf	https://ia601501.us.archive.org/3/items/secondpartofinst02coke/secondpartofinst02coke.pdf	https://ia801501.us.archive.org/3/items/secondpartofinst02coke/secondpartofinst02coke.pdf
+ dir=legal-seeds/secondpartofinst02coke
+ out=secondpartofinst02coke.pdf
+ checksum=sha-1=fc069b78d25937f8773ad42de365c848c5eeced9
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/selectcasesconce0023unse/selectcasesconce0023unse.pdf	https://ia600602.us.archive.org/8/items/selectcasesconce0023unse/selectcasesconce0023unse.pdf	https://ia800602.us.archive.org/8/items/selectcasesconce0023unse/selectcasesconce0023unse.pdf
+ dir=legal-seeds/selectcasesconce0023unse
+ out=selectcasesconce0023unse.pdf
+ checksum=sha-1=67a7d494e67fe6ef80afc2eb1bede812f3fd2983
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/selectcasesincha00grearich/selectcasesincha00grearich.pdf	https://ia600704.us.archive.org/21/items/selectcasesincha00grearich/selectcasesincha00grearich.pdf	https://ia800704.us.archive.org/21/items/selectcasesincha00grearich/selectcasesincha00grearich.pdf
+ dir=legal-seeds/selectcasesincha00grearich
+ out=selectcasesincha00grearich.pdf
+ checksum=sha-1=4ab4aaeb614a281f969efd532bd9647f7b715ce4
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/selectcasesincou00grearich/selectcasesincou00grearich.pdf	https://ia601501.us.archive.org/30/items/selectcasesincou00grearich/selectcasesincou00grearich.pdf	https://ia801501.us.archive.org/30/items/selectcasesincou00grearich/selectcasesincou00grearich.pdf
+ dir=legal-seeds/selectcasesincou00grearich
+ out=selectcasesincou00grearich.pdf
+ checksum=sha-1=3c9a4fdae9411c99318e82ac666004779f8383d5
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/statutes-of-the-realm-v-1-1101-1377/Statutes-of-the-Realm-v1-1101-1377.pdf	https://ia600802.us.archive.org/12/items/statutes-of-the-realm-v-1-1101-1377/Statutes-of-the-Realm-v1-1101-1377.pdf	https://ia800802.us.archive.org/12/items/statutes-of-the-realm-v-1-1101-1377/Statutes-of-the-Realm-v1-1101-1377.pdf
+ dir=legal-seeds/statutes-of-the-realm-v-1-1101-1377
+ out=Statutes-of-the-Realm-v1-1101-1377.pdf
+ checksum=sha-1=f3eb12afb95673489d56298481bc39cda41de41c
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/statutes-of-the-realm-volume-4-part-2-1586-28-29-elizabeth-to-1625-21-james-1/Statutes%20of%20the%20Realm%20Volume%204%2C%20Part%202%20-%201586%20%2828%20%26%2029%20Elizabeth%29%20to%201625%20%2821%20James%201%29.pdf	https://ia600406.us.archive.org/21/items/statutes-of-the-realm-volume-4-part-2-1586-28-29-elizabeth-to-1625-21-james-1/Statutes%20of%20the%20Realm%20Volume%204%2C%20Part%202%20-%201586%20%2828%20%26%2029%20Elizabeth%29%20to%201625%20%2821%20James%201%29.pdf	https://ia800406.us.archive.org/21/items/statutes-of-the-realm-volume-4-part-2-1586-28-29-elizabeth-to-1625-21-james-1/Statutes%20of%20the%20Realm%20Volume%204%2C%20Part%202%20-%201586%20%2828%20%26%2029%20Elizabeth%29%20to%201625%20%2821%20James%201%29.pdf
+ dir=legal-seeds/statutes-of-the-realm-volume-4-part-2-1586-28-29-elizabeth-to-1625-21-james-1
+ out=Statutes of the Realm Volume 4, Part 2 - 1586 (28 & 29 Elizabeth) to 1625 (21 James 1).pdf
+ checksum=sha-1=3f815d89fe2af7306cb647ae2bd03b43bc5cf709
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/statutes-of-the-realm-volume-5-1625-1-charles-1-to-1680-32-charles-2/Statutes%20of%20the%20Realm%20Volume%205%20-%201625%20%281%20Charles%201%29%20to%201680%20%2832%20Charles%202%29.pdf	https://ia600606.us.archive.org/13/items/statutes-of-the-realm-volume-5-1625-1-charles-1-to-1680-32-charles-2/Statutes%20of%20the%20Realm%20Volume%205%20-%201625%20%281%20Charles%201%29%20to%201680%20%2832%20Charles%202%29.pdf	https://ia800606.us.archive.org/13/items/statutes-of-the-realm-volume-5-1625-1-charles-1-to-1680-32-charles-2/Statutes%20of%20the%20Realm%20Volume%205%20-%201625%20%281%20Charles%201%29%20to%201680%20%2832%20Charles%202%29.pdf
+ dir=legal-seeds/statutes-of-the-realm-volume-5-1625-1-charles-1-to-1680-32-charles-2
+ out=Statutes of the Realm Volume 5 - 1625 (1 Charles 1) to 1680 (32 Charles 2).pdf
+ checksum=sha-1=bdc5f30a3164e55b02c7272fb3c8eb808b823c0c
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/suitsincourtofch00rede/suitsincourtofch00rede.pdf	https://ia601401.us.archive.org/20/items/suitsincourtofch00rede/suitsincourtofch00rede.pdf	https://ia801401.us.archive.org/20/items/suitsincourtofch00rede/suitsincourtofch00rede.pdf
+ dir=legal-seeds/suitsincourtofch00rede
+ out=suitsincourtofch00rede.pdf
+ checksum=sha-1=c7a2d224f65958d0af7e0b034f18f8cce5b2d831
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/summatheologica03thomuoft/summatheologica03thomuoft.pdf	https://ia600707.us.archive.org/29/items/summatheologica03thomuoft/summatheologica03thomuoft.pdf	https://ia800707.us.archive.org/29/items/summatheologica03thomuoft/summatheologica03thomuoft.pdf
+ dir=legal-seeds/summatheologica03thomuoft
+ out=summatheologica03thomuoft.pdf
+ checksum=sha-1=2db89a759a29497ff37bb8d80878cf037aab9131
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/summatheologicao0008fath/summatheologicao0008fath.pdf	https://ia601601.us.archive.org/30/items/summatheologicao0008fath/summatheologicao0008fath.pdf	https://ia801601.us.archive.org/30/items/summatheologicao0008fath/summatheologicao0008fath.pdf
+ dir=legal-seeds/summatheologicao0008fath
+ out=summatheologicao0008fath.pdf
+ checksum=sha-1=0fa24b02ebdf072c9fbd1be37c0544bdb68f4570
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/the-statutes-of-the-realm-3/The_Statutes_of_the_Realm-3.pdf	https://ia600602.us.archive.org/32/items/the-statutes-of-the-realm-3/The_Statutes_of_the_Realm-3.pdf	https://ia800602.us.archive.org/32/items/the-statutes-of-the-realm-3/The_Statutes_of_the_Realm-3.pdf
+ dir=legal-seeds/the-statutes-of-the-realm-3
+ out=The_Statutes_of_the_Realm-3.pdf
+ checksum=sha-1=f01c610a69dabdeb58df9f827b8e691baebd3ccb
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/tractatusdelegib00suar/tractatusdelegib00suar.pdf	https://ia601904.us.archive.org/1/items/tractatusdelegib00suar/tractatusdelegib00suar.pdf	https://ia801904.us.archive.org/1/items/tractatusdelegib00suar/tractatusdelegib00suar.pdf
+ dir=legal-seeds/tractatusdelegib00suar
+ out=tractatusdelegib00suar.pdf
+ checksum=sha-1=87d2b4a4450ea6d837b751371a7326e529591990
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/tractatusdelegibusconsue/tractatusdelegibusconsue.pdf	https://ia601405.us.archive.org/14/items/tractatusdelegibusconsue/tractatusdelegibusconsue.pdf	https://ia801405.us.archive.org/14/items/tractatusdelegibusconsue/tractatusdelegibusconsue.pdf
+ dir=legal-seeds/tractatusdelegibusconsue
+ out=tractatusdelegibusconsue.pdf
+ checksum=sha-1=2b4f5a8149c999e77137c151327e13c74c213331
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/traitdesobliga01poth/traitdesobliga01poth.pdf	https://ia902903.us.archive.org/10/items/traitdesobliga01poth/traitdesobliga01poth.pdf	https://ia802903.us.archive.org/10/items/traitdesobliga01poth/traitdesobliga01poth.pdf
+ dir=legal-seeds/traitdesobliga01poth
+ out=traitdesobliga01poth.pdf
+ checksum=sha-1=5704d140a94724926905e39643398457e881ae0d
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/transactionshig01holbgoog/transactionshig01holbgoog.pdf	https://ia601905.us.archive.org/24/items/transactionshig01holbgoog/transactionshig01holbgoog.pdf	https://ia801905.us.archive.org/24/items/transactionshig01holbgoog/transactionshig01holbgoog.pdf
+ dir=legal-seeds/transactionshig01holbgoog
+ out=transactionshig01holbgoog.pdf
+ checksum=sha-1=044cdc035c54fd95186df680367daac55f5b64ee
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/translationofgla00glanuoft/translationofgla00glanuoft.pdf	https://ia601400.us.archive.org/24/items/translationofgla00glanuoft/translationofgla00glanuoft.pdf	https://ia801400.us.archive.org/24/items/translationofgla00glanuoft/translationofgla00glanuoft.pdf
+ dir=legal-seeds/translationofgla00glanuoft
+ out=translationofgla00glanuoft.pdf
+ checksum=sha-1=10c1f6e5d8d9345a4003c2f7945d1984302eddea
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/treatiseonequity02pome/treatiseonequity02pome.pdf	https://ia601806.us.archive.org/28/items/treatiseonequity02pome/treatiseonequity02pome.pdf	https://ia801806.us.archive.org/28/items/treatiseonequity02pome/treatiseonequity02pome.pdf
+ dir=legal-seeds/treatiseonequity02pome
+ out=treatiseonequity02pome.pdf
+ checksum=sha-1=2088eaaad6210686607d7efc8f50212397c50eb6
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/treatiseonequity04pome/treatiseonequity04pome.pdf	https://ia601900.us.archive.org/29/items/treatiseonequity04pome/treatiseonequity04pome.pdf	https://ia801900.us.archive.org/29/items/treatiseonequity04pome/treatiseonequity04pome.pdf
+ dir=legal-seeds/treatiseonequity04pome
+ out=treatiseonequity04pome.pdf
+ checksum=sha-1=04b827b27f04aac15ff4b5c6f55202c325a32fe4
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/treatiseonextrao00highuoft/treatiseonextrao00highuoft.pdf	https://ia601603.us.archive.org/14/items/treatiseonextrao00highuoft/treatiseonextrao00highuoft.pdf	https://ia801603.us.archive.org/14/items/treatiseonextrao00highuoft/treatiseonextrao00highuoft.pdf
+ dir=legal-seeds/treatiseonextrao00highuoft
+ out=treatiseonextrao00highuoft.pdf
+ checksum=sha-1=3bf209e2a04a836315566dfa96beb4e9502966b1
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/treatiseonlawofp00chituoft/treatiseonlawofp00chituoft.pdf	https://ia601802.us.archive.org/6/items/treatiseonlawofp00chituoft/treatiseonlawofp00chituoft.pdf	https://ia801802.us.archive.org/6/items/treatiseonlawofp00chituoft/treatiseonlawofp00chituoft.pdf
+ dir=legal-seeds/treatiseonlawofp00chituoft
+ out=treatiseonlawofp00chituoft.pdf
+ checksum=sha-1=ae10bb01b99ff6966ed3b8bcae3e4b8660e565e2
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/treatiseonpleadi00rede/treatiseonpleadi00rede.pdf	https://ia601602.us.archive.org/21/items/treatiseonpleadi00rede/treatiseonpleadi00rede.pdf	https://ia801602.us.archive.org/21/items/treatiseonpleadi00rede/treatiseonpleadi00rede.pdf
+ dir=legal-seeds/treatiseonpleadi00rede
+ out=treatiseonpleadi00rede.pdf
+ checksum=sha-1=19639cc7191224a2e16c7b7fefaa7fb1f1dfd3f1
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/us_stat_1/c1.pdf	https://ia600809.us.archive.org/26/items/us_stat_1/c1.pdf	https://ia800809.us.archive.org/26/items/us_stat_1/c1.pdf
+ dir=legal-seeds/us_stat_1
+ out=c1.pdf
+ checksum=sha-1=142a4c589b7f6ba7ef1f35e55c22ea6444c9fd7d
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/worksofmrrichard01hook/worksofmrrichard01hook.pdf	https://ia600108.us.archive.org/14/items/worksofmrrichard01hook/worksofmrrichard01hook.pdf	https://ia800108.us.archive.org/14/items/worksofmrrichard01hook/worksofmrrichard01hook.pdf
+ dir=legal-seeds/worksofmrrichard01hook
+ out=worksofmrrichard01hook.pdf
+ checksum=sha-1=860067b5edd8649874f414d1c6e3b0423755e243
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/worksofthatlearn01hook/worksofthatlearn01hook.pdf	https://ia601600.us.archive.org/32/items/worksofthatlearn01hook/worksofthatlearn01hook.pdf	https://ia801600.us.archive.org/32/items/worksofthatlearn01hook/worksofthatlearn01hook.pdf
+ dir=legal-seeds/worksofthatlearn01hook
+ out=worksofthatlearn01hook.pdf
+ checksum=sha-1=deb1dfacda19cf52bc4b3cfe909e396e42305675
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/worksofthatlearn01hookuoft/worksofthatlearn01hookuoft.pdf	https://ia600105.us.archive.org/28/items/worksofthatlearn01hookuoft/worksofthatlearn01hookuoft.pdf	https://ia800105.us.archive.org/28/items/worksofthatlearn01hookuoft/worksofthatlearn01hookuoft.pdf
+ dir=legal-seeds/worksofthatlearn01hookuoft
+ out=worksofthatlearn01hookuoft.pdf
+ checksum=sha-1=dc54c2a5c0f82e2c4815a08dcb015dde3677725e
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/yearbooksofedwar13grea/yearbooksofedwar13grea.pdf	https://ia601608.us.archive.org/5/items/yearbooksofedwar13grea/yearbooksofedwar13grea.pdf	https://ia801608.us.archive.org/5/items/yearbooksofedwar13grea/yearbooksofedwar13grea.pdf
+ dir=legal-seeds/yearbooksofedwar13grea
+ out=yearbooksofedwar13grea.pdf
+ checksum=sha-1=8f7a18d9f5aa60b054ac43faba5ada4d887c043d
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/yearbooksofedwar18grea/yearbooksofedwar18grea.pdf	https://ia600704.us.archive.org/19/items/yearbooksofedwar18grea/yearbooksofedwar18grea.pdf	https://ia800704.us.archive.org/19/items/yearbooksofedwar18grea/yearbooksofedwar18grea.pdf
+ dir=legal-seeds/yearbooksofedwar18grea
+ out=yearbooksofedwar18grea.pdf
+ checksum=sha-1=16b762c3bdf24812103453fdae976c4a0e8026d6
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/yearbooksofreign0001alfr/yearbooksofreign0001alfr.pdf	https://ia600808.us.archive.org/0/items/yearbooksofreign0001alfr/yearbooksofreign0001alfr.pdf	https://ia800808.us.archive.org/0/items/yearbooksofreign0001alfr/yearbooksofreign0001alfr.pdf	https://dn710301.ca.archive.org/0/items/yearbooksofreign0001alfr/yearbooksofreign0001alfr.pdf
+ dir=legal-seeds/yearbooksofreign0001alfr
+ out=yearbooksofreign0001alfr.pdf
+ checksum=sha-1=a16e300c3ca33c9eb3c36af609ff82ef12253f18
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
+https://archive.org/download/yearbooksofreign09grea/yearbooksofreign09grea.pdf	https://ia601407.us.archive.org/23/items/yearbooksofreign09grea/yearbooksofreign09grea.pdf	https://ia801407.us.archive.org/23/items/yearbooksofreign09grea/yearbooksofreign09grea.pdf
+ dir=legal-seeds/yearbooksofreign09grea
+ out=yearbooksofreign09grea.pdf
+ checksum=sha-1=89c06d55606775a58719a35284ccd36a51f187d2
+ split=5
+ max-connection-per-server=1
+ min-split-size=20M
+ continue=true
