@@ -114,6 +114,41 @@ class IpnsDht(
         return operation { walk(snapshot, IpnsDhtType.FIND_NODE) }
     }
 
+    /**
+     * GET_PROVIDERS walk keyed by the bare multihash, as Kubo's routing does; stops once [count]
+     * distinct providers with a permitted address are known. Providers that arrive without one are
+     * returned too, so the caller can resolve them with [findPeer].
+     */
+    suspend fun findProviders(multihash: ByteArray, count: Int = limits.replication): Series<Libp2pPeer> {
+        val snapshot = multihash.copyOf()
+        val found = LinkedHashMap<String, Libp2pPeer>()
+        operation {
+            walk(snapshot, IpnsDhtType.GET_PROVIDERS) { reply ->
+                for (peer in reply.message?.providerPeers?.view ?: emptyList()) {
+                    val id = IpnsEncoding.base58(peer.id)
+                    val known = found[id]
+                    found[id] = if (known == null) peer else Libp2pPeer(known.id, (known.addresses.view.toList() + peer.addresses.view.toList()).toSeries())
+                }
+                found.values.count { IpnsDhtAddresses.filter(it, limits.allowPrivateAddresses) != null } >= count
+            }
+        }
+        return found.values.toList().toSeries()
+    }
+
+    /** FIND_NODE walk for [id]; the peer with permitted addresses, or null when no reply carried it. */
+    suspend fun findPeer(id: ByteArray): Libp2pPeer? {
+        val snapshot = id.copyOf()
+        var hit: Libp2pPeer? = null
+        operation {
+            walk(snapshot, IpnsDhtType.FIND_NODE) { reply ->
+                reply.message?.closerPeers?.view?.firstOrNull { it.id.contentEquals(snapshot) }
+                    ?.let { IpnsDhtAddresses.filter(it, limits.allowPrivateAddresses) }?.let { hit = it }
+                hit != null
+            }
+        }
+        return hit
+    }
+
     suspend fun publish(name: IpnsName, record: ByteArray, now: Instant): IpnsPublishReport = operation {
         val verified = IpnsRecord.verify(name, record, now, currentCoroutineContext()[IpnsCrypto]!!)
         val wire = verified.bytes
