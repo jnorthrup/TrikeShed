@@ -5,7 +5,6 @@ import java.security.MessageDigest
 import java.time.Duration
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
-import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
 import org.jetbrains.kotlin.gradle.targets.js.webpack.KotlinWebpack
@@ -14,22 +13,12 @@ import org.jetbrains.kotlin.gradle.targets.js.ir.KotlinJsIrTarget
 import org.jetbrains.kotlin.gradle.targets.js.ir.WebpackConfigurator
 
 plugins {
-    kotlin("multiplatform") version "2.4.21"
+    kotlin("multiplatform") version "2.5.0"
     id("com.github.ben-manes.versions") version "0.66.0"
     `maven-publish`
-    kotlin("plugin.serialization") version "2.4.21"
-    kotlin("plugin.compose") version "2.4.21"
-    id("org.jetbrains.compose") version "1.12.2"
-    kotlin("plugin.allopen") version "2.4.21"
+    kotlin("plugin.serialization") version "2.5.0"
+    kotlin("plugin.allopen") version "2.5.0"
     id("org.jetbrains.kotlinx.benchmark") version "0.5.0"
-}
-
-// Compose UI is a JVM-only surface in this multiplatform project.  The Kotlin
-// Compose compiler plugin defaults to every target, which makes Native/JS/Wasm
-// compilations require a Compose runtime even though they contain no Compose UI.
-// Restrict the compiler plugin to the target that actually consumes Compose.
-composeCompiler {
-    targetKotlinPlatforms.set(setOf(KotlinPlatformType.jvm))
 }
 
 group = "borg.trikeshed"
@@ -145,14 +134,13 @@ repositories {
     mavenCentral()
     mavenLocal()
     gradlePluginPortal()
-    google()
     maven("https://www.jitpack.io")
 }
 
 kotlin {
     @OptIn(ExperimentalKotlinGradlePluginApi::class) compilerOptions {
-        apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_4)
-        languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_4)
+        apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_5)
+        languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_5)
         freeCompilerArgs = listOf(
             "-opt-in=kotlin.RequiresOptIn",
             "-opt-in=kotlin.ExperimentalUnsignedTypes",
@@ -171,10 +159,6 @@ kotlin {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25)
             freeCompilerArgs.addAll(
                 listOf(
-                    "-J--add-exports=java.base/jdk.internal.classfile=ALL-UNNAMED",
-                    "-J--add-exports=java.base/jdk.internal.classfile.constantpool=ALL-UNNAMED",
-                    "-J--add-exports=java.base/jdk.internal.classfile.instruction=ALL-UNNAMED",
-                    "-J--add-exports=java.base/jdk.internal.classfile.components=ALL-UNNAMED",
                     "-Xadd-exports=java.base/jdk.internal.classfile=ALL-UNNAMED",
                     "-Xadd-exports=java.base/jdk.internal.classfile.constantpool=ALL-UNNAMED",
                     "-Xadd-exports=java.base/jdk.internal.classfile.instruction=ALL-UNNAMED",
@@ -207,6 +191,9 @@ kotlin {
             binaries.executable(application)
             if (app in kotlinJsBrowserApps) webpack.setupBuild(application)
         }
+        // The aria2/IPFS RPC client CLI on node: src/jsAria2 is only the process glue; the CLI is commonMain's runHtxCli.
+        // ./gradlew jsAria2Aria2ProductionExecutableCompileSync, npm install in the package dir → node build/js/packages/TrikeShed-aria2/kotlin/TrikeShed-aria2.js
+        binaries.executable(compilations.create("aria2") { associateWith(jsMainCompilation) })
         val uringBenchmark = compilations.create("uringBenchmark") {
             associateWith(jsMainCompilation)
             defaultSourceSet.kotlin.srcDir("src/jsBenchmark/kotlin")
@@ -226,6 +213,9 @@ kotlin {
             }
         }
         binaries.executable()
+        // The aria2/IPFS RPC client CLI on node (src/wasmJsAria2): fetch() is the wire, commonMain's runHtxCli the CLI.
+        val wasmMain = compilations.getByName("main")
+        binaries.executable(compilations.create("aria2") { associateWith(wasmMain) })
     }
 
     // WASI preview 1 (wasmtime, node): files through the preopened directories, no sockets, no JS host.
@@ -233,12 +223,10 @@ kotlin {
     wasmWasi {
         nodejs()
         binaries.executable()
+        // The aria2/IPFS RPC client CLI under WASI (src/wasmWasiAria2): parses, validates and reports; preview 1 has no sockets for the RPC.
+        val wasmMain = compilations.getByName("main")
+        binaries.executable(compilations.create("aria2") { associateWith(wasmMain) })
     }
-    // compose-gradle-plugin 1.11.1 treats every JS-IR target as a web application and asks each of its binaries for a
-    // link sync task (configureWebApplication.kt:100); a WASI binary has none. Compose web stays on js and wasmJs.
-    @Suppress("DEPRECATION")
-    project.extensions.getByType<org.jetbrains.compose.ComposeExtension>().extensions
-        .getByType<org.jetbrains.compose.web.WebExtension>().targets(targets.getByName("js"), targets.getByName("wasmJs"))
 
     // ── Host-detected native targets — ACTIVE PLATFORM ONLY ─────────────────
     // No mobile shit: ios/watchos/tvos removed (dead targets that only produced
@@ -253,7 +241,10 @@ kotlin {
     // on Windows with no JVM). No cinterop: posix_spawn.def is POSIX, and src/mingwMain reaches Winsock and Win32
     // through the platform klibs.
     if (isWindowsHost || providers.gradleProperty("enableMingwX64").orNull == "true") {
-        mingwX64("mingwX64")
+        mingwX64("mingwX64") {
+            // The aria2/IPFS RPC client CLI as a Windows .exe: ./gradlew linkAria2ReleaseExecutableMingwX64 -PenableMingwX64=true.
+            binaries.executable("aria2") { entryPoint = "borg.trikeshed.cli.htx.main" }
+        }
     }
 
     val mlirNixDir = providers.gradleProperty("mlirNix.dir").orNull ?: "${rootDir}/../mlir-nix"
@@ -299,6 +290,11 @@ kotlin {
                 executable("mcpStdio") {
                     entryPoint = "borg.trikeshed.mux.mcpStdioMain"
                 }
+                // The aria2/IPFS RPC client CLI (commonMain runHtxCli under nativeMain's stdio glue).
+                // ./gradlew linkAria2ReleaseExecutableMacos → build/bin/macos/aria2ReleaseExecutable/aria2.kexe
+                executable("aria2") {
+                    entryPoint = "borg.trikeshed.cli.htx.main"
+                }
                 executable("jevaWorker") {
                     entryPoint = "borg.trikeshed.narsese.jevaWorkerMain"
                 }
@@ -310,10 +306,11 @@ kotlin {
                 }
                 // K/N 2.4.20/2.4.21 ship macos_arm64 system caches tagged iOS (LC_BUILD_VERSION platform 2,
                 // e.g. CoreFoundationBase); Xcode 26 ld refuses to link them into a macOS binary, the test binary too.
+                // Carried to 2.5.0 without a Mac to re-check; drop it once a 2.5.x macOS link succeeds with caches.
                 configureEach {
                     @OptIn(org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeCacheApi::class)
                     disableNativeCache(
-                        org.jetbrains.kotlin.gradle.plugin.mpp.DisableCacheInKotlinVersion.`2_4_21`,
+                        org.jetbrains.kotlin.gradle.plugin.mpp.DisableCacheInKotlinVersion.`2_5_0`,
                         "K/N macos_arm64 system caches are tagged iOS; Xcode 26 ld rejects them",
                     )
                 }
@@ -359,10 +356,6 @@ kotlin {
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:$serializationVersion")
                 
                 implementation("org.jetbrains.kotlinx:kotlinx-datetime:$datetimeVersion")
-                // Compose runtime annotations must be visible to every target so the
-                // compose compiler plugin (applied globally) doesn't bail on JS/WASM/Native.
-                // Full UI deps stay in jvmMain — Compose doesn't publish for macosX64 (target now commented out).
-                // implementation(org.jetbrains.compose.ComposePlugin.Dependencies(project).runtime) // REMOVED: breaks macosX64
             }
             // Slab tree restored to the compile path: TODO() is the sanctioned
             // escape hatch (PRELOAD build hygiene); compilation is not bypassed.
@@ -428,13 +421,6 @@ kotlin {
                 // into a per-guest URLClassLoader via VmSpec.module. Install with:
                 //     ./gradlew -p utils/subvm installCorenlp
                 // Same for Camel (utils/subvm/camel), which was never a dependency here at all.
-
-                // Compose Desktop UI — JVM + Skiko only
-                implementation(compose.desktop.currentOs)
-                implementation(compose.foundation)
-                implementation(compose.material3)
-                implementation(compose.materialIconsExtended)
-                implementation(compose.ui)
             }
             kotlin.srcDir("src/jmhMain/kotlin")
             resources.srcDir("src/jmhMain/resources")
@@ -585,7 +571,7 @@ val airgapDocumentLibraries = configurations.create("airgapDocumentLibraries") {
     isCanBeResolved = true
 }
 dependencies {
-    add(airgapDocumentLibraries.name, "org.jetbrains.kotlin:kotlin-stdlib:2.4.21")
+    add(airgapDocumentLibraries.name, "org.jetbrains.kotlin:kotlin-stdlib:2.5.0")
     add(airgapDocumentLibraries.name, "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:$coroutinesVersion")
     add(airgapDocumentLibraries.name, "org.jetbrains.kotlinx:atomicfu-jvm:0.33.0")
     add(airgapDocumentLibraries.name, "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:$serializationVersion")
@@ -640,7 +626,7 @@ val graalPiRuntime = configurations.create("graalPiRuntime") {
     isCanBeResolved = true
 }
 dependencies {
-    add(graalPiRuntime.name, "org.jetbrains.kotlin:kotlin-stdlib:2.4.21")
+    add(graalPiRuntime.name, "org.jetbrains.kotlin:kotlin-stdlib:2.5.0")
     add(graalPiRuntime.name, "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:$coroutinesVersion")
     add(graalPiRuntime.name, "org.jetbrains.kotlinx:atomicfu-jvm:0.33.0")
     add(graalPiRuntime.name, "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:$serializationVersion")
@@ -819,6 +805,10 @@ kotlin.targets.withType<KotlinNativeTarget>().configureEach {
         binaries.executable("mcpStdio") {
             entryPoint = "borg.trikeshed.mux.mcpStdioMain"
         }
+        // The aria2/IPFS RPC client CLI, as on macOS: ./gradlew linkAria2ReleaseExecutableLinuxX64.
+        binaries.executable("aria2") {
+            entryPoint = "borg.trikeshed.cli.htx.main"
+        }
         compilations.getByName("main").cinterops.create("zlinux_uring") {
             defFile = project.file("src/linuxMain/resources/META-INF/cinterop/liburing.def")
             packageName("zlinux_uring")
@@ -912,6 +902,16 @@ tasks.named<Test>("jvmTest") {
         include("**/src/**/kotlin/**/*.kt", "**/src/**/java/**/*.java")
         exclude("**/build/**", "**/node_modules/**", "**/.*/**")
     }).withPropertyName("confixBoundarySources")
+}
+
+// The aria2/IPFS RPC client CLI on the JVM: ./gradlew aria2 --args="ipfs id" (or --args="rpc getVersion", --args="URI...").
+tasks.register<JavaExec>("aria2") {
+    group = "application"
+    description = "aria2c command line over aria2 RPC, aria2 rpc calls, and the ipfs command line over Kubo's /api/v0."
+    dependsOn("jvmMainClasses")
+    mainClass.set("borg.trikeshed.cli.htx.HtxAria2CliJvmKt")
+    classpath(kotlin.jvm().compilations.getByName("main").output.classesDirs, layout.buildDirectory.dir("processedResources/jvm/main"), configurations.getByName("jvmRuntimeClasspath"))
+    standardInput = System.`in`
 }
 
 tasks.register<JavaExec>("btrfs") {
@@ -1022,16 +1022,6 @@ val freezeSumo = tasks.register<JavaExec>("freezeSumo") {
     inputs.file("src/jvmMain/kotlin/borg/trikeshed/ontology/SumoCorpus.kt")
     outputs.file(out)
     argumentProviders.add(CommandLineArgumentProvider { listOf(out.get().asFile.absolutePath) })
-}
-
-// Forge JVM shell — interactive Compose Desktop window that hosts the same
-// workspace model the browser bundle renders (board, page, gallery, blackboard).
-tasks.register<JavaExec>("runForgeJvm") {
-    group = "forge"
-    description = "Launch the interactive Forge JVM shell (Compose Desktop)."
-    dependsOn("compileKotlinJvm")
-    mainClass.set("borg.trikeshed.forge.shell.ForgeWorkspaceKt")
-    classpath(tasks.named("jvmJar"), configurations.getByName("jvmRuntimeClasspath"))
 }
 
 // ── Staged lib/ + naked classes for debug-friendly launchers ────────────────

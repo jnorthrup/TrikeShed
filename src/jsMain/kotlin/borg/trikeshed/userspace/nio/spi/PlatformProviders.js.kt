@@ -19,6 +19,8 @@ actual fun platformNioProviders(reactorSynchronization: Synchronization): List<C
     JsSystemOperations(),
     channelOperations,
         tlsBackend,
+        // fetch() is this host's HTTP wire; the reactor below stays for callers that hold channels.
+        borg.trikeshed.htx.HtxFetchRouteService { borg.trikeshed.htx.jsFetch(it) },
         HtxReactorElement(channelOperations = channelOperations, tlsBackend = tlsBackend),
     JsReactorOperations(),
     JsProcessOperations(),

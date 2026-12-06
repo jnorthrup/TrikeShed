@@ -25,6 +25,8 @@ actual fun platformNioProviders(reactorSynchronization: Synchronization): List<C
     WasmSystemOperations(),
     channelOperations,
         tlsBackend,
+        // fetch() is this host's HTTP wire; the reactor below stays for callers that hold channels.
+        borg.trikeshed.htx.HtxFetchRouteService { borg.trikeshed.htx.wasmFetch(it) },
         HtxReactorElement(channelOperations = channelOperations, tlsBackend = tlsBackend),
     WasmReactorOperations(),
     WasmProcessOperations(),
