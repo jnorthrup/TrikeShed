@@ -25,8 +25,10 @@ class HtxAria2PinTest {
         var largestLimit = 0
 
         override suspend fun exchange(state: HtxExchangeState, request: HtxRequest): HtxExchangeResult {
-            requests++
-            largestLimit = maxOf(largestLimit, request.maxResponseBytes)
+            synchronized(this) {
+                requests++
+                largestLimit = maxOf(largestLimit, request.maxResponseBytes)
+            }
             val range = request.range
             val response = when {
                 request.method == HtxMethod.HEAD -> HtxResponse(200, ByteSeries(ByteArray(0)), if (declared) htxHeaders("Content-Length" j "$size") else htxHeaders())
@@ -42,7 +44,7 @@ class HtxAria2PinTest {
 
         private fun answer(status: Int, count: Int, headers: HtxHeaders, request: HtxRequest): HtxResponse {
             require(count + HEADERS <= request.maxResponseBytes) { "HTX response byte limit exceeded" }
-            served += count
+            synchronized(this) { served += count }
             return HtxResponse(status, ByteSeries(ByteArray(count)), headers)
         }
 
@@ -86,12 +88,13 @@ class HtxAria2PinTest {
             assertContentEquals(ByteArray(size), bytes, "a file of $size bytes, its length ${if (declared) "named" else "not named"} by the mirror")
         }
         // pinned together with its digest, as `MirrorMux` pins what a catalog gives
-        val size = 3 * 65536
+        // Resumable transfers split at piece boundaries, so the fixture needs three full pieces.
+        val size = 3 * Aria2Control.PIECE_LENGTH
         val mirror = Mirror(size, declared = true)
         val engine = engine(mirror, pinned = size.toLong(), split = 3, checksum = "sha-256=${sha256(ByteArray(size))}")
         assertContentEquals(ByteArray(size), engine.fetch())
         assertEquals(TransferState.COMPLETE, engine.row().state)
         assertEquals(size.toLong(), engine.row().total)
-        assertTrue(mirror.requests >= 3, "three ranges of a file of $size bytes, ${mirror.requests} requests")
+        assertEquals(4, mirror.requests, "one probe and three ranges of a file of $size bytes")
     }
 }
