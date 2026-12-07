@@ -11,6 +11,7 @@ import java.lang.foreign.ValueLayout
 internal object JvmSocketSyscalls {
     private val linux = System.getProperty("os.name").lowercase().contains("linux")
     private val darwin = System.getProperty("os.name").lowercase().contains("mac")
+    private val windows = System.getProperty("os.name").lowercase().contains("win")
     private val int = ValueLayout.JAVA_INT
     private val stateLayout = Linker.Option.captureStateLayout()
     private val errnoOffset = stateLayout.byteOffset(groupElement("errno"))
@@ -75,6 +76,7 @@ internal object JvmSocketSyscalls {
     }
 
     fun socket(domain: Int, type: Int, protocol: Int): Int {
+        if (windows) return JvmWinsock.socket(domain, type, protocol)
         if (type and (0xf or 0x800 or 0x80000).inv() != 0) return -22
         val family = if (darwin && domain == 10) 30 else domain
         val state = errnoState.get()
@@ -120,15 +122,20 @@ internal object JvmSocketSyscalls {
         }
     }
 
-    fun bind(fd: Int, buffer: ByteBuffer?, length: Int, at: Long = 0L): Int = address(buffer, length, at) { addr, size ->
+    fun bind(fd: Int, buffer: ByteBuffer?, length: Int, at: Long = 0L): Int = if (windows) JvmWinsock.bind(fd, buffer, length, at)
+    else address(buffer, length, at) { addr, size ->
         val state = errnoState.get(); status(state, LibcDowncall.FD_ADDRESS_LENGTH.invokeExact(Bind.at, state, fd, addr, size) as Int)
     }
-    fun listen(fd: Int, backlog: Int): Int { val state = errnoState.get(); return status(state, LibcDowncall.FD_INT.invokeExact(Listen.at, state, fd, backlog) as Int) }
-    fun close(fd: Int): Int { val state = errnoState.get(); return status(state, LibcDowncall.FD.invokeExact(Close.at, state, fd) as Int) }
-    fun shutdown(fd: Int, how: Int): Int { val state = errnoState.get(); return status(state, LibcDowncall.FD_INT.invokeExact(Shutdown.at, state, fd, how) as Int) }
+    fun listen(fd: Int, backlog: Int): Int = if (windows) JvmWinsock.listen(fd, backlog)
+    else { val state = errnoState.get(); status(state, LibcDowncall.FD_INT.invokeExact(Listen.at, state, fd, backlog) as Int) }
+    fun close(fd: Int): Int = if (windows) JvmWinsock.close(fd)
+    else { val state = errnoState.get(); status(state, LibcDowncall.FD.invokeExact(Close.at, state, fd) as Int) }
+    fun shutdown(fd: Int, how: Int): Int = if (windows) JvmWinsock.shutdown(fd, how)
+    else { val state = errnoState.get(); status(state, LibcDowncall.FD_INT.invokeExact(Shutdown.at, state, fd, how) as Int) }
 
     /** SETSOCKOPT reads the submitted window without advancing it; portable constants map at this syscall boundary. */
     fun setOption(fd: Int, buffer: ByteBuffer?, length: Int, level: Int, option: Int, flags: Int): Int {
+        if (windows) return JvmWinsock.setOption(fd, buffer, length, level, option, flags)
         if (buffer == null || length < 0 || length > buffer.remaining() || flags != 0) return -22
         val reuse = level == UringOp.SOL_SOCKET && option == UringOp.SO_REUSEADDR
         if (!reuse && (level != UringOp.IPPROTO_TCP || option != UringOp.TCP_NODELAY)) return -92
@@ -143,6 +150,7 @@ internal object JvmSocketSyscalls {
 
     /** GETSOCKNAME's borrowed output window, with the same Linux sockaddr framing as BIND/CONNECT. */
     fun name(fd: Int, buffer: ByteBuffer?, length: Int, peer: Int): Int {
+        if (windows) return JvmWinsock.name(fd, buffer, length, peer)
         if (buffer == null || buffer.isReadOnly() || length < 0 || length > buffer.remaining() || peer !in 0..1) return -22
         return Arena.ofConfined().use { arena ->
             val storage = arena.allocate(128, 8)
@@ -168,6 +176,7 @@ internal object JvmSocketSyscalls {
     }
 
     fun accept(fd: Int): Int {
+        if (windows) return JvmWinsock.accept(fd)
         val state = errnoState.get()
         val client = status(state, LibcDowncall.FD_ADDRESS_ADDRESS.invokeExact(Accept.at, state, fd, MemorySegment.NULL, MemorySegment.NULL) as Int)
         if (client < 0) return client
@@ -177,12 +186,13 @@ internal object JvmSocketSyscalls {
     }
 
     /** -EINPROGRESS retains completion ownership in the backend; this call never waits. */
-    fun connectStart(fd: Int, buffer: ByteBuffer?, length: Int, at: Long = 0L): Int = address(buffer, length, at) { addr, size ->
+    fun connectStart(fd: Int, buffer: ByteBuffer?, length: Int, at: Long = 0L): Int = if (windows) JvmWinsock.connectStart(fd, buffer, length, at)
+    else address(buffer, length, at) { addr, size ->
         val state = errnoState.get(); status(state, LibcDowncall.FD_ADDRESS_LENGTH.invokeExact(Connect.at, state, fd, addr, size) as Int)
     }
 
     /** Query only after POLLOUT/POLLERR/POLLHUP; zero before readiness does not prove connection. */
-    fun connectFinish(fd: Int): Int = Arena.ofConfined().use { arena ->
+    fun connectFinish(fd: Int): Int = if (windows) JvmWinsock.connectFinish(fd) else Arena.ofConfined().use { arena ->
         val error = arena.allocate(int)
         val bytes = arena.allocate(int).also { it.set(int, 0, 4) }
         val state = errnoState.get()
@@ -192,6 +202,7 @@ internal object JvmSocketSyscalls {
     }
 
     fun transfer(fd: Int, buffer: ByteBuffer?, length: Int, read: Boolean, flags: Int): Int {
+        if (windows) return JvmWinsock.transfer(fd, buffer, length, read, flags)
         if (buffer == null || length < 0 || length > buffer.remaining() || read && buffer.isReadOnly()) return -22
         if (flags != 0) return -95
         val heap = buffer.array()
@@ -286,6 +297,7 @@ internal object JvmSocketSyscalls {
 
     /** recv/send on native memory the caller owns: no heap copy, as the kernel ring reads an SQE's address. */
     fun transferAt(fd: Int, address: Long, length: Int, read: Boolean, flags: Int): Int {
+        if (windows) return JvmWinsock.transferAt(fd, address, length, read, flags)
         if (length < 0) return -22
         if (flags != 0) return -95
         val state = errnoState.get()
@@ -295,6 +307,7 @@ internal object JvmSocketSyscalls {
     }
     /** poll(2) over [count] pollfd records the caller keeps between calls; revents are read back from them. */
     fun pollRecords(records: MemorySegment, count: Int, timeout: Int): Int {
+        if (windows) return JvmWinsock.pollRecords(records, count, timeout)
         val state = errnoState.get()
         return status(state, if (linux) LibcDowncall.POLL.invokeExact(Poll.at, state, records, count.toLong(), timeout) as Int
             else LibcDowncall.POLL.invokeExact(Poll.at, state, records, count, timeout) as Int)

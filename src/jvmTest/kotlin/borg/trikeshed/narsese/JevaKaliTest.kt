@@ -145,6 +145,16 @@ class JevaKaliTest {
         }
     }
 
+    /** The Kali lane's limit is its own (TRIKESHED_JEVA_KALI_TIMEOUT_MS), the worker's when unset; a value that is no positive number refuses. */
+    @Test fun theKaliLaneLimitIsItsOwn() {
+        val none: (String) -> String? = { null }
+        fun env(value: String): (String) -> String? = { name -> if (name == "TRIKESHED_JEVA_KALI_TIMEOUT_MS") value else null }
+        assertEquals(600_000L, JevaConfig.kaliTimeoutMs(none, none, 600_000L))
+        assertEquals(14_400_000L, JevaConfig.kaliTimeoutMs(none, env("14400000"), 600_000L))
+        assertEquals(7_000L, JevaConfig.kaliTimeoutMs({ name -> if (name == "trikeshed.jeva.kali_timeout_ms") "7000" else null }, env("14400000"), 600_000L))
+        for (bad in s_["soon", "0", "-5"].view) assertFailsWith<IllegalArgumentException> { JevaConfig.kaliTimeoutMs(none, env(bad), 600_000L) }
+    }
+
     @Test fun airgapAdmitsKaliOnlyForAnAllowlistedHost() {
         val host = "kali-airgap-fixture"
         val lane = lane(host) { texts -> texts.map { floatArrayOf(0f) } }

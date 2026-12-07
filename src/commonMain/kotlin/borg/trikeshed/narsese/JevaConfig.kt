@@ -117,6 +117,13 @@ data class JevaConfig(
             return KaliSwitch(sha256)
         }
 
+        /**
+         * The Kali lane's own limit, for an ask and for one batch of it: eight long prompts queue behind the other asks on the server's slots,
+         * so it outlasts the worker's [JevaConfig.timeoutMs]. It stays out of [JevaConfig.fields] on purpose: those name the namespace of the decisions.
+         */
+        fun kaliTimeoutMs(property: (String) -> String?, environment: (String) -> String?, default: Long): Long =
+            value(property, environment, "kali_timeout_ms")?.let { requireNotNull(it.toLongOrNull()?.takeIf { n -> n > 0 }) { "Invalid Jeva kali_timeout_ms" } } ?: default
+
         fun configured(property: (String) -> String?, environment: (String) -> String?): JevaConfig {
             fun value(name: String) = value(property, environment, name)
             val hostNames = _a["host_min_free_bytes", "host_max_swap_bytes", "host_max_free_drop_bytes",

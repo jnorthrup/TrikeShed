@@ -311,6 +311,7 @@ private fun decodeCapability(text: String): Capability {
         "cas*" -> Capability.CasAll
         "wireproto*" -> Capability.WireprotoAll
         "sctp*" -> Capability.SctpAll
+        "dht*" -> Capability.DhtAll
         "modelmux*" -> Capability.ModelAll
         "blackboard*" -> Capability.BlackBoardAll
         "trajectory*" -> Capability.TrajectoryAll
@@ -323,6 +324,7 @@ private fun decodeCapability(text: String): Capability {
         // custom is the only two-argument family: "custom:<kind>:<token>".
         "custom" -> Capability.Custom(arg.substringBefore(':'), arg.substringAfter(':', ""))
         "sctp" -> Capability.Sctp
+        "dht" -> Capability.Dht
         "modelmux" -> Capability.Model
         "blackboard" -> Capability.BlackBoard
         "trajectory" -> Capability.Trajectory

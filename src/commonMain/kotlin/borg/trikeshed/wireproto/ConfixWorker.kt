@@ -71,6 +71,7 @@ class ConfixWorker : ReactorEndpoint {
             is Capability.Wireproto -> "wireproto:" + cap.route
             is Capability.Custom -> "custom:" + cap.kind + ":" + cap.token
             is Capability.Sctp -> "sctp:"
+            is Capability.Dht -> "dht:"
             is Capability.Model -> "modelmux:"
             is Capability.BlackBoard -> "blackboard:"
             else -> cap.category + ":"
@@ -87,6 +88,7 @@ class ConfixWorker : ReactorEndpoint {
             "wireproto" -> Capability.Wireproto(arg)
             "custom" -> Capability.Custom(arg, if (parts.size > 2) parts[2] else "")
             "sctp" -> Capability.Sctp
+            "dht" -> Capability.Dht
             "modelmux" -> Capability.Model
             "blackboard" -> Capability.BlackBoard
             else -> Capability.Custom(cat, arg)

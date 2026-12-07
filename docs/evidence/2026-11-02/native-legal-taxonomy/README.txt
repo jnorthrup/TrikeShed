@@ -25,6 +25,9 @@ Actual SUMO terms verified from cached Merge.kif, upstream revision
 25bb366fdffd8769e741d2e22f215c2785bddce1, file CID sha256:bda2f68ce375f64134c5c58656f94a50f920444b3b17b0329ee00fd0437b3cc2:
   (subclass Certificate Text)                 line 16053
   (subclass Text ContentBearingObject)        line 15788
+Source and copyright owner of Merge.kif: IEEE. SUMO upstream:
+https://www.ontologyportal.org/ ; https://github.com/ontologyportal/sumo .
+Cite Ian Niles and Adam Pease, “Towards a Standard Upper Ontology,” FOIS 2001.
 The Certificate mapping is a synthetic assumption of this example. Only these
 two taxonomy edges are loaded, not the complete ontology or any norm calculus.
 The unrelated absent case predicate local:ServedOn is explicitly local, not a
