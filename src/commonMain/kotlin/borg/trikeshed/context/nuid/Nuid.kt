@@ -70,6 +70,9 @@ sealed class Capability(val category: String) {
     data object Sctp : Capability("sctp") {
         override fun familyRoot(): Capability = SctpAll
     }
+    data object Dht : Capability("dht") {
+        override fun familyRoot(): Capability = DhtAll
+    }
     data object Model : Capability("modelmux") {
         override fun familyRoot(): Capability = ModelAll
     }
@@ -90,6 +93,7 @@ sealed class Capability(val category: String) {
     data object CasAll : Capability("cas*")
     data object WireprotoAll : Capability("wireproto*")
     data object SctpAll : Capability("sctp*")
+    data object DhtAll : Capability("dht*")
     data object ModelAll : Capability("modelmux*")
     data object BlackBoardAll : Capability("blackboard*")
     data object SshAll : Capability("ssh*")

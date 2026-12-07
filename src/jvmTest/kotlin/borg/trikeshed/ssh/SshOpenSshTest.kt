@@ -15,7 +15,9 @@ import kotlin.test.assertEquals
 
 /** The installed OpenSSH client against [SshServerElement] over loopback TCP, through the userspace uring sockets. */
 class SshOpenSshTest {
-    fun onPath(name: String): File? = System.getenv("PATH").orEmpty().split(File.pathSeparatorChar).map { File(it, name) }.firstOrNull { it.canExecute() }
+    fun onPath(name: String): File? = System.getenv("PATH").orEmpty().split(File.pathSeparatorChar)
+        .flatMap { File(it, name).let { f -> if (f.canExecute()) listOf(f) else listOf(f, File(f.parentFile, "$name.exe")) } }
+        .firstOrNull { it.canExecute() }
 
     @Test fun openSshClientRunsACommandUnderEveryCipherMacAndKeyExchange() = runBlocking(Dispatchers.Default) {
         val ssh = onPath("ssh")
@@ -36,7 +38,7 @@ class SshOpenSshTest {
             suspend fun run(vararg options: String): String {
                 val process = ProcessBuilder(
                     _l[ssh!!.path, "-p", "$port", "-i", identity.path, "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=no",
-                        "-o", "UserKnownHostsFile=/dev/null", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "LogLevel=ERROR"] +
+                        "-o", "UserKnownHostsFile=${File(dir, "known_hosts").path}", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "LogLevel=ERROR"] +
                         options + _l["127.0.0.1", "greet"],
                 ).redirectErrorStream(true).start()
                 val output = withContext(Dispatchers.IO) { process.inputStream.readBytes() }

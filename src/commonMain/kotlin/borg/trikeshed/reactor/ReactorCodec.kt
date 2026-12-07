@@ -79,6 +79,7 @@ fun ConfixReactorEnvelope.toReactorAction(): ReactorAction {
         "cas" -> Capability.Cas(capabilityToken ?: "")
         "wireproto" -> Capability.Wireproto(capabilityToken ?: "")
         "sctp" -> Capability.Sctp
+        "dht" -> Capability.Dht
         "modelmux" -> Capability.Model
         "blackboard" -> Capability.BlackBoard
         "custom" -> {

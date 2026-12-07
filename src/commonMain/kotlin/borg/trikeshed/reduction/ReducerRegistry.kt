@@ -9,6 +9,7 @@ val borg.trikeshed.context.nuid.Capability.category: String
         is Capability.Cas -> "cas"
         is Capability.Wireproto -> "wireproto"
         is Capability.Sctp -> "sctp"
+        is Capability.Dht -> "dht"
         is Capability.Model -> "modelmux"
         is Capability.BlackBoard -> "blackboard"
         is Capability.Trajectory -> "trajectory"

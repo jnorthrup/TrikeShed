@@ -395,7 +395,7 @@ suspend fun openSctpElement(): SctpElement = SctpElement()
 class SctpElement(
    val streams: MutableMap<Int, StreamHandle> = mutableMapOf(),
    val associations: MutableMap<Long, SctpState> = mutableMapOf(),
-   val paths: List<String> = emptyList(),          // multi-homing: active path addresses
+   val paths: Series<SctpSubnetPath> = emptySeriesOf(),         // multi-homing: each path with the concentric scope it serves
    val congestionControl: String = "cubic",         // cubic | hstcp | rack — deterministic only
    val wire: SctpWire = SctpWire.default,           // packet boundary SPI; loopback unless registered
 ) : CoroutineContext.Element, StreamTransport {
@@ -406,7 +406,13 @@ class SctpElement(
 
     /** Per-path failover tracking — lazy-initialized from [paths] on first access. */
     val _pathStatuses: MutableMap<String, PathStatus> by lazy {
-        paths.associateTo(mutableMapOf()) { it to PathStatus(address = it) }
+        paths.view.associateTo(mutableMapOf()) { it.address to PathStatus(address = it.address) }
+    }
+
+    /** The path index a peer at [scope] is reached by (the innermost covering path), or null. */
+    fun pathFor(scope: borg.trikeshed.context.nuid.Subnet): SctpPath? {
+        val chosen = paths.pathFor(scope) ?: return null
+        return (0 until paths.size).firstOrNull { paths[it] == chosen }
     }
 
     /** Current primary path — first ACTIVE path, or null if none are active. */

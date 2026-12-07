@@ -1,6 +1,7 @@
 package borg.trikeshed.util.oroboros
 
 import borg.trikeshed.sctp.SctpElement
+import borg.trikeshed.context.StreamTransport
 import borg.trikeshed.lib.OpK
 import borg.trikeshed.lib.MetaSeries
 import borg.trikeshed.lib.FacetedRow
@@ -14,6 +15,8 @@ sealed class NgSctpGatewayK<out R> : OpK<R>() {
 class NgSctpGateway(
     private val sctpElement: SctpElement
 ) {
+    /** The element as the multi-stream transport: staged pool manifests ride its streams. */
+    val transport: StreamTransport get() = sctpElement
     fun facetRow(): FacetedRow<NgSctpGatewayK<*>> {
         return object : FacetedRow<NgSctpGatewayK<*>> {
             override val a: NgSctpGatewayK<*> = NgSctpGatewayK.GetSctpElement
