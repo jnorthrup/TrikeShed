@@ -32,6 +32,18 @@ sealed class ConfixIndexK<out R> : OpK<R>() {
     data object StructuralNodes : ConfixIndexK<Series<String?>>()
     /** Typed columns over a root array of objects; see [confixColumns]. */
     data object Columns        : ConfixIndexK<Cursor>()
+
+    // Logic facets of a [LogicSyntax] index: row numbers and QuadStore pool codes, no copied text.
+    /** Pool code of each name row's Turtle lexeme; -1 for lists, variables and logical words. */
+    data object Symbols        : ConfixIndexK<Series<Int>>()
+    /** The row that binds a variable occurrence (a CLIF quantifier, a CGIF defining label), or null. */
+    data object Binders        : ConfixIndexK<(Int) -> Int?>()
+    /** Rows read as atomic sentences: CLIF atoms, CGIF relations and typed concepts. */
+    data object Atoms          : ConfixIndexK<Series<Int>>()
+    /** The normal form of each asserted top-level sentence; a top-level conjunction asserts each conjunct. */
+    data object Sentences      : ConfixIndexK<Series<String>>()
+    /** The ContentId of each [Sentences] normal form: the CAS key shared by CLIF, CGIF and Turtle. */
+    data object StructuralHash : ConfixIndexK<Series<borg.trikeshed.job.ContentId>>()
 }
 
 /**
