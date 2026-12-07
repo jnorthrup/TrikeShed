@@ -7,8 +7,14 @@ import borg.trikeshed.reactor.*
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
-/** TLS codec only transforms bytes; every ciphertext byte travels through the owned uring stream. */
+/**
+ * TLS codec only transforms bytes; every ciphertext byte travels through the owned uring stream.
+ * Full duplex: one reader and one writer may run at once (a yamux session's two workers). The codec and the record
+ * order it writes are held under [codec]; the wire read that waits for the peer is not.
+ */
 internal class Libp2pTlsStream private constructor(
     private val wire: Libp2pStream,
     private val element: TlsElement,
@@ -16,6 +22,7 @@ internal class Libp2pTlsStream private constructor(
 ) : Libp2pStream {
     private var pending = byteArrayOf()
     private var closed = false
+    private val codec = Mutex()
 
     private suspend fun frames(frames: TlsFrames) {
         for (i in 0 until frames.size) {
@@ -35,22 +42,24 @@ internal class Libp2pTlsStream private constructor(
     override suspend fun read(maxBytes: Int): ByteArray {
         require(maxBytes in 1..1048576)
         check(!closed)
-        while (pending.isEmpty()) {
+        while (codec.withLock { pending.isEmpty() }) {
             if (endpoint.flowState.lifecycle == TlsConnectionState.CLOSED) return byteArrayOf()
             val bytes = wire.read(65536)
             check(bytes.isNotEmpty()) { "TLS transport EOF without close_notify" }
-            frames(endpoint.downstream(ByteSeries(bytes)))
+            codec.withLock { frames(endpoint.downstream(ByteSeries(bytes))) }
         }
-        val count = minOf(maxBytes, pending.size)
-        val result = pending.copyOfRange(0, count)
-        pending = pending.copyOfRange(count, pending.size)
-        return result
+        return codec.withLock {
+            val count = minOf(maxBytes, pending.size)
+            val result = pending.copyOfRange(0, count)
+            pending = pending.copyOfRange(count, pending.size)
+            result
+        }
     }
 
     override suspend fun write(bytes: ByteArray) {
         check(!closed)
         require(bytes.size <= 1048576)
-        frames(endpoint.upstream(ByteSeries(bytes)))
+        codec.withLock { frames(endpoint.upstream(ByteSeries(bytes))) }
     }
 
     override suspend fun close() {
@@ -58,7 +67,7 @@ internal class Libp2pTlsStream private constructor(
         closed = true
         // The peer may already have closed after yamux FIN/GOAWAY. Notification is advisory;
         // its real failed WRITE remains observable, while owned descriptor cleanup still settles.
-        runCatching { withTimeoutOrNull(1000) { frames(endpoint.close()) } }
+        runCatching { withTimeoutOrNull(1000) { codec.withLock { frames(endpoint.close()) } } }
         try { element.close() } finally { wire.close() }
     }
 

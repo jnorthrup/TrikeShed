@@ -1,6 +1,6 @@
 package borg.trikeshed.ipns
 
-import borg.trikeshed.lib.Series
+import borg.trikeshed.lib.*
 import kotlin.coroutines.CoroutineContext
 
 /** Peer ID multihash and binary multiaddrs, as carried by libp2p routing messages. */
@@ -67,4 +67,34 @@ object Libp2pMultistream {
         stream.write(frame(protocol))
         check(receive(stream) == protocol) { "Peer rejected protocol $protocol" }
     }
+
+    /** The first of [protocols] the peer accepts, in order; "na" moves to the next. */
+    suspend fun selectOneOf(stream: Libp2pStream, protocols: Series<String>): String {
+        stream.write(frame(HEADER))
+        check(receive(stream) == HEADER) { "Peer rejected multistream-select v1" }
+        for (protocol in protocols.view) {
+            stream.write(frame(protocol))
+            when (val answer = receive(stream)) {
+                protocol -> return protocol
+                NA -> continue
+                else -> error("Peer answered $answer to $protocol")
+            }
+        }
+        error("Peer supports none of ${protocols.view.joinToString()}")
+    }
+
+    /** Listener side: the protocol the dialer proposed among [supported], echoed; "na" to the rest. Null after [MAX_PROPOSALS]. */
+    suspend fun respond(stream: Libp2pStream, supported: Set<String>): String? {
+        check(receive(stream) == HEADER) { "Dialer did not open multistream-select v1" }
+        stream.write(frame(HEADER))
+        repeat(MAX_PROPOSALS) {
+            val proposed = receive(stream)
+            if (proposed in supported) { stream.write(frame(proposed)); return proposed }
+            stream.write(frame(NA))
+        }
+        return null
+    }
+
+    const val NA = "na"
+    const val MAX_PROPOSALS = 16
 }

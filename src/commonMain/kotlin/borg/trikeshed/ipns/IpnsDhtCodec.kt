@@ -16,7 +16,9 @@ data class IpnsDhtMessage(
     val record: IpnsDhtRecord? = null,
     val closerPeers: Series<Libp2pPeer> = 0 j { error("Empty peers") },
     /** Invalid/oversized peer advertisements are isolated from the authenticated record envelope. */
-    val rejectedPeers: Int = 0
+    val rejectedPeers: Int = 0,
+    /** GET_PROVIDERS answer, field 9 (providerPeers); same Peer message as closerPeers. */
+    val providerPeers: Series<Libp2pPeer> = 0 j { error("Empty providers") }
 )
 
 /** /ipfs/kad/1.0.0 protobuf schema; this is not an IPNS signature validator. */
@@ -37,17 +39,19 @@ object IpnsDhtCodec {
             require(record.key.size in 1..512 && record.value.size in 1..MAX_RECORD)
             chunks += IpnsProtobuf.bytes(3, IpnsProtobuf.bytes(1, record.key) + IpnsProtobuf.bytes(2, record.value))
         }
-        var count = 0
-        for (peer in message.closerPeers.view) {
-            require(++count <= MAX_PEERS)
-            validatePeerId(peer.id)
-            val fields = mutableListOf(IpnsProtobuf.bytes(1, peer.id))
-            var addresses = 0
-            for (address in peer.addresses.view) {
-                require(++addresses <= MAX_ADDRESSES && address.size in 1..MAX_ADDRESS)
-                fields += IpnsProtobuf.bytes(2, address)
+        for ((number, peers) in listOf(8 to message.closerPeers, 9 to message.providerPeers)) {
+            var count = 0
+            for (peer in peers.view) {
+                require(++count <= MAX_PEERS)
+                validatePeerId(peer.id)
+                val fields = mutableListOf(IpnsProtobuf.bytes(1, peer.id))
+                var addresses = 0
+                for (address in peer.addresses.view) {
+                    require(++addresses <= MAX_ADDRESSES && address.size in 1..MAX_ADDRESS)
+                    fields += IpnsProtobuf.bytes(2, address)
+                }
+                chunks += IpnsProtobuf.bytes(number, concatenate(fields))
             }
-            chunks += IpnsProtobuf.bytes(8, concatenate(fields))
         }
         return concatenate(chunks).also { require(it.size <= MAX_MESSAGE) }
     }
@@ -61,20 +65,22 @@ object IpnsDhtCodec {
         require(key.size <= 512)
         val record = single(fields, 3, 2)?.bytes?.let(::decodeRecord)
         val peers = mutableListOf<Libp2pPeer>()
+        val providers = mutableListOf<Libp2pPeer>()
         var rejected = 0
-        for (field in fields) if (field.number == 8) {
-            if (field.wireType != 2 || peers.size >= MAX_PEERS) {
+        for (field in fields) if (field.number == 8 || field.number == 9) {
+            val into = if (field.number == 8) peers else providers
+            if (field.wireType != 2 || into.size >= MAX_PEERS) {
                 rejected++
                 continue
             }
             try {
-                peers += decodePeer(field.bytes)
+                into += decodePeer(field.bytes)
             } catch (_: IllegalArgumentException) {
                 // A bad address list must not erase an otherwise valid record or other closer peers.
                 rejected++
             }
         }
-        return IpnsDhtMessage(kind, key, record, peers.toSeries(), rejected)
+        return IpnsDhtMessage(kind, key, record, peers.toSeries(), rejected, providers.toSeries())
     }
 
     fun decodeRecord(bytes: ByteArray): IpnsDhtRecord {
