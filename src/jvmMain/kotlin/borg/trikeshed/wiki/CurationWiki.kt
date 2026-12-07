@@ -98,12 +98,12 @@ class CurationWiki(val nodes: ConstellationNodes) {
             for (index in statements) append("- ").append(literal(book.statements[index].sentence)).append('\n')
             append('\n')
         }
-        val reading = owner.readingFile(book.name, ordinal)
-        if (!reading.exists()) {
+        val reading = owner.readingShelf(book.name).read(ordinal)
+        if (reading == null) {
             append("## Readings\n\nNo retained sentence reading is available for this section.\n")
             return@buildString
         }
-        val sentences = requireNotNull(reify(reading.readBytes()) as? List<*>) { "Invalid retained reading: ${book.name} section $ordinal" }
+        val sentences = requireNotNull(reify(reading) as? List<*>) { "Invalid retained reading: ${book.name} section $ordinal" }
             .map { requireNotNull(it as? Map<*, *>) { "Invalid retained sentence: ${book.name} section $ordinal" } }
         fun terms(sentence: Map<*, *>): List<Map<*, *>> = (sentence["concepts"] as? List<*>).orEmpty()
             .map { requireNotNull(it as? Map<*, *>) { "Invalid retained concept: ${book.name} section $ordinal" } }

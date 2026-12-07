@@ -411,8 +411,10 @@ class CurationIntake(
         val providerTally = d.decisionProvider?.let { providerTallies.getValue(d.project to it) }
         val constellation = d.project
         var r = emptyMap<String, LcncNodeRunner>()
-        val params = mapOf("constellation" to constellation) +
+        var params = mapOf("constellation" to constellation) +
             (d.decisionProvider?.let { mapOf("decisionProvider" to it.id) } ?: emptyMap())
+        // The provider this document is judged by: the one admitted with it, until access to it is refused (no key, airgap, no runtime).
+        var provider = d.decisionProvider
         suspend fun selectedCurrent() {
             d.expected?.let { expected ->
                 val current = requireNotNull(corpus.document(d.project, d.id)) { "Selected document is unavailable" }
@@ -478,9 +480,24 @@ class CurationIntake(
                 return result
             }
             // The provider is asked once the text is read: its availability check queues behind the worker's inference.
-            suspend fun access(): ConstellationNodes? = (d.decisionProvider?.let { root?.ingestAccess(it) } ?: root).also { nodes ->
-                r = if (d.decisionProvider != null && nodes != null)
+            suspend fun access(): ConstellationNodes? {
+                val nodes = d.decisionProvider?.let { chosen ->
+                    try { root?.ingestAccess(chosen) }
+                    catch (refused: kotlinx.coroutines.CancellationException) { throw refused }
+                    // A missing key, an airgap or an absent runtime is no reason to refuse a document: it is read and joined
+                    // without judgments, which are asked later by name, when the provider is reachable.
+                    catch (refused: Exception) {
+                        provider = null
+                        params = mapOf("constellation" to constellation)
+                        t.note = "${d.id}: scoring deferred: ${refused.message ?: refused}"
+                        providerTally?.note = t.note
+                        System.err.println("[INTAKE] $constellation/${d.id}: scoring deferred: ${refused.message ?: refused}")
+                        root
+                    }
+                } ?: root
+                r = if (provider != null && nodes != null)
                     LinkedHashMap<String, LcncNodeRunner>().also { nodes.register(it) } else runners()
+                return nodes
             }
             fun runner(type: String) = r[type] ?: error("no runner '$type'")
             if (d.mode is Mode.ReviewRequired) {
@@ -537,16 +554,16 @@ class CurationIntake(
             val nodes = access()
             // Held only when curated from this very text: a re-read source curates again by itself.
             if (nodes != null && nodes.holds(constellation, d.id, borg.trikeshed.job.ContentId.of(text.encodeToByteArray()).value)) {
-                d.decisionProvider?.let { provider -> reading.withLock {
+                provider?.let { chosen -> reading.withLock {
                     if (discarded()) return
-                    score(provider, d.id)
+                    score(chosen, d.id)
                     if (discarded(orphan = true)) return
                     selectedCurrent()
                     afterJoin { runner(ConstellationNodes.JOIN).run(
                         LcncNode("join", ConstellationNodes.JOIN, params = params), mapOf("book" to d.id)) }
                 } }
-                if (!completed(d.decisionProvider != null)) return
-                if (d.decisionProvider != null) {
+                if (!completed(provider != null)) return
+                if (provider != null) {
                     grabbing(d)
                 }
                 return
@@ -573,7 +590,7 @@ class CurationIntake(
             selectedCurrent()
             afterJoin { runner(ConstellationNodes.JOIN).run(
                 LcncNode("join", ConstellationNodes.JOIN, params = params), mapOf("book" to book)) }
-            d.decisionProvider?.let {
+            provider?.let {
                 afterJoin { score(it, book.toString()) }
                 afterJoin {
                     selectedCurrent()
@@ -584,7 +601,7 @@ class CurationIntake(
             if (!completed(joinedNow = true)) return
             System.err.println("[INTAKE] ${d.project}/${d.id}: ${curated["statements"]} statements from ${curated["sections"]} sections")
             }
-            if (d.decisionProvider != null) {
+            if (provider != null) {
                 grabbing(d)
             }
         } catch (e: kotlinx.coroutines.CancellationException) {

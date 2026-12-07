@@ -7,6 +7,7 @@ import borg.trikeshed.parse.jsonOf
 import borg.trikeshed.collections.bits.RoaringSeries
 import borg.trikeshed.graal.ConfixBlackboard
 import borg.trikeshed.graal.subvm.CoreNlpRuntime
+import borg.trikeshed.cas.SectionShelf
 import borg.trikeshed.kif.KifKnowledgeBase
 import borg.trikeshed.job.CasStore
 import borg.trikeshed.job.BoundedCasReader
@@ -458,8 +459,8 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
             f.writeText(f.readLines().filter { it.isNotBlank() && it != book }.joinToString("") { it + "\n" })
         }
         for (f in listOf(bookFile(book), sourceFile(book), parserMarker(book), File(books, "${safe(book)}.sections.jsonl"))) f.delete()
-        File(books, "${safe(book)}.readings").deleteRecursively()
-        for (suffix in judgmentSuffixes(book).view) File(books, "${safe(book)}.$suffix").deleteRecursively()
+        readingShelf(book).delete()
+        for (suffix in judgmentSuffixes(book).view) SectionShelf(files, File(books, "${safe(book)}.$suffix").absolutePath).delete()
         invalidateSource(book)
     }
 
@@ -479,8 +480,8 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
     private fun judgmentSuffixes(name: String): Series<String> {
         val prefix = "${safe(name)}."
         val base = DecisionProvider.entries.map { it.tableSuffix }
-        val held = books.listFiles { f -> f.isDirectory && f.name.startsWith(prefix) && !f.name.endsWith(".history") }
-            .orEmpty().map { it.name.removePrefix(prefix) }.filter { suffix ->
+        val held = books.listFiles { f -> (f.isDirectory || f.name.endsWith(SectionShelf.PACK)) && f.name.startsWith(prefix) && !f.name.endsWith(".history") }
+            .orEmpty().map { it.name.removePrefix(prefix).removeSuffix(SectionShelf.PACK) }.filter { suffix ->
                 base.any { suffix == it || suffix.startsWith("$it-") }
             }
         return (base + held + tableSuffix).distinct().toSeries()
@@ -609,29 +610,31 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
         (t["establishes"] as? List<*>).orEmpty().mapNotNull { (it as? Map<*, *>)?.get("premise")?.toString() }
     }.toSet()
 
-    /** Jev's table for section [k] of a book, beside its readings. */
+    /** Jev's tables of a book, beside its readings: one shelf per provider and model. */
     private fun tableDirectory(name: String) = File(books, "${safe(name)}.${tableSuffix}")
-    private fun tableFile(name: String, k: Int) = File(tableDirectory(name), "$k.json")
+    private fun tableShelf(name: String) = SectionShelf(files, tableDirectory(name).absolutePath)
+
+    /** The saved readings of a book, section by section. */
+    fun readingShelf(name: String) = SectionShelf(files, File(books, "${safe(name)}.readings").absolutePath)
 
     /**
-     * Section [k]'s Jev table, reified once per version of its file: fidelity, establishes, locating a book, priming
+     * Section [k]'s Jev table, reified once per version of its bytes: fidelity, establishes, locating a book, priming
      * NARS, the section view, the ring's replay, scoring and the oracle all read the same parse.
      */
-    private fun tableOf(name: String, k: Int): Map<*, *>? = tableOf(tableFile(name, k))
+    private fun tableOf(name: String, k: Int): Map<*, *>? = tableOf(tableShelf(name), k)
 
-    private fun tableOf(f: File): Map<*, *>? {
-        if (!f.isFile) return null
-        val stamp = f.lastModified() * 31 + f.length()
-        synchronized(reified) { reified[f.path]?.takeIf { it.first == stamp }?.let { return it.second } }
-        val t = reifyMap(f.readText())
-        synchronized(reified) { reified[f.path] = stamp to t }
+    private fun tableOf(shelf: SectionShelf, k: Int): Map<*, *>? {
+        val key = shelf.directory + "/" + k
+        val stamp = shelf.stamp(k)
+        synchronized(reified) { reified[key]?.takeIf { it.first == stamp }?.let { return it.second } }
+        val t = reifyMap((shelf.read(k) ?: return null).decodeToString())
+        synchronized(reified) { reified[key] = stamp to t }
         return t
     }
 
     /** Every Jev table of a book, by section ordinal. */
     private fun tablesOf(name: String): List<Pair<Int, Map<*, *>>> =
-        tableDirectory(name).listFiles { x -> x.name.endsWith(".json") }.orEmpty()
-            .mapNotNull { f -> f.name.removeSuffix(".json").toIntOrNull()?.let { k -> tableOf(f)?.let { k to it } } }
+        tableShelf(name).let { shelf -> shelf.ordinals().toList().mapNotNull { k -> tableOf(shelf, k)?.let { k to it } } }
 
     /** The links out of a book its tables hold referenced, each address once at its highest noul, in section order. */
     fun referenced(name: String): List<Map<*, *>> = tablesOf(name).sortedBy { it.first }
@@ -735,7 +738,7 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
     /** A section's reading: as curation saved it, else parsed once now and saved beside the book. */
     private fun reading(name: String, k: Int, body: String): List<Map<*, *>> {
         val f = readingFile(name, k)
-        return f.takeIf { files.isFile(it.absolutePath) }?.let { (reify(files.readString(it.absolutePath)) as? List<*>)?.map { s -> s as Map<*, *> } }
+        return readingShelf(name).read(k)?.let { (reify(it.decodeToString()) as? List<*>)?.map { s -> s as Map<*, *> } }
             ?: sentences(body, CoreNlpRuntime().use { it.analyze(body) }).also {
                 files.mkdirs(f.parentFile.absolutePath); files.writeAtomically(f.absolutePath, jsonOf(it).encodeToByteArray())
             }
@@ -1009,11 +1012,7 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
                 )
                 check(stagedAt().size == count) { "Book section count changed while scoring" }
                 requireDecisionAccess()
-                for (k in 0 until count) {
-                    val f = tableFile(name, k)
-                    files.mkdirs(f.parentFile.absolutePath)
-                    files.writeAtomically(f.absolutePath, files.readAllBytes(File(stage, "$k.json").absolutePath))
-                }
+                tableShelf(name).publish(stage.absolutePath, count)
                 files.deleteRecursively(stage.absolutePath)
             } catch (failure: Exception) {
                 // The stage stays: the next score of this book resumes from it.
@@ -1179,10 +1178,10 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
         val savedSections = sectionText?.lineSequence()?.filter(String::isNotEmpty)?.map { (reify(it) as? String).orEmpty() }?.toList().orEmpty()
         val parserMarkerText = parserMarker(base).absolutePath.let { if (compatibleParser && files.isFile(it)) files.readString(it) else null }
         val retained = compatibleParser && files.isFile(sourcePath) && files.readString(sourcePath) == source.extractedTextCid.value &&
-            savedSections.isNotEmpty() && savedSections.indices.all { files.isFile(readingFile(base, it).absolutePath) }
+            savedSections.isNotEmpty() && readingShelf(base).let { shelf -> savedSections.indices.all(shelf::has) }
         require(!snapshotOnly || retained) { "book.snapshot requires the retained parser reading of this exact source" }
         val sections = if (retained) savedSections else SectionShapes.sections(source.text).texts
-        val parserIdentities = mutableListOf<Pair<String, ContentId>>()
+        val parserIdentities = mutableListOf<Pair<Int, ContentId>>()
         val pendingReadings = if (snapshotOnly) mutableListOf<Pair<Int, ByteArray>>() else null
         val spans = ArrayList<BookClause>()
         val clauses = ArrayList<List<NormClause>>()
@@ -1235,9 +1234,9 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
             else files.writeAtomically(readingFile(name, k).absolutePath, bytes)
         }
         if (retained) for ((k, _) in sections.withIndex()) {
-            val parserText = files.readString(readingFile(base, k).absolutePath)
+            val parserText = requireNotNull(readingShelf(base).read(k)) { "Retained parser reading $k of $base is missing" }.decodeToString()
             val parserReceipt = store.put(parserText.encodeToByteArray())
-            parserIdentities.add(readingFile(base, k).absolutePath to parserReceipt)
+            parserIdentities.add(k to parserReceipt)
             @Suppress("UNCHECKED_CAST")
             val reading = reify(parserText) as List<Map<String, Any?>>
             val found = ArrayList<NormClause>()
@@ -1276,7 +1275,7 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
                 parserMarker(base).absolutePath.let { if (files.isFile(it)) files.readString(it) else null } == parserMarkerText &&
                 files.isFile(sourcePath) && files.readString(sourcePath) == source.extractedTextCid.value &&
                 files.isFile(sectionsPath) && files.readString(sectionsPath) == sectionText &&
-                parserIdentities.all { (path, cid) -> files.isFile(path) && ContentId.of(files.readAllBytes(path)) == cid }) {
+                parserIdentities.all { (k, cid) -> readingShelf(base).read(k)?.let { ContentId.of(it) } == cid }) {
                 "Retained book source or parser reading changed during snapshot"
             }
             if (pendingReadings != null)
@@ -1299,6 +1298,7 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
         save(book); saveSections(name, sections)
         files.writeAtomically(sourceFile(name).absolutePath, source.extractedTextCid.value.encodeToByteArray())
         files.writeAtomically(File(books, "${safe(name)}.curation").absolutePath, receiptCid.value.encodeToByteArray())
+        readingShelf(name).seal()
         require(files.readString(parserMarker(name).absolutePath) == inProgressMarker) { "Output parser generation changed during publication" }
         files.writeAtomically(parserMarker(name).absolutePath, jsonOf(parserProvenance +
             mapOf("state" to "complete", "generation" to generation, "extractedTextCid" to source.extractedTextCid.value)).encodeToByteArray())
@@ -1435,6 +1435,7 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
         val source = borg.trikeshed.job.ContentId.of(text.encodeToByteArray()).value
         sourceFile(name).writeText(source)
         landLanes(name, convention("constellation") ?: name, source, book, sections)
+        readingShelf(name).seal()
         invalidateFamilyViews()
         // Conformance: each noted statement is held (the text states it), contradicted (the text states the
         // opposing force on its proposition), or unstated.
@@ -1467,7 +1468,7 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
             ?: b.headings.indexOfFirst { it.startsWith(section) }.takeIf { it >= 0 }
             ?: return mapOf("error" to "no section '$section' in '$bookName'")
         // A section is parsed once per reading of its book: turning pages back, or a second viewer, reads the parse kept.
-        val seen = "$bookName\u0000$k\u0000${File(books, "${safe(bookName)}.source").takeIf { it.isFile }?.readText().orEmpty()}\u0000${tableFile(bookName, k).lastModified()}\u0000$senseEpoch"
+        val seen = "$bookName\u0000$k\u0000${File(books, "${safe(bookName)}.source").takeIf { it.isFile }?.readText().orEmpty()}\u0000${tableShelf(bookName).stamp(k)}\u0000$senseEpoch"
         synchronized(parsed) { parsed[seen] }?.let { return it }
         return read(b, bookName, k).also { v -> synchronized(parsed) { parsed[seen] = v } }
     }
@@ -1487,7 +1488,7 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
                 "of" to b.headings.size, "heading" to b.headings[k], "text" to text,
                 "provenance" to b.provenance, "ontologyCid" to receipt["ontologyCid"],
                 "ontologyVersion" to receipt["ontologyVersion"], "curationReceiptCid" to cid,
-                "sentences" to readingFile(bookName, k).absolutePath.let { if (files.isFile(it)) reify(files.readString(it)) else null },
+                "sentences" to readingShelf(bookName).read(k)?.let { reify(it.decodeToString()) },
                 "statements" to relationships, "relationships" to relationships,
                 "unresolved" to receipt["unresolved"], "reviewStatus" to "unreviewed")
         }
@@ -1986,8 +1987,7 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
      * the commonest year its opening states. Its register: the share of its lowercase nouns the lexicon does not map.
      */
     fun located(name: String): Located {
-        val tables = tableDirectory(name)
-        val stamp = bookFile(name).lastModified() * 31 + tables.lastModified()
+        val stamp = bookFile(name).lastModified() * 31 + tableShelf(name).stamp()
         synchronized(located) { located[name]?.takeIf { it.first == stamp }?.let { return it.second } }
         // The book's own record, read here rather than loaded: loading a book types its bearers where it is located.
         val record = bookFile(name).takeIf { it.isFile }?.let { reifyMap(it.readText()) }
@@ -2014,8 +2014,9 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
             .firstOrNull { it.first > 0 } ?: (0 to "none")
         var nouns = 0; var unmapped = 0
         // The register from a sample of the book's readings, at most REGISTER_SECTIONS of them spread evenly.
-        for (k in 0 until sections step maxOf(1, sections / REGISTER_SECTIONS)) readingFile(name, k).takeIf { it.isFile }?.let { f ->
-            for (s in reify(f.readText()) as? List<*> ?: emptyList<Any?>()) for (c in ((s as? Map<*, *>)?.get("concepts") as? List<*>).orEmpty()) {
+        val readings = readingShelf(name)
+        for (k in 0 until sections step maxOf(1, sections / REGISTER_SECTIONS)) readings.read(k)?.let { bytes ->
+            for (s in reify(bytes.decodeToString()) as? List<*> ?: emptyList<Any?>()) for (c in ((s as? Map<*, *>)?.get("concepts") as? List<*>).orEmpty()) {
                 val m = c as? Map<*, *> ?: continue
                 val w = m["word"]?.toString().orEmpty()
                 if (w.length < 3 || !w.all { it in 'a'..'z' }) continue
@@ -2431,7 +2432,10 @@ class ConstellationNodes(private val stateDir: File, private val blackboard: Con
                     model(KaliSwitch.PROVIDER, caps = setOf("embed"), baseUrl = url, provider = KaliSwitch.PROVIDER,
                         wireModel = "jeva", providerOnly = true, airgapHost = true)
                 }
-                JevaKali.open(jevaConfig, gguf.jevaPort(KaliSwitch.PROVIDER, switch.sha256, url, jevaConfig.timeoutMs))
+                val askMs = JevaConfig.kaliTimeoutMs(java.lang.System::getProperty, System::getenv, jevaConfig.timeoutMs)
+                // One batch waits behind the asks that share the server's slots, not behind its whole ask: a reply lost to a dropped connection is noticed at that, not at the ask's limit.
+                val batchMs = maxOf(jevaConfig.timeoutMs, askMs / JevaKali.ASKS)
+                JevaKali.open(jevaConfig.copy(timeoutMs = askMs), gguf.jevaPort(KaliSwitch.PROVIDER, switch.sha256, url, batchMs))
             }
             // TRIKESHED_JEVA_TANDEM (or trikeshed.jeva.tandem) set: every ask the GGUF port answers is asked of the MLX port too, under one head.
             val tandem = (java.lang.System.getProperty("trikeshed.jeva.tandem") ?: System.getenv("TRIKESHED_JEVA_TANDEM"))

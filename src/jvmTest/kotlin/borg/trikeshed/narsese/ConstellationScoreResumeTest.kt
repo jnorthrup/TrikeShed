@@ -1,9 +1,11 @@
 package borg.trikeshed.narsese
 
+import borg.trikeshed.cas.SectionShelf
 import borg.trikeshed.graal.ConfixBlackboard
 import borg.trikeshed.parse.jsonOf
 import borg.trikeshed.parse.reifyMap
 import borg.trikeshed.userspace.nio.channels.spi.JvmProcessOperations
+import borg.trikeshed.userspace.nio.file.spi.JvmFileOperations
 import kotlinx.coroutines.*
 import java.io.File
 import java.nio.file.Files
@@ -62,8 +64,11 @@ for line in sys.stdin:
     private fun stages(h: File) = File(h, "constellations").listFiles { f -> f.isDirectory && f.name.startsWith(".$book.") }.orEmpty().sortedBy { it.name }
     /** The namespace a stage or table directory is named for: the scoring node takes the identity the worker reports, not the one it was built with. */
     private fun namespaces(h: File) = stages(h).map { it.name.removePrefix(".$book.").substringBeforeLast('.') }
-    private fun tables(h: File) = File(h, "constellations/books").listFiles { f -> f.isDirectory && f.name.startsWith("$book.") && f.name != "$book.readings" }.orEmpty().flatMap { d -> d.listFiles { f -> f.name.endsWith(".json") }.orEmpty().toList() }
-        .sortedBy { it.name.removeSuffix(".json").toInt() }.map { it.readText() }
+    /** The published tables, section by section: each provider's shelf is a pack beside the book, or a directory while it is loose. */
+    private fun tables(h: File) = File(h, "constellations/books").listFiles { f -> f.name.startsWith("$book.") && f.name != "$book.readings" && f.name != "$book.readings.zst" && (f.isDirectory || f.name.endsWith(SectionShelf.PACK)) }.orEmpty()
+        .map { it.path.removeSuffix(SectionShelf.PACK) }.distinct()
+        .flatMap { d -> SectionShelf(JvmFileOperations(), d).let { shelf -> shelf.ordinals().map { k -> k to shelf.read(k)!!.decodeToString() } } }
+        .sortedBy { it.first }.map { it.second }
     /** What the section's table says apart from what it cost to ask. */
     private fun judged(table: String) = reifyMap(table).filterKeys { it !in setOf("asked", "requests", "tokens") }
 
@@ -94,6 +99,8 @@ for line in sys.stdin:
             assertEquals(emptyList(), stages(cut), "the stage is gone once the tables are published")
             assertEquals(sections, nodes.scoring().single()["tabled"]); assertEquals(staged.size, nodes.scoring().single()["resumed"])
             val resumed = tables(cut)
+            val shelves = File(cut, "constellations/books").listFiles { f -> f.name.startsWith("$book.") && f.name != "$book.readings" && f.name != "$book.readings.zst" }.orEmpty()
+            assertTrue(shelves.none { it.isDirectory } && shelves.any { it.name.endsWith(SectionShelf.PACK) }, "the published tables are one pack per provider, no loose directory: ${shelves.map { it.name }}")
             for ((n, text) in kept) assertEquals(text, resumed[n.removeSuffix(".json").toInt()], "staged section $n is published as staged")
             assertEquals(uninterrupted.map(::judged), resumed.map(::judged), "the resumed book is judged as the uninterrupted one")
         }
