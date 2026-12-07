@@ -52,6 +52,13 @@ class Couch(
     /** Design-doc rewrites: read from `_design/forge` so the app's routing is itself a document. */
     val designId = "_design/forge"
 
+    /**
+     * Ids this database does not show: a read, `_all_docs`, `_changes` and the feed a peer replicates act as if no revision of such an id
+     * were there, so a revision named in no change cannot be fetched by its content id either. For what must never leave through the wire
+     * and that an older daemon wrote into it anyway (S65: the log keeps those revisions; it is not rewritten here). Null shows everything.
+     */
+    var hidden: ((String) -> Boolean)? = null
+
     // ── info ──────────────────────────────────────────────────────
 
     /** 1-based update sequence; 0 for an empty database. */
@@ -64,7 +71,7 @@ class Couch(
         val ids = store.ids()
         for (i in 0 until ids.a) {
             val id = ids.b(i)
-            if (!store.head.isDeleted(id) && !id.startsWith("_design/")) {
+            if (!store.head.isDeleted(id) && !id.startsWith("_design/") && hidden?.invoke(id) != true) {
                 docCount++
             }
         }
@@ -78,21 +85,43 @@ class Couch(
 
     // ── documents ─────────────────────────────────────────────────
 
+    /** Every live document this database shows: not a tombstone, not hidden. What a reader that lists documents and does not name an id asks (S72). */
+    fun shown(): List<Document> = store.all().filter { !isTombstone(it) && hidden?.invoke(it.id) != true }
+
+    /**
+     * The ids of the live documents this database holds and [hidden] keeps from every call: what is left of what it was told not to show. A daemon
+     * that moved such documents elsewhere asks once it has set [hidden] and says what stayed (S72), because a document that stays is still in the
+     * log and the CAS. Ids only: no body is read. Sorted; empty when nothing is hidden.
+     */
+    fun hiddenLive(): List<String> {
+        val hide = hidden ?: return emptyList()
+        val ids = store.ids()
+        val left = ArrayList<String>()
+        for (i in 0 until ids.a) {
+            val id = ids.b(i)
+            if (!store.head.isDeleted(id) && hide(id)) left += id
+        }
+        return left.sorted()
+    }
+
     /** The document as its 1.x JSON body, or null when absent/deleted. */
     fun docJson(id: String): Map<String, Any?>? {
+        if (hidden?.invoke(id) == true) return null
         val doc = store.get(id) ?: return null
         if (isTombstone(doc)) return null
         return render(doc, store.head.getRev(id))
     }
 
-    /** 201 {ok,id,rev} | 409 conflict. */
+    /** 201 {ok,id,rev} | 403 forbidden (a hidden id) | 409 conflict. */
     fun put(id: String, body: Map<String, Any?>, rev: String?): Map<String, Any?> {
+        if (hidden?.invoke(id) == true) return forbidden(id)
         val doc = toDocument(id, body)
         val ok = store.put(doc, rev ?: body["_rev"] as? String)
         return if (ok) mapOf("ok" to true, "id" to id, "rev" to store.head.getRev(id)) else conflict(id)
     }
 
     fun delete(id: String, rev: String?): Map<String, Any?> {
+        if (hidden?.invoke(id) == true) return forbidden(id)
         if (store.get(id) == null || isTombstone(store.get(id)!!)) return mapOf("error" to "not_found", "reason" to "missing")
         if (rev == null) return conflict(id)
         return if (store.delete(id, rev)) mapOf("ok" to true, "id" to id, "rev" to store.head.getRev(id)) else conflict(id)
@@ -114,7 +143,7 @@ class Couch(
         val rawIds = ArrayList<String>()
         for (i in 0 until storeIds.a) {
             val id = storeIds.b(i)
-            if (!store.head.isDeleted(id)) {
+            if (!store.head.isDeleted(id) && hidden?.invoke(id) != true) {
                 rawIds.add(id)
             }
         }
@@ -144,7 +173,7 @@ class Couch(
             "total_rows" to total,
             "offset" to skip.coerceAtMost(ids.size),
             "rows" to page.map { id ->
-                val rev = store.head.getRev(id)
+                val rev = if (hidden?.invoke(id) == true) null else store.head.getRev(id)
                 // A key the database never held is a row that says so (CouchDB: {"key":…,"error":"not_found"}), not a row with a null revision;
                 // one it held and deleted names its tombstone and has no document.
                 if (keys != null && rev == null) return@map linkedMapOf<String, Any?>("key" to id, "error" to "not_found")
@@ -174,7 +203,11 @@ class Couch(
     suspend fun framesSince(since: Long, limit: Int = Int.MAX_VALUE): List<CouchCommittedFrame> {
         require(limit >= 0) { "Negative Couch changes limit" }
         val s = store.changes.afterSequence(since - 1)
-        return List(minOf(s.size, limit)) { s[it] }
+        val hide = hidden ?: return List(minOf(s.size, limit)) { s[it] }
+        val shown = ArrayList<CouchCommittedFrame>()
+        var at = 0
+        while (at < s.size && shown.size < limit) s[at++].let { if (!hide(it.docId)) shown.add(it) }
+        return shown
     }
 
     suspend fun changes(since: Long, limit: Int = Int.MAX_VALUE, includeDocs: Boolean = false): Map<String, Any?> {
@@ -196,7 +229,7 @@ class Couch(
     fun revsDiff(offered: Map<String, List<String>>): Map<String, Any?> {
         val out = linkedMapOf<String, Any?>()
         for ((id, revs) in offered) {
-            val head = store.head.getRev(id)
+            val head = if (hidden?.invoke(id) == true) null else store.head.getRev(id)
             val missing = revs.filter { it != head }
             if (missing.isNotEmpty()) out[id] = mapOf("missing" to missing)
         }
@@ -207,6 +240,7 @@ class Couch(
     fun bulkDocs(docs: List<Map<String, Any?>>, newEdits: Boolean): List<Map<String, Any?>> = docs.map { body ->
         val id = body["_id"] as? String ?: ContentId.of(jsonOf(body).encodeToByteArray()).hex
         val deleted = body["_deleted"] == true
+        if (hidden?.invoke(id) == true) return@map forbidden(id)
         if (!newEdits) {
             val rev = body["_rev"] as? String ?: return@map mapOf("id" to id, "error" to "bad_request", "reason" to "new_edits=false requires _rev")
             val doc = if (deleted) null else toDocument(id, body)
@@ -256,6 +290,7 @@ class Couch(
      * the live document.
      */
     fun attachment(id: String, rev: String? = null): Pair<String, ByteArray>? {
+        if (hidden?.invoke(id) == true) return null
         val doc = when {
             rev == null || rev == store.head.getRev(id) -> store.get(id)?.takeUnless { isTombstone(it) }
             else -> bodyBlob(rev)?.let { CouchStoreFactory.documentFromBody(it) }?.takeIf { it.id == id }
@@ -353,6 +388,9 @@ class Couch(
     private fun field(doc: Document, name: String): Any? = doc.fields.firstOrNull { it.name == name }?.value
 
     private fun conflict(id: String) = mapOf("error" to "conflict", "reason" to "Document update conflict.", "id" to id)
+
+    /** CouchDB's word for a write its database will not take; the wire answers it 403. */
+    private fun forbidden(id: String) = mapOf("error" to "forbidden", "reason" to "This id is not part of this database.", "id" to id)
 
     fun render(doc: Document, rev: String?): Map<String, Any?> {
         val m = linkedMapOf<String, Any?>("_id" to doc.id, "_rev" to rev)

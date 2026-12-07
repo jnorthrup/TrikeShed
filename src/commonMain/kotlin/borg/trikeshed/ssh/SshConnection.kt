@@ -148,7 +148,7 @@ class SshConnection internal constructor(
             for (payload in outbox) transport.send(payload)
         } catch (failure: Throwable) {
             outbox.close(failure)
-            withContext(NonCancellable) { transport.wire.close() }
+            withContext(NonCancellable) { transport.closeWire() }
             if (failure is CancellationException) throw failure
         }
     }
@@ -162,7 +162,7 @@ class SshConnection internal constructor(
         } finally {
             outbox.close()
             withContext(NonCancellable) {
-                transport.wire.close()
+                transport.closeWire()
                 tableLock.withLock {
                     for (channel in table.values) channel.shutdown()
                     for (open in pending.values) open.completeExceptionally(SshException(SshDisconnectReason.CONNECTION_LOST, "connection closed"))
@@ -424,16 +424,31 @@ class SshConnection internal constructor(
             return SshConnection(transport, user, null, direct, scope.coroutineContext)
         }
 
-        /** A server's side of one accepted [wire]: key exchange under [hostKeys], authentication by [authenticator], then an opened connection. */
+        /** How long an accepted wire may take to authenticate, as OpenSSH's `LoginGraceTime`. */
+        const val LOGIN_GRACE_MILLIS = 120_000L
+
+        /**
+         * A server's side of one accepted [wire]: key exchange under [hostKeys], authentication by [authenticator], then an opened connection.
+         * The key exchange and the authentication wait on the peer for as long as it likes, and a wire that is still waiting there holds a
+         * descriptor and a coroutine: one that has not authenticated in [loginGraceMillis] is disconnected.
+         */
         suspend fun accept(
             scope: CoroutineScope, wire: PeerStream, hostKeys: List<SshSigner>, authenticator: SshAuthenticator, sessions: SshCommandHandler,
             direct: SshDirectHandler? = null, preference: SshPreference = SshPreference(), rekeyBytes: Long = 1L shl 30,
+            loginGraceMillis: Long = LOGIN_GRACE_MILLIS,
         ): SshConnection {
             val transport = SshTransport(wire, true, preference, hostKeys = hostKeys, rekeyBytes = rekeyBytes)
             val user: String
             try {
-                transport.handshake()
-                user = transport.serveAuthentication(authenticator)
+                user = try {
+                    withTimeout(loginGraceMillis) {
+                        transport.handshake()
+                        transport.serveAuthentication(authenticator)
+                    }
+                } catch (late: TimeoutCancellationException) {
+                    currentCoroutineContext().ensureActive() // a cancellation of the caller's own is not this wire's refusal
+                    throw SshException(SshDisconnectReason.BY_APPLICATION, "login grace time of $loginGraceMillis ms exceeded", late)
+                }
             } catch (failure: Throwable) {
                 withContext(NonCancellable) { transport.disconnect((failure as? SshException)?.reason ?: SshDisconnectReason.BY_APPLICATION, failure.message ?: "") }
                 throw failure

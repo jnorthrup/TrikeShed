@@ -1756,7 +1756,13 @@ object OroborosDaemon {
         // ── BrainClient decomposition as LCNC: credential.enter → prompt.chat →
         //    result.confirm. CouchKeyStore backs the credential persistence;
         //    the chatFn uses the daemon's HTX client (200/non-200 patchpoints).
-        val couchKeyStore = couchKeyStore(couchDb, keyMux)
+        val credentials = runCatching { credentialStore(Files.resolvePath(oroborosDir, "private"), couchDb, keyMux) }
+            .onFailure { HostSystem.err("[OROBOROS] credential store unavailable, so no provider key is stored: ${it.message}") }.getOrNull()
+        val couchKeyStore = credentials?.keys
+        // Nothing listens yet: from here the primary Couch shows no credential, whatever an older daemon's log still holds (S65).
+        couchDb.hidden = ::isCredentialId
+        // A migration that failed or stopped halfway leaves live credential documents behind: hidden from every route, still in the log and CAS (S72).
+        credentialsLeftBehind(couchDb)?.let { HostSystem.err(it) }
         // ModelMux for the mux.* LCNC nodes: built from the brain's full
         // provider ROSTER (the static table, un-gated) over the daemon's
         // shared KeyMux — so the panel reflects every provider this machine
@@ -2531,6 +2537,7 @@ object OroborosDaemon {
                 muxReactor.close()
                 try { htxElement.close() } catch (_: Exception) {}
                 try { torrentElement.close() } catch (_: Exception) {}
+                runCatching { credentials?.close() }
                 runCatching { couchStorage.close() }
                 try { nioSupervisor.close() } catch (_: Exception) {}
             }
@@ -2862,29 +2869,72 @@ object OroborosDaemon {
         )
     }
 
-    private suspend fun couchKeyStore(couchDb: borg.trikeshed.couch.Couch, keyMux: borg.trikeshed.agent.keymux.KeyMux): borg.trikeshed.agent.keymux.CouchKeyStore {
-        val couchKeyStore = borg.trikeshed.agent.keymux.CouchKeyStore(couchDb)
-        // Seed CouchKeyStore from the daemon's KeyMux so the prefill
-        // dropdown resolves real keys from env/hermes/harness stores.
+    /** The documents of the credential store: `credential:<provider>` and `source-credential:<ref>` (see [credentialStore]). */
+    internal fun isCredentialId(id: String): Boolean = id.startsWith("credential:") || id.startsWith("source-credential:")
+
+    /** How many ids [credentialsLeftBehind] names; the count says the rest. */
+    private const val CREDENTIAL_IDS_LOGGED = 20
+
+    /**
+     * What the daemon logs when [publicDb] still holds live credential documents once [credentialStore] has run and [Couch.hidden] is set, or
+     * null when none is left (S72). Left behind means the migration failed (the private directory could not be made or opened) or stopped
+     * halfway: the documents are shown by no route, listing, feed or view, but their bodies stay in the database's log and CAS until a boot
+     * moves them. The line names the ids and the count and never a value. Nothing is deleted here: a key the operator entered by hand
+     * would be lost with it.
+     */
+    internal fun credentialsLeftBehind(publicDb: borg.trikeshed.couch.Couch): String? {
+        val left = publicDb.hiddenLive()
+        if (left.isEmpty()) return null
+        val named = left.take(CREDENTIAL_IDS_LOGGED).joinToString(", ") + if (left.size > CREDENTIAL_IDS_LOGGED) ", and ${left.size - CREDENTIAL_IDS_LOGGED} more" else ""
+        return "[OROBOROS] ${left.size} credential document(s) stay live in the primary Couch, not moved to the private store: $named. " +
+            "No route, listing, feed or view shows them; their bodies are still in the Couch's log and CAS. Make the private store work and restart, and " +
+            "the next boot moves them. Nothing was deleted."
+    }
+
+    /**
+     * The daemon's provider keys: a database of their own in [privatePath] (files this user alone can read) that no route serves.
+     * Until S65 they were `credential:*` documents of the primary Couch, and `/<db>/_all_docs`, `/api/rete/facts`, `/api/lcnc/facts`
+     * and `/api/facts/rdf` answered every one of them with its key. Such a document an earlier daemon left in [publicDb] is moved
+     * here and deleted there (its old revisions stay in that database's append-only CAS; a key that was ever served is worth rotating).
+     * Then the key [keyMux] resolves for each provider of the roster is stored, so the prefill dropdown resolves real keys from the
+     * env, hermes and harness stores.
+     */
+    internal suspend fun credentialStore(
+        privatePath: String,
+        publicDb: borg.trikeshed.couch.Couch,
+        keyMux: borg.trikeshed.agent.keymux.KeyMux,
+    ): borg.trikeshed.lcnc.HeadhunterCredentials {
+        java.nio.file.Files.createDirectories(
+            java.nio.file.Path.of(privatePath),
+            java.nio.file.attribute.PosixFilePermissions.asFileAttribute(java.nio.file.attribute.PosixFilePermissions.fromString("rwx------")),
+        )
+        val credentials = withContext(borg.trikeshed.userspace.nio.file.spi.fileIoContext) {
+            borg.trikeshed.lcnc.HeadhunterCredentials.open(privatePath, "$privatePath/credentials.cas", "$privatePath/credentials.wal")
+        }
+        val keys = credentials.keys
+        for (row in publicDb.allDocs(prefix = "credential:", includeDocs = true)["rows"] as List<*>) {
+            val doc = (row as Map<*, *>)["doc"] as? Map<*, *> ?: continue
+            val id = doc["_id"] as String
+            val provider = doc["provider"] as? String ?: id.removePrefix("credential:")
+            val key = doc["key"] as? String
+            if (!key.isNullOrBlank() && keys.readCredential(provider) == null) {
+                keys.storeCredential(provider, key, doc["base_url"] as? String ?: "", doc["api_type"] as? String ?: "openai")
+            }
+            publicDb.delete(id, doc["_rev"] as String)
+        }
         runCatching {
             for (i in 0 until borg.trikeshed.agent.keymux.HarnessRegistry.providers.size) {
                 val p = borg.trikeshed.agent.keymux.HarnessRegistry.providers[i]
-                val k = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                    keyMux.get("llm.${p.id}.key")
-                }
-                val u = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                    keyMux.get("llm.${p.id}.base_url")
-                }
+                val k = withContext(Dispatchers.IO) { keyMux.get("llm.${p.id}.key") }
+                val u = withContext(Dispatchers.IO) { keyMux.get("llm.${p.id}.base_url") }
                 if (!k.isNullOrBlank()) {
-                    couchKeyStore.storeCredential(
-                        p.id, k,
-                        u ?: p.defaultBaseUrl ?: "",
-                        "openai",
-                    )
+                    val baseUrl = u ?: p.defaultBaseUrl ?: ""
+                    val stored = keys.readCredential(p.id)
+                    if (stored?.get("key") != k || stored?.get("base_url") != baseUrl) keys.storeCredential(p.id, k, baseUrl, "openai")
                 }
             }
         }
-        return couchKeyStore
+        return credentials
     }
 
     private fun memoryStore(

@@ -115,6 +115,16 @@ class JvmKanbanServer(
 
         /** Routes that start a process or a terminal in the daemon: a peer off this machine is not served them unless the bind was opened. */
         private val PROCESS_STARTING = setOf("/api/graal/capsule/spawn")
+
+        /**
+         * GET routes that write something (rows S73, S76, S77): they are asked as a POST is, because a page of another site can make the operator's
+         * browser send a GET without being able to read the answer. A page names its `Origin` on a GET in CORS mode, and the Origin rule refuses that;
+         * a no-cors `fetch`, an `<img>` and a navigation name none, and [httpSiteAllowed] refuses those when the browser says `Sec-Fetch-Site:
+         * cross-site` or `same-site`. A browser that sends no `Sec-Fetch-Site`, and a client that is not a browser, are not refused.
+         * `GET /api/beliefs/render` rewrites `memories/MEMORY.md`; `GET /api/graal/strength?a=&b=` puts every line of the two blobs it grades into the
+         * primary CAS.
+         */
+        private val WRITING_GETS = setOf("/api/beliefs/render", "/api/graal/strength")
     }
 
     /** Detached scope for best-effort surface fetches: a timed-out fetch is abandoned, not awaited. */
@@ -307,9 +317,15 @@ class JvmKanbanServer(
 
                 val isExtraStream = reqParts.getOrNull(0) == "GET" && isStreamingRequest(reqPath)
                 if (isExtraStream) {
+                    hostRefusal(payload)?.let { refused -> answer(msg, refused); continue }
                     // Extension streams (/blackboard/facts, /api/vm/events, _changes?feed=): the route writes its own headers and events.
                     var wrote = false
-                    val respond: suspend (ByteArray) -> Unit = { bytes -> wrote = true; msg.respond?.invoke(bytes) }
+                    val respond: suspend (ByteArray) -> Unit = { bytes ->
+                        val first = !wrote
+                        wrote = true
+                        // The route writes its own head, and a route does not know which page may read it: the first bytes get the decision of httpCrossOriginLines (S51).
+                        msg.respond?.invoke(if (first) httpCrossOriginHead(bytes, payload, allowedOrigins) else bytes)
+                    }
                     scope.launch {
                         var failure: Throwable? = null
                         var result: HttpResponse? = null
@@ -402,8 +418,9 @@ class JvmKanbanServer(
         val payload = resp.payloadBytes
         val head = buildString {
             append("HTTP/1.1 ${resp.status} ${statusReason(resp.status)}\r\n")
-            // A 304 says only that the copy the client holds is current: it names no length and no type of its own.
-            if (resp.status != 304) {
+            // A 304 says only that the copy the client holds is current, and a 204 that there is nothing to send: neither names a length or a
+            // type of its own (RFC 9110 sections 8.6 and 15.4.5).
+            if (resp.status != 304 && resp.status != 204) {
                 append("Content-Length: ${payload.size}\r\n")
                 append("Content-Type: ${resp.contentType}\r\n")
             }
@@ -411,8 +428,10 @@ class JvmKanbanServer(
             // ConnectionRegistry.write closes the socket after this reply; announce it (RFC 9112 §9.6), or an
             // HTTP/1.1 client pools the closed connection and its next request meets a reset.
             if (resp.headers.keys.none { it.equals("Connection", ignoreCase = true) }) append("Connection: close\r\n")
-            for ((k, v) in resp.headers) append("$k: ${v.replace("\r", "").replace("\n", "")}\r\n")
-            append("Access-Control-Allow-Origin: *\r\n\r\n")
+            for ((k, v) in resp.headers) if (!k.equals("Access-Control-Allow-Origin", ignoreCase = true)) append("$k: ${v.replace("\r", "").replace("\n", "")}\r\n")
+            // Which page may read this reply is decided here, for every route (S51): see httpCrossOriginLines.
+            append(httpCrossOriginLines(httpRequestOrigin(msg.payload), allowedOrigins))
+            append("\r\n")
         }.toByteArray(StandardCharsets.UTF_8)
         // The answer to a HEAD is the head of the answer to a GET, and no body (RFC 9110 section 9.3.2).
         runCatching { msg.respond?.invoke(if (headOnly) head else head + payload) }
@@ -434,18 +453,33 @@ class JvmKanbanServer(
     private val remoteReach = !ListenAddress.isLoopback(bind)
 
     /**
-     * Why a request is refused before any route sees it, or null. A request that can change state and comes from a page of another
-     * site (its `Origin`, see [httpOriginAllowed]) is refused whatever the route: a cross-origin `text/plain` POST needs no preflight,
-     * and every reply says `Access-Control-Allow-Origin: *`. A route that starts a terminal is not served to a peer off this machine
-     * unless the operator opened the bind: with the loopback bind no such peer arrives, so this holds when a listener was bound wider.
-     * Reads are not asked, so a panel of another local port still reads the board.
+     * A daemon that listens on the loopback only answers a request whose `Host` is the machine itself or an address (see [httpHostAllowed]): a
+     * DNS-rebinding page reads the board as if it were its own, with no `Origin` to refuse (S67). Every route is asked, streams included.
+     */
+    private fun hostRefusal(payload: ByteArray): HttpResponse? =
+        if (remoteReach || httpHostAllowed(payload, allowedOrigins)) null else HttpResponse(403, """{"error":"host_not_allowed"}""")
+
+    /**
+     * Why a request is refused before any route sees it, or null. First its `Host` ([hostRefusal], S67). Then a request that can change
+     * state, a GET of a route that writes ([WRITING_GETS], S73) and a CORS preflight are asked for their `Origin` (see [httpOriginAllowed]):
+     * one from a page of another site is refused whatever the route, because a cross-origin `text/plain` POST needs no preflight. A GET of a
+     * route that writes is asked once more: a page's no-cors `fetch`, `<img>` and navigation name no `Origin`, and are refused when the browser
+     * says they come from another site ([httpSiteAllowed], S77; a browser that sends no `Sec-Fetch-Site` is not caught). Which page may read a
+     * reply is not decided here but where the reply is written ([httpCrossOriginLines], S51): an origin that passes the same rule
+     * is named in `Access-Control-Allow-Origin`, any other is named in none and its page cannot read the answer. A route that starts a
+     * terminal is not served to a peer off this machine unless the operator opened the bind: with the loopback bind no such peer arrives,
+     * so this holds when a listener was bound wider. The other reads are not asked for their `Origin`, so a panel of another local port
+     * still reads the board.
      */
     private fun refusal(payload: ByteArray, method: String, path: String, peer: String?): HttpResponse? {
-        if (method != "GET" && method != "HEAD" && method != "OPTIONS") {
+        hostRefusal(payload)?.let { return it }
+        val writingGet = method == "GET" && path.substringBefore('?') in WRITING_GETS
+        if ((method != "GET" && method != "HEAD" && method != "OPTIONS") || writingGet || (method == "OPTIONS" && httpIsPreflight(payload))) {
             val end = indexOfHeaderBoundary(payload, payload.size)
             if (!httpOriginAllowed(payload.decodeToString(0, if (end < 0) payload.size else end), allowedOrigins))
                 return HttpResponse(403, """{"error":"origin_not_allowed"}""")
         }
+        if (writingGet && !httpSiteAllowed(payload)) return HttpResponse(403, """{"error":"cross_site_not_allowed"}""")
         if (peer != null && !remoteReach && path.substringBefore('?') in PROCESS_STARTING && !ListenAddress.isLoopback(peer))
             return HttpResponse(403, """{"error":"loopback_only"}""")
         return null
@@ -477,6 +511,9 @@ class JvmKanbanServer(
         val method = parts.getOrNull(0) ?: "GET"
         val path = parts.getOrNull(1) ?: "/"
         refusal(payload, method, path, peer)?.let { return it }
+        // A browser's preflight is answered here for every route (S58): whether the page may send what it asks about is the Origin rule that
+        // `refusal` has just applied, and which routes take which method is the route's to answer when the request itself comes.
+        if (method == "OPTIONS" && httpIsPreflight(payload)) return HttpResponse(204, "", headers = httpPreflightHeaders(payload))
         // KG source identities must name the original body bytes, never UTF-8 replacement text.
         if (method == "POST" && path.substringBefore('?') == "/api/beliefs/kg") {
             val boundary = indexOfHeaderBoundary(payload, payload.size)

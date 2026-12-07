@@ -82,7 +82,7 @@ class JvmStaticAssetsTest {
     }
 
     @Test fun theRequestHeadersAreRead() {
-        fun req(vararg h: String) = "GET /x HTTP/1.1\r\nHost: x\r\n" + h.joinToString("") { "$it\r\n" } + "\r\n"
+        fun req(vararg h: String) = "GET /x HTTP/1.1\r\nHost: localhost\r\n" + h.joinToString("") { "$it\r\n" } + "\r\n"
         assertTrue(StaticAssets.acceptsGzip(req("Accept-Encoding: gzip")))
         assertTrue(StaticAssets.acceptsGzip(req("accept-encoding: deflate, GZIP;q=0.5, br")))
         assertTrue(StaticAssets.acceptsGzip(req("Accept-Encoding: *")))
@@ -104,7 +104,7 @@ class JvmStaticAssetsTest {
     // ── through the server ───────────────────────────────────────────────────────────────────────────────────────────
 
     private fun ask(request: String) = runBlocking { JvmKanbanServer(stateDir = directory.toFile()).routeHttp(request.encodeToByteArray()) }
-    private fun get(path: String, vararg headers: String) = ask("GET $path HTTP/1.1\r\nHost: x\r\n" + headers.joinToString("") { "$it\r\n" } + "\r\n")
+    private fun get(path: String, vararg headers: String) = ask("GET $path HTTP/1.1\r\nHost: localhost\r\n" + headers.joinToString("") { "$it\r\n" } + "\r\n")
     private val page = "/application-nav.css"
     private fun resource(name: String) = checkNotNull(JvmKanbanServer::class.java.classLoader.getResourceAsStream(name)).use { it.readBytes() }
 
@@ -194,20 +194,20 @@ class JvmStaticAssetsTest {
     }
 
     @Test fun theAnswerToHeadHasTheHeadersOfGetAndNoBody(): Unit = serving { port ->
-        val head = wire(port, "HEAD $page HTTP/1.1\r\nHost: x\r\n\r\n")
-        val full = wire(port, "GET $page HTTP/1.1\r\nHost: x\r\n\r\n")
+        val head = wire(port, "HEAD $page HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        val full = wire(port, "GET $page HTTP/1.1\r\nHost: localhost\r\n\r\n")
         assertTrue(head.head.startsWith("HTTP/1.1 200 OK"), head.head)
         assertEquals(full.body.size.toString(), head.header("Content-Length"))
         assertEquals(0, head.body.size, "a HEAD answer has no body")
         assertEquals(head.header("ETag"), full.header("ETag"))
         assertContentEquals(resource("web/application-nav.css"), full.body)
-        val api = wire(port, "HEAD /api/health HTTP/1.1\r\nHost: x\r\n\r\n")
+        val api = wire(port, "HEAD /api/health HTTP/1.1\r\nHost: localhost\r\n\r\n")
         assertEquals(0, api.body.size); assertTrue(api.header("Content-Length")!!.toInt() > 0)
     }
 
     @Test fun aNotModifiedAnswerHasNoLengthAndNoBody(): Unit = serving { port ->
-        val tag = wire(port, "GET $page HTTP/1.1\r\nHost: x\r\n\r\n").header("ETag")!!
-        val reply = wire(port, "GET $page HTTP/1.1\r\nHost: x\r\nIf-None-Match: $tag\r\n\r\n")
+        val tag = wire(port, "GET $page HTTP/1.1\r\nHost: localhost\r\n\r\n").header("ETag")!!
+        val reply = wire(port, "GET $page HTTP/1.1\r\nHost: localhost\r\nIf-None-Match: $tag\r\n\r\n")
         assertTrue(reply.head.startsWith("HTTP/1.1 304 Not Modified"), reply.head)
         assertNull(reply.header("Content-Length")); assertNull(reply.header("Content-Type"))
         assertEquals(tag, reply.header("ETag"))
@@ -215,7 +215,7 @@ class JvmStaticAssetsTest {
     }
 
     @Test fun theCompressedBytesCrossTheWholeAndInflate(): Unit = serving { port ->
-        val reply = wire(port, "GET $page HTTP/1.1\r\nHost: x\r\nAccept-Encoding: gzip\r\n\r\n")
+        val reply = wire(port, "GET $page HTTP/1.1\r\nHost: localhost\r\nAccept-Encoding: gzip\r\n\r\n")
         assertEquals("gzip", reply.header("Content-Encoding"))
         assertEquals(reply.body.size.toString(), reply.header("Content-Length"))
         assertContentEquals(resource("web/application-nav.css"), gunzip(reply.body))

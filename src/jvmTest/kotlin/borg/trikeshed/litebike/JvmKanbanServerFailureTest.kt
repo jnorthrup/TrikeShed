@@ -23,7 +23,7 @@ class JvmKanbanServerFailureTest {
     }
 
     private fun get(path: String) = runBlocking {
-        JvmKanbanServer(rawRoutes = listOf(route), stateDir = directory.toFile()).routeHttp("GET $path HTTP/1.1\r\nHost: x\r\n\r\n".encodeToByteArray())
+        JvmKanbanServer(rawRoutes = listOf(route), stateDir = directory.toFile()).routeHttp("GET $path HTTP/1.1\r\nHost: localhost\r\n\r\n".encodeToByteArray())
     }
 
     @Test fun aRouteThatThrowsIsAnsweredAsAFailureWithoutItsMessage() {
@@ -59,13 +59,13 @@ class JvmKanbanServerFailureTest {
     }
 
     @Test fun aClientWhoseRouteThrewIsAnsweredAndItsConnectionEnds(): Unit = serving { port ->
-        val reply = exchange(port, "GET /boom HTTP/1.1\r\nHost: x\r\n\r\n")
+        val reply = exchange(port, "GET /boom HTTP/1.1\r\nHost: localhost\r\n\r\n")
         assertTrue(reply.startsWith("HTTP/1.1 500 "), reply.take(80))
         assertTrue(reply.contains("internal_error") && !reply.contains("secret"), reply.take(300))
     }
 
     @Test fun theDocumentsRouteAnswersAThrowingHandlerToo(): Unit = serving { port ->
-        val reply = exchange(port, "POST /_project/test/putDocumentBatch?intake=manual HTTP/1.1\r\nHost: x\r\nContent-Length: 1\r\n\r\nx")
+        val reply = exchange(port, "POST /_project/test/putDocumentBatch?intake=manual HTTP/1.1\r\nHost: localhost\r\nContent-Length: 1\r\n\r\nx")
         assertTrue(reply.startsWith("HTTP/1.1 500 "), reply.take(80))
     }
 }

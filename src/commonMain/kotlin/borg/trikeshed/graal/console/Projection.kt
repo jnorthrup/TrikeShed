@@ -30,12 +30,94 @@ object Projection {
         else -> b.toLong().toString() + " B"
     }
 
-    /** Hash chip: short hex, full value in the title, click copies. */
+    /** Hash chip: short hex, full value in the title, click copies. The value and the label come from a reply, so both are escaped for an attribute and for text. */
     fun chip(hex: String?, label: String?): String {
         val t = hex ?: ""
         val short = t.replaceFirst("sha256:", "").take(8)
-        return "<span class=\"hashchip\" title=\"" + t + "\" onclick=\"navigator.clipboard&&navigator.clipboard.writeText(this.title)\">" +
-            (if (!label.isNullOrEmpty()) "$label " else "") + short + "…</span>"
+        return "<span class=\"hashchip\" title=\"" + escAll(t) + "\" onclick=\"navigator.clipboard&&navigator.clipboard.writeText(this.title)\">" +
+            (if (!label.isNullOrEmpty()) escAll(label) + " " else "") + escAll(short) + "…</span>"
+    }
+
+    /**
+     * The attributes of a cell or row that opens a document. The id is the store's text (a file name is part of it), so it is
+     * data: it travels as an attribute value and the handler reads it back through `dataset`. It is never written into script
+     * text (an id holding a `"` ended its attribute and added others, and one holding `&#39;` was decoded back to `'` before
+     * the script was read).
+     */
+    fun openDocAttrs(id: String): String = "data-id=\"" + attrEsc(id) + "\" onclick=\"openDoc(this.dataset.id)\""
+
+    /** One row of the console's tree sheet; [indent] ends in the territory's name, a path segment of some document id. */
+    fun treeSheetRow(index: Int, indent: String, docs: String, bytes: String, share: String): String =
+        "<tr><td style=\"cursor:pointer\" onclick=\"flyTo(window._sheetRows[" + index + "].node);\">" + esc(indent) + "</td><td>" + docs + "</td><td>" + bytes + "</td><td>" + share + "</td></tr>"
+
+    /** One row of the console's ledger: [n], the entry (a document id), its bytes and the running balance. */
+    fun ledgerRow(n: Int, id: String, bytes: String, balance: String): String =
+        "<tr><td>" + n + "</td><td style=\"cursor:pointer\" " + openDocAttrs(id) + ">" + esc(id) + "</td><td style=\"text-align:right\">" + bytes +
+            "</td><td style=\"text-align:right\">" + balance + "</td></tr>"
+
+    /** One row of the notion table: the entry (a document id), its plane (the id's first segment), then numbers already formatted. */
+    fun notionRow(id: String, plane: String, bytes: String, seq: String, gen: String, kPct: String): String =
+        "<tr " + openDocAttrs(id) + "><td>" + esc(id) + "</td><td>" + esc(plane) + "</td><td style=\"text-align:right\">" + bytes +
+            "</td><td style=\"text-align:right\">" + seq + "</td><td style=\"text-align:right\">" + gen + "</td><td style=\"text-align:right\">" + kPct + "</td></tr>"
+
+    /** A chip for one dag edge of the open document: [kind] and the tail of the target id are text; the target is read from `selEdges[index]`. */
+    fun dagChip(index: Int, kind: String, id: String): String =
+        "<span class=\"dagchip\" onclick=\"openDoc(selEdges[" + index + "].id)\">" + esc(kind) + " → …" + esc(id.takeLast(38)) + "</span>"
+
+    /** The "project anyway" button of a document too big to project at once; the id is read back through `dataset`, as in [openDocAttrs]. */
+    fun projectAnywayButton(id: String, size: String): String =
+        "<button style=\"background:none;border:none;padding:0;font:inherit;cursor:pointer;color:var(--commit)\" data-id=\"" + attrEsc(id) +
+            "\" onclick=\"this.parentElement.textContent='…';projectBytes(this.dataset.id)\">" + size + " — project anyway</button>"
+
+    /** The target of a link a reply names, escaped for a double-quoted attribute; null unless it is http(s), a same-origin path or a fragment. */
+    fun safeLink(url: String): String? = if (SAFE_URL.containsMatchIn(url)) attrEsc(url) else null
+
+    /** A VM's buttons: the id is the guest's name, read back through `dataset` (never written into script text). */
+    fun vmButtons(id: String): String =
+        "<button class=\"vmbtn\" data-id=\"" + attrEsc(id) + "\" onclick=\"vmEval(this.dataset.id)\">eval</button> " +
+            "<button class=\"vmbtn\" data-id=\"" + attrEsc(id) + "\" onclick=\"vmRevoke(this.dataset.id)\">revoke</button>"
+
+    /** One line of the VM run log: [kind] is a class name and text, [vmId] and [detail] are text. */
+    fun vmLogLine(kind: String, time: String, vmId: String, detail: String): String =
+        "<div class=\"vmline " + attrEsc(kind) + "\"><span class=\"t\">" + time + "</span><span class=\"k\">" + esc(kind) + "</span><span>" + esc(vmId) +
+            "</span><span style=\"color:var(--dim)\">" + esc(detail) + "</span></div>"
+
+    /** One representative of a ring8 zoom: a document id (the chip's title holds all of it), its structural key, and a link to its bytes when the reply's address is a safe one. */
+    fun zoomRepresentative(id: String, structuralKey: String?, cas: String): String =
+        "<div style=\"padding:2px 0;border-bottom:1px solid var(--line)\"><span class=\"hashchip\" title=\"" + attrEsc(id) +
+            "\" onclick=\"navigator.clipboard&&navigator.clipboard.writeText(this.title)\">" + esc(id.take(44)) + "…</span> " +
+            (if (!structuralKey.isNullOrEmpty()) "<span style=\"color:var(--dim)\">" + esc(structuralKey.take(28)) + "</span>" else "") +
+            (safeLink(cas)?.let { "<a style=\"color:var(--commit);margin-left:6px\" href=\"" + it + "\" target=\"_blank\" rel=\"noopener\">bytes</a>" } ?: "") + "</div>"
+
+    /** One row of the pointcut table: every cell is text a running program or an instrumented class supplied. */
+    fun pointcutRow(route: String, facet: String, className: String, methodName: String, bci: String, property: String, value: String): String =
+        "<tr><td>" + esc(route) + "</td><td>" + esc(facet) + "</td><td>" + esc(className) + "." + esc(methodName) + "@" + esc(bci) + "</td><td>" + esc(property) + "</td><td>" + esc(value) + "</td></tr>"
+
+    private const val ENDPOINT_ROW = "display:flex;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--line)"
+    private const val ENDPOINT_LINK = "color:var(--wire);font-size:10px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"
+
+    private fun endpointFlag(label: String, on: Boolean, disabled: Boolean, attribute: String = ""): String =
+        "<label style=\"display:inline-flex;align-items:center;gap:4px;margin-right:10px;font-size:10px;color:var(--dim)\"><input type=\"checkbox\" " +
+            (if (on) "checked " else "") + (if (disabled) "disabled " else "") + attribute + ">" + label + "</label>"
+
+    /**
+     * One row of the KeyMux dialog (Panels and Harness show the same one). [name], [base], [model] and [envVar] are text the daemon's store holds: a user
+     * declares an endpoint with any text for its address and its model, and a provider's discovery fills in the model ids of the rest. Each is escaped for the
+     * place it lands, the name is read back through `data-uname` and `data-del`, and the address is a link only when [safeLink] passes (`javascript:` is text).
+     * A [user] row can be switched and removed; a built-in one only shows whether its key is present.
+     */
+    fun endpointRow(name: String, base: String, model: String, envVar: String, user: Boolean, keyPresent: Boolean, discovered: Boolean, enabled: Boolean, preferred: Boolean): String {
+        val address = esc(base + "/" + model)
+        val link = safeLink(base)?.let { "<a href=\"" + it + "\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"" + ENDPOINT_LINK + "\">" + address + "</a>" }
+            ?: ("<span style=\"" + ENDPOINT_LINK + "\">" + address + "</span>")
+        val env = "<span style=\"color:var(--dim);font-size:9px\">" + esc(envVar) + "</span>"
+        return if (user)
+            "<div data-uname=\"" + attrEsc(name) + "\" style=\"" + ENDPOINT_ROW + "\"><b style=\"font-family:var(--mono);font-size:11px;flex:0 0 175px;color:var(--graal)\">" + esc(name) + "</b>" +
+                link + endpointFlag("enabled", enabled, false, "data-flag=\"enabled\"") + endpointFlag("preferred", preferred, false, "data-flag=\"preferred\"") + env +
+                "<s data-del=\"" + attrEsc(name) + "\" style=\"cursor:pointer;color:var(--err);text-decoration:none\">✕</s></div>"
+        else
+            "<div style=\"" + ENDPOINT_ROW + "\"><b style=\"font-family:var(--mono);font-size:11px;flex:0 0 175px\">" + esc(name) + "</b>" +
+                link + endpointFlag("key", keyPresent, true) + endpointFlag("discovered", discovered, true) + env + "</div>"
     }
 
     private val STR = Regex("(&quot;|\")((?:[^\"\\\\]|\\\\.)*?)(\")")
@@ -82,7 +164,7 @@ object Projection {
     private val CODE = Regex("`([^`]+)`")
     private val LINK = Regex("\\[([^\\]]+)\\]\\(([^)]+)\\)")
     private val PARA = Regex("\n\n+")
-    private val SAFE_URL = Regex("^(https?://|/(?!/)|#)", RegexOption.IGNORE_CASE)
+    private val SAFE_URL = Regex("^(https?://|/(?![/\\\\])|#)", RegexOption.IGNORE_CASE)
 
     private fun md(escaped: String, link: (String, String) -> String): String {
         var h = escaped
@@ -101,8 +183,8 @@ object Projection {
         return "<div class=\"mdview\">$h</div>"
     }
 
-    /** Console markdown view. */
-    fun mdView(text: String): String = md(esc(text)) { label, url -> "<a href=\"$url\" target=\"_blank\" rel=\"noopener\">$label</a>" }
+    /** Console markdown view: the viewer's rule. Only http(s), same-origin path and fragment links become anchors, and the text is escaped for an attribute as well as for text: a link target holding a `"` ended its `href` and added attributes (a stored document ran script on a mouse move), and `javascript:` was an anchor. */
+    fun mdView(text: String): String = mdViewSafe(text)
 
     /** Viewer markdown view: only http(s), same-origin path and fragment links become anchors. */
     fun mdViewSafe(text: String): String = md(escAll(text)) { label, url ->

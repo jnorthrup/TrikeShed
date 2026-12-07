@@ -41,12 +41,23 @@ internal class DocumentPermit(admission: Semaphore, sender: Job, done: Completab
     private val owner = Job()
     private val sent = CompletableDeferred<Unit>(owner)
     val completion = CompletableDeferred<Unit>(owner)
+    @Volatile private var endsConnection = true
 
     init {
         owner.invokeOnCompletion { admission.release() }
-        completion.invokeOnCompletion { done.complete(Unit) }
+        completion.invokeOnCompletion { if (endsConnection) done.complete(Unit) }
         sender.invokeOnCompletion { sent.complete(Unit) }
         owner.complete()
+    }
+
+    /**
+     * Returns the slot now and leaves the connection to the caller, which completes `done` itself. For a refusal: it holds no body, and it waits for
+     * its client to stop sending (see [ConnectionRegistry.refuse]) without a slot, so refusals cannot fill the slots that uploads wait for (S35).
+     */
+    fun release() {
+        endsConnection = false
+        sent.complete(Unit)
+        completion.complete(Unit)
     }
 }
 
@@ -391,11 +402,12 @@ object JvmLitebikeBindAdapter {
             }
         }
 
-    /** Only the dedicated Documents route uses the bounded body contract. */
+    /** Only the dedicated Documents route uses the bounded body contract, and only an upload (a POST) is read as one: a preflight is not (S58). */
     private fun isDocumentRequest(bytes: ByteArray, size: Int): Boolean {
         var start = 0
         while (start < size && bytes[start] != ' '.code.toByte()) start++
         if (start == size) return false
+        if (start != 4 || bytes[0] != 'P'.code.toByte() || bytes[1] != 'O'.code.toByte() || bytes[2] != 'S'.code.toByte() || bytes[3] != 'T'.code.toByte()) return false
         start++
         var end = start
         while (end < size && bytes[end] != ' '.code.toByte() && bytes[end] != '?'.code.toByte() &&
@@ -473,17 +485,20 @@ object JvmLitebikeBindAdapter {
         done: CompletableDeferred<Unit>,
         peer: String?,
     ) {
+        // A request this lane will not read to its end is refused through `refuse`: its client may still be sending, and a socket closed with input
+        // unread is reset, which can discard the refusal before the client has read it.
         suspend fun reject(status: Int) {
             val reason = when (status) { 400 -> "Bad Request"; 413 -> "Payload Too Large"; 431 -> "Request Header Fields Too Large"; else -> "Service Unavailable" }
             val body = "{\"error\":\"$reason\"}"
-            connections.write(connId, "HTTP/1.1 $status $reason\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".encodeToByteArray())
+            connections.refuse(connId, "HTTP/1.1 $status $reason\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".encodeToByteArray())
         }
         if (!documents.tryAcquire()) { try { reject(503) } finally { done.complete(Unit) }; return }
         // Both the sending coroutine and the receiver may retain the same frame.
         // The permit outlives each independently and returns only after both end.
-        val completion = DocumentPermit(documents, kotlinx.coroutines.currentCoroutineContext()[Job]!!, done).completion
+        val permit = DocumentPermit(documents, kotlinx.coroutines.currentCoroutineContext()[Job]!!, done)
+        val completion = permit.completion
         val payload = try { withTimeout(DocumentBatch.READ_LIFETIME_MS) { readDocument(ch, initial) } }
-        catch (failure: FrameFailure) { try { reject(failure.status) } finally { completion.complete(Unit) }; return }
+        catch (failure: FrameFailure) { permit.release(); try { reject(failure.status) } finally { done.complete(Unit) }; return }
         catch (failure: Throwable) { completion.complete(Unit); throw failure }
         val respond: suspend (ByteArray) -> Unit = { bytes -> connections.write(connId, bytes) }
         // Admission transfers completion to the channel; it may outlive this socket.

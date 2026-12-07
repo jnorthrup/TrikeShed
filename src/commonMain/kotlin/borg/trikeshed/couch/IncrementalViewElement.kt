@@ -84,7 +84,7 @@ class IncrementalViewElement(
         if (frames.size == 0) return
         for (frame in frames.view) {
             framesDrained++
-            if (!frame.docId.startsWith("_design/")) apply(frame)
+            if (!frame.docId.startsWith("_design/") && db.hidden?.invoke(frame.docId) != true) apply(frame)
             nextSeq = frame.sequence + 1
         }
         rebuildAnswer()

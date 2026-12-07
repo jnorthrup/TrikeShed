@@ -59,6 +59,13 @@ import kotlin.coroutines.CoroutineContext
 class KanbanModule : ForgeModule {
     override val id: String = "kanban"
 
+    /**
+     * What the body of `POST /api/lcnc/run` is measured against before the run starts (S21). A miss is the client's payload, 413, except `time_limit`,
+     * which is the server's clock, 503 ([valueBudgetStatus]). A test makes the clock miss with `ValueBudget(maxMillis = -1)`: no body the other limits
+     * admit takes 50 ms to look at on a machine at rest.
+     */
+    internal var inputBudget: borg.trikeshed.parse.ValueBudget = borg.trikeshed.parse.ValueBudget()
+
     /** `/api/sumo/hyperarchy`'s body, built once from the frozen image; null without the image. */
     val sumoHyperarchyJson: String? by lazy { borg.trikeshed.ontology.SumoFrozen.hyperarchy?.let { jsonOf(it.wire()) } }
 
@@ -1027,8 +1034,8 @@ class KanbanModule : ForgeModule {
             catch (_: borg.trikeshed.lcnc.LcncCaseException) { return@claim JvmKanbanServer.HttpResponse(400, """{"error":"invalid_case_request"}""") }
             val raw = runCatching { reify(body) as? Map<*, *> }.getOrNull()
                 ?: return@claim JvmKanbanServer.HttpResponse(400, """{"error":"bad_json"}""")
-            borg.trikeshed.parse.ValueBudget().violation(raw)?.let { limit ->
-                return@claim JvmKanbanServer.HttpResponse(413, jsonOf(mapOf("error" to limit)))
+            inputBudget.violation(raw)?.let { limit ->
+                return@claim JvmKanbanServer.HttpResponse(valueBudgetStatus(limit), jsonOf(mapOf("error" to limit)))
             }
             val req = if (case == null) raw else raw + ("case" to case)
             @Suppress("UNCHECKED_CAST")

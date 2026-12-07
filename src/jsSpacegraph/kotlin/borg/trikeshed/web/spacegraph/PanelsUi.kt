@@ -1,5 +1,6 @@
 package borg.trikeshed.web.spacegraph
 
+import borg.trikeshed.graal.console.Projection
 import borg.trikeshed.web.*
 import kotlinx.browser.document
 import kotlinx.browser.window
@@ -240,21 +241,15 @@ suspend fun Panels.openKeyMuxDlg() {
             (if (on) "checked " else "") + (if (disabled) "disabled " else "") + attr + ">" + label + "</label>"
     fun s(v: dynamic) = if (truthy(v)) str(v) else ""
     val rows = ArrayList<String>()
+    // One builder for both pages (commonMain, so a JVM test reads what the page gets): the name, address, model and env var are text the store holds.
     for (b in arr(data.builtin)) {
-        rows.add("<div style=\"display:flex;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--line)\">" +
-            "<b style=\"font-family:var(--mono);font-size:11px;flex:0 0 175px\">" + str(b.name) + "</b>" +
-            "<a href=\"" + s(b.base) + "\" target=\"_blank\" style=\"color:var(--wire);font-size:10px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap\">" + s(b.base) + "/" + s(b.model) + "</a>" +
-            flagBox("key", truthy(b.keyPresent), true) + flagBox("discovered", truthy(b.discovered), true) +
-            "<span style=\"color:var(--dim);font-size:9px\">" + s(b.envVar) + "</span></div>")
+        rows.add(Projection.endpointRow(str(b.name), s(b.base), s(b.model), s(b.envVar), user = false, keyPresent = truthy(b.keyPresent),
+            discovered = truthy(b.discovered), enabled = true, preferred = false))
     }
     for (u in arr(data.user)) {
         val f = if (truthy(u.flags)) u.flags else obj()
-        rows.add("<div data-uname=\"" + str(u.name) + "\" style=\"display:flex;gap:8px;align-items:baseline;padding:5px 0;border-bottom:1px solid var(--line)\">" +
-            "<b style=\"font-family:var(--mono);font-size:11px;flex:0 0 175px;color:var(--graal)\">" + str(u.name) + "</b>" +
-            "<a href=\"" + s(u.base) + "\" target=\"_blank\" style=\"color:var(--wire);font-size:10px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap\">" + s(u.base) + "/" + s(u.model) + "</a>" +
-            flagBox("enabled", f.enabled != false, false, "data-flag=\"enabled\"") + flagBox("preferred", truthy(f.preferred), false, "data-flag=\"preferred\"") +
-            "<span style=\"color:var(--dim);font-size:9px\">" + s(u.envVar) + "</span>" +
-            "<s data-del=\"" + str(u.name) + "\" style=\"cursor:pointer;color:var(--err);text-decoration:none\">✕</s></div>")
+        rows.add(Projection.endpointRow(str(u.name), s(u.base), s(u.model), s(u.envVar), user = true, keyPresent = false,
+            discovered = false, enabled = f.enabled != false, preferred = truthy(f.preferred)))
     }
     d.innerHTML = "<div style=\"background:var(--panel);border:1px solid var(--graal);border-radius:10px;padding:16px 18px;width:660px;max-height:76vh;overflow:auto;color:var(--ink)\">" +
         "<b style=\"color:var(--graal);letter-spacing:.08em\">KEYMUX ENDPOINTS</b> <span style=\"color:var(--dim);font-size:10px\">— key VALUES never cross; env var names point at them</span>" +
