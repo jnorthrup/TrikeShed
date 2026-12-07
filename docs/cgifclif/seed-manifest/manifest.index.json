@@ -1,0 +1,3534 @@
+{
+ "schema": "trikeshed.legal-seed-manifest.index/v1",
+ "file": "trikeshed_meta__aacid__legal_seed_manifest__20261206T120000Z--20261206T120000Z.jsonl.seekable.zst",
+ "file_bytes": 170245,
+ "file_sha256": "bb148127ea51b031b7db10807d4414666e5373c190c69d40f12369626a9e6749",
+ "content_bytes": 1048552,
+ "content_sha256": "09c19253ce44d4f501ad0ff8b01ee12ebd7835a075089a489b55fe596245ee0a",
+ "format": "AAC metadata file (aacid, metadata) as JSON Lines in zstd seekable format: data frames, then a skippable seek-table frame (magic 0x184D2A5E; entries u32 packed size, u32 content size; footer u32 frames, descriptor byte 0, u32 magic 0x8F92EAB1). Read with Aac.table / Aac.scan; one record = content[content_offset, +length) inside frame `frame`.",
+ "frames": [
+  {
+   "frame": 0,
+   "packed_offset": 0,
+   "packed_bytes": 8503,
+   "content_offset": 0,
+   "content_bytes": 30583
+  },
+  {
+   "frame": 1,
+   "packed_offset": 8503,
+   "packed_bytes": 7654,
+   "content_offset": 30583,
+   "content_bytes": 32665
+  },
+  {
+   "frame": 2,
+   "packed_offset": 16157,
+   "packed_bytes": 7159,
+   "content_offset": 63248,
+   "content_bytes": 31742
+  },
+  {
+   "frame": 3,
+   "packed_offset": 23316,
+   "packed_bytes": 7574,
+   "content_offset": 94990,
+   "content_bytes": 32579
+  },
+  {
+   "frame": 4,
+   "packed_offset": 30890,
+   "packed_bytes": 7320,
+   "content_offset": 127569,
+   "content_bytes": 32745
+  },
+  {
+   "frame": 5,
+   "packed_offset": 38210,
+   "packed_bytes": 6248,
+   "content_offset": 160314,
+   "content_bytes": 30935
+  },
+  {
+   "frame": 6,
+   "packed_offset": 44458,
+   "packed_bytes": 4182,
+   "content_offset": 191249,
+   "content_bytes": 31500
+  },
+  {
+   "frame": 7,
+   "packed_offset": 48640,
+   "packed_bytes": 3035,
+   "content_offset": 222749,
+   "content_bytes": 32585
+  },
+  {
+   "frame": 8,
+   "packed_offset": 51675,
+   "packed_bytes": 3072,
+   "content_offset": 255334,
+   "content_bytes": 30315
+  },
+  {
+   "frame": 9,
+   "packed_offset": 54747,
+   "packed_bytes": 3496,
+   "content_offset": 285649,
+   "content_bytes": 31796
+  },
+  {
+   "frame": 10,
+   "packed_offset": 58243,
+   "packed_bytes": 3272,
+   "content_offset": 317445,
+   "content_bytes": 30885
+  },
+  {
+   "frame": 11,
+   "packed_offset": 61515,
+   "packed_bytes": 3426,
+   "content_offset": 348330,
+   "content_bytes": 30350
+  },
+  {
+   "frame": 12,
+   "packed_offset": 64941,
+   "packed_bytes": 3035,
+   "content_offset": 378680,
+   "content_bytes": 26357
+  },
+  {
+   "frame": 13,
+   "packed_offset": 67976,
+   "packed_bytes": 4213,
+   "content_offset": 405037,
+   "content_bytes": 31219
+  },
+  {
+   "frame": 14,
+   "packed_offset": 72189,
+   "packed_bytes": 4250,
+   "content_offset": 436256,
+   "content_bytes": 30210
+  },
+  {
+   "frame": 15,
+   "packed_offset": 76439,
+   "packed_bytes": 4195,
+   "content_offset": 466466,
+   "content_bytes": 29994
+  },
+  {
+   "frame": 16,
+   "packed_offset": 80634,
+   "packed_bytes": 4521,
+   "content_offset": 496460,
+   "content_bytes": 30618
+  },
+  {
+   "frame": 17,
+   "packed_offset": 85155,
+   "packed_bytes": 4899,
+   "content_offset": 527078,
+   "content_bytes": 31073
+  },
+  {
+   "frame": 18,
+   "packed_offset": 90054,
+   "packed_bytes": 4752,
+   "content_offset": 558151,
+   "content_bytes": 32510
+  },
+  {
+   "frame": 19,
+   "packed_offset": 94806,
+   "packed_bytes": 4395,
+   "content_offset": 590661,
+   "content_bytes": 30844
+  },
+  {
+   "frame": 20,
+   "packed_offset": 99201,
+   "packed_bytes": 4589,
+   "content_offset": 621505,
+   "content_bytes": 31855
+  },
+  {
+   "frame": 21,
+   "packed_offset": 103790,
+   "packed_bytes": 4125,
+   "content_offset": 653360,
+   "content_bytes": 28140
+  },
+  {
+   "frame": 22,
+   "packed_offset": 107915,
+   "packed_bytes": 4246,
+   "content_offset": 681500,
+   "content_bytes": 28919
+  },
+  {
+   "frame": 23,
+   "packed_offset": 112161,
+   "packed_bytes": 4420,
+   "content_offset": 710419,
+   "content_bytes": 30126
+  },
+  {
+   "frame": 24,
+   "packed_offset": 116581,
+   "packed_bytes": 4133,
+   "content_offset": 740545,
+   "content_bytes": 29088
+  },
+  {
+   "frame": 25,
+   "packed_offset": 120714,
+   "packed_bytes": 4700,
+   "content_offset": 769633,
+   "content_bytes": 31652
+  },
+  {
+   "frame": 26,
+   "packed_offset": 125414,
+   "packed_bytes": 4437,
+   "content_offset": 801285,
+   "content_bytes": 32741
+  },
+  {
+   "frame": 27,
+   "packed_offset": 129851,
+   "packed_bytes": 4632,
+   "content_offset": 834026,
+   "content_bytes": 30333
+  },
+  {
+   "frame": 28,
+   "packed_offset": 134483,
+   "packed_bytes": 3560,
+   "content_offset": 864359,
+   "content_bytes": 29448
+  },
+  {
+   "frame": 29,
+   "packed_offset": 138043,
+   "packed_bytes": 4738,
+   "content_offset": 893807,
+   "content_bytes": 30097
+  },
+  {
+   "frame": 30,
+   "packed_offset": 142781,
+   "packed_bytes": 3671,
+   "content_offset": 923904,
+   "content_bytes": 24866
+  },
+  {
+   "frame": 31,
+   "packed_offset": 146452,
+   "packed_bytes": 4861,
+   "content_offset": 948770,
+   "content_bytes": 32055
+  },
+  {
+   "frame": 32,
+   "packed_offset": 151313,
+   "packed_bytes": 8283,
+   "content_offset": 980825,
+   "content_bytes": 31969
+  },
+  {
+   "frame": 33,
+   "packed_offset": 159596,
+   "packed_bytes": 8854,
+   "content_offset": 1012794,
+   "content_bytes": 32410
+  },
+  {
+   "frame": 34,
+   "packed_offset": 168450,
+   "packed_bytes": 1498,
+   "content_offset": 1045204,
+   "content_bytes": 3348
+  }
+ ],
+ "records": [
+  {
+   "key": "manifest",
+   "kind": "header",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__manifest__EnAvLQvGMDVhrB572H4q23",
+   "frame": 0,
+   "content_offset": 0,
+   "length": 4396,
+   "frame_offset": 0
+  },
+  {
+   "key": "seed-01",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-01__MSgTTzMaHzk3pLRgfqG38N",
+   "frame": 0,
+   "content_offset": 4396,
+   "length": 296,
+   "frame_offset": 4396
+  },
+  {
+   "key": "work-aquinas-summa-law",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-aquinas-summa-law__xghdosGyLMQCy75n9MFCQa",
+   "frame": 0,
+   "content_offset": 4692,
+   "length": 2360,
+   "frame_offset": 4692
+  },
+  {
+   "key": "seed-02",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-02__mLDDjwahw7VmDVHUB3Qunk",
+   "frame": 0,
+   "content_offset": 7052,
+   "length": 311,
+   "frame_offset": 7052
+  },
+  {
+   "key": "work-hooker-ecclesiastical-polity",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-hooker-ecclesiastical-polity__e4YLbEjvBkXV6Ka2tbz24m",
+   "frame": 0,
+   "content_offset": 7363,
+   "length": 2146,
+   "frame_offset": 7363
+  },
+  {
+   "key": "seed-03",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-03__NUaGskiKAwiUFtTzqqbbuk",
+   "frame": 0,
+   "content_offset": 9509,
+   "length": 311,
+   "frame_offset": 9509
+  },
+  {
+   "key": "work-augustine-civitate-dei",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-augustine-civitate-dei__bWYLJUNkyyyeFq2EY6hNv9",
+   "frame": 0,
+   "content_offset": 9820,
+   "length": 2637,
+   "frame_offset": 9820
+  },
+  {
+   "key": "seed-04",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-04__W8WRb42KkZMAENsfqetsUo",
+   "frame": 0,
+   "content_offset": 12457,
+   "length": 298,
+   "frame_offset": 12457
+  },
+  {
+   "key": "work-talmud-nezikin-and-mosaic-law",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-talmud-nezikin-and-mosaic-law__zCRnFz4rRugKN424LyCrSX",
+   "frame": 0,
+   "content_offset": 12755,
+   "length": 4021,
+   "frame_offset": 12755
+  },
+  {
+   "key": "seed-05",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-05__bxV8sYy924ezMkUvYUWyQD",
+   "frame": 0,
+   "content_offset": 16776,
+   "length": 315,
+   "frame_offset": 16776
+  },
+  {
+   "key": "work-aristotle-ethics-rhetoric",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-aristotle-ethics-rhetoric__yWwm2vG5UuVVF2wXWxSZ3L",
+   "frame": 0,
+   "content_offset": 17091,
+   "length": 2333,
+   "frame_offset": 17091
+  },
+  {
+   "key": "seed-06",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-06__iDXskL4CGuLGpDKic3hDgV",
+   "frame": 0,
+   "content_offset": 19424,
+   "length": 301,
+   "frame_offset": 19424
+  },
+  {
+   "key": "work-cicero-de-legibus-de-officiis",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-cicero-de-legibus-de-officiis__q4tdfNAvdyh7YZ9dsAAUF2",
+   "frame": 0,
+   "content_offset": 19725,
+   "length": 2361,
+   "frame_offset": 19725
+  },
+  {
+   "key": "seed-07",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-07__pvGqmi7kdnuS3u52xDHczH",
+   "frame": 0,
+   "content_offset": 22086,
+   "length": 292,
+   "frame_offset": 22086
+  },
+  {
+   "key": "work-st-german-doctor-student",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-st-german-doctor-student__MHZsBw8UPReeGe5ArEfvdQ",
+   "frame": 0,
+   "content_offset": 22378,
+   "length": 1542,
+   "frame_offset": 22378
+  },
+  {
+   "key": "seed-08",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-08__wLZ8ug9Mtnf2JDygFpwrpe",
+   "frame": 0,
+   "content_offset": 23920,
+   "length": 292,
+   "frame_offset": 23920
+  },
+  {
+   "key": "work-suarez-de-legibus",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-suarez-de-legibus__zN2fmaCLQSjKnfoyjRvJJZ",
+   "frame": 0,
+   "content_offset": 24212,
+   "length": 1935,
+   "frame_offset": 24212
+  },
+  {
+   "key": "seed-09",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-09__9TtfFpCChSBzhoKj52tc8Z",
+   "frame": 0,
+   "content_offset": 26147,
+   "length": 303,
+   "frame_offset": 26147
+  },
+  {
+   "key": "work-pufendorf-law-nature-nations",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-pufendorf-law-nature-nations__Af6DFEsCkJYpQXEzWtWEUA",
+   "frame": 0,
+   "content_offset": 26450,
+   "length": 1478,
+   "frame_offset": 26450
+  },
+  {
+   "key": "seed-10",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-10__nTpjSD3SBu5VpPciQbR4fV",
+   "frame": 0,
+   "content_offset": 27928,
+   "length": 277,
+   "frame_offset": 27928
+  },
+  {
+   "key": "work-domat-civil-law",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-domat-civil-law__xHRGBh4FmpiA7nwATZEvCo",
+   "frame": 0,
+   "content_offset": 28205,
+   "length": 2097,
+   "frame_offset": 28205
+  },
+  {
+   "key": "seed-11",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-11__2VDtXfkznwjgpjUvWUzb64",
+   "frame": 0,
+   "content_offset": 30302,
+   "length": 281,
+   "frame_offset": 30302
+  },
+  {
+   "key": "work-corpus-juris-canonici",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-corpus-juris-canonici__i3JdzkLxuTQ9tW48wmTMA6",
+   "frame": 1,
+   "content_offset": 30583,
+   "length": 3369,
+   "frame_offset": 0
+  },
+  {
+   "key": "seed-12",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-12__fgUSUkG5KKHwwMdAKU2LTZ",
+   "frame": 1,
+   "content_offset": 33952,
+   "length": 278,
+   "frame_offset": 3369
+  },
+  {
+   "key": "work-corpus-juris-civilis",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-corpus-juris-civilis__y8WEHBDUj6h7vr794yE6DN",
+   "frame": 1,
+   "content_offset": 34230,
+   "length": 3773,
+   "frame_offset": 3647
+  },
+  {
+   "key": "seed-13",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-13__UWMCnEDjGQQCrn7Uts8hyM",
+   "frame": 1,
+   "content_offset": 38003,
+   "length": 298,
+   "frame_offset": 7420
+  },
+  {
+   "key": "work-bartolus-baldus-commentaria",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-bartolus-baldus-commentaria__DYoXhPjSsNCad7iJ8Fg5Gm",
+   "frame": 1,
+   "content_offset": 38301,
+   "length": 2202,
+   "frame_offset": 7718
+  },
+  {
+   "key": "seed-14",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-14__JpDBwv5Ag2yGT5eTZc9ttB",
+   "frame": 1,
+   "content_offset": 40503,
+   "length": 331,
+   "frame_offset": 9920
+  },
+  {
+   "key": "work-vitoria-relectiones",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-vitoria-relectiones__JkNPxR6ZScBpvZGwGfukj6",
+   "frame": 1,
+   "content_offset": 40834,
+   "length": 1693,
+   "frame_offset": 10251
+  },
+  {
+   "key": "work-grotius-war-peace",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-grotius-war-peace__th9ncpnVrrPydhjohiuLWd",
+   "frame": 1,
+   "content_offset": 42527,
+   "length": 1554,
+   "frame_offset": 11944
+  },
+  {
+   "key": "seed-15",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-15__XbXHZSf2an4cvQEjsagQw3",
+   "frame": 1,
+   "content_offset": 44081,
+   "length": 282,
+   "frame_offset": 13498
+  },
+  {
+   "key": "work-vattel-law-nations",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-vattel-law-nations__tJw4a428MCnpEdPzHf2bRh",
+   "frame": 1,
+   "content_offset": 44363,
+   "length": 1601,
+   "frame_offset": 13780
+  },
+  {
+   "key": "seed-16",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-16__gJmVhtVnTopegNtRQYAjP9",
+   "frame": 1,
+   "content_offset": 45964,
+   "length": 339,
+   "frame_offset": 15381
+  },
+  {
+   "key": "work-malynes-lex-mercatoria",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-malynes-lex-mercatoria__LbbNM8Hq2pgiZZ7jLNcWQX",
+   "frame": 1,
+   "content_offset": 46303,
+   "length": 1609,
+   "frame_offset": 15720
+  },
+  {
+   "key": "work-pothier-obligations",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-pothier-obligations__dMDni5qSeuhM8AnxtRgHbS",
+   "frame": 1,
+   "content_offset": 47912,
+   "length": 1936,
+   "frame_offset": 17329
+  },
+  {
+   "key": "seed-17",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-17__M9N3QiirZueUPqmr8Bfbzg",
+   "frame": 1,
+   "content_offset": 49848,
+   "length": 369,
+   "frame_offset": 19265
+  },
+  {
+   "key": "work-magna-carta-petition-bill-of-rights",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-magna-carta-petition-bill-of-rights__4Px2CMgCQQULeEFbNwB2qX",
+   "frame": 1,
+   "content_offset": 50217,
+   "length": 4186,
+   "frame_offset": 19634
+  },
+  {
+   "key": "work-coke-second-institute",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-coke-second-institute__VWzKuKpo7kqSoDdqSz63BQ",
+   "frame": 1,
+   "content_offset": 54403,
+   "length": 1752,
+   "frame_offset": 23820
+  },
+  {
+   "key": "seed-18",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-18__cYR6CGNe2ch2Vmkjs7jBMK",
+   "frame": 1,
+   "content_offset": 56155,
+   "length": 341,
+   "frame_offset": 25572
+  },
+  {
+   "key": "work-fortescue-de-laudibus-governance",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-fortescue-de-laudibus-governance__pHYeYRpn3xXS6BLwMKcm6F",
+   "frame": 1,
+   "content_offset": 56496,
+   "length": 1963,
+   "frame_offset": 25913
+  },
+  {
+   "key": "work-staunford-prerogative",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-staunford-prerogative__MooNAYfs45ys5tfMUu3NoY",
+   "frame": 1,
+   "content_offset": 58459,
+   "length": 1318,
+   "frame_offset": 27876
+  },
+  {
+   "key": "seed-19",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-19__PfLwdPPhwGwD4sZkJvr7yJ",
+   "frame": 1,
+   "content_offset": 59777,
+   "length": 357,
+   "frame_offset": 29194
+  },
+  {
+   "key": "work-hale-prerogatives-analysis",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-hale-prerogatives-analysis__tPBs4TGW9T7x2mhsLhWUd5",
+   "frame": 1,
+   "content_offset": 60134,
+   "length": 1921,
+   "frame_offset": 29551
+  },
+  {
+   "key": "work-chitty-prerogatives-crown",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-chitty-prerogatives-crown__LMr34ikkmNUgm9X856BgZM",
+   "frame": 1,
+   "content_offset": 62055,
+   "length": 1193,
+   "frame_offset": 31472
+  },
+  {
+   "key": "seed-20",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-20__SQumxdVtrDtdQ9prhTTFxQ",
+   "frame": 2,
+   "content_offset": 63248,
+   "length": 326,
+   "frame_offset": 0
+  },
+  {
+   "key": "work-us-organic-corpus",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-us-organic-corpus__Jc4haxRRAqNRRqQLG39dkc",
+   "frame": 2,
+   "content_offset": 63574,
+   "length": 6102,
+   "frame_offset": 326
+  },
+  {
+   "key": "work-organic-charters-us-tn",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-organic-charters-us-tn__hykfVCZEe8dZ3F5kFxS3Kh",
+   "frame": 2,
+   "content_offset": 69676,
+   "length": 3009,
+   "frame_offset": 6428
+  },
+  {
+   "key": "seed-21",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-21__xZGbUycdZGaT4f3WJd3ueL",
+   "frame": 2,
+   "content_offset": 72685,
+   "length": 316,
+   "frame_offset": 9437
+  },
+  {
+   "key": "work-tennessee-organic-corpus",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-tennessee-organic-corpus__XFEVcikDtKaaudLiWLeBxX",
+   "frame": 2,
+   "content_offset": 73001,
+   "length": 3297,
+   "frame_offset": 9753
+  },
+  {
+   "key": "seed-22",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-22__djP9LHkxoeRVXt7UWLJcS3",
+   "frame": 2,
+   "content_offset": 76298,
+   "length": 340,
+   "frame_offset": 13050
+  },
+  {
+   "key": "work-selden-chancery-and-requests",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-selden-chancery-and-requests__U5mguriG4oEJfQpcsWHEPe",
+   "frame": 2,
+   "content_offset": 76638,
+   "length": 3302,
+   "frame_offset": 13390
+  },
+  {
+   "key": "seed-23",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-23__y95oAhhs2XGsLEN5RT9VKb",
+   "frame": 2,
+   "content_offset": 79940,
+   "length": 330,
+   "frame_offset": 16692
+  },
+  {
+   "key": "work-tothill-cary-chancery",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-tothill-cary-chancery__8uiiB3s5MJ6khtN5JcLgT6",
+   "frame": 2,
+   "content_offset": 80270,
+   "length": 1723,
+   "frame_offset": 17022
+  },
+  {
+   "key": "work-nottingham-prolegomena-manual",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-nottingham-prolegomena-manual__YRRNgggd5rALzgriitz8dM",
+   "frame": 2,
+   "content_offset": 81993,
+   "length": 1072,
+   "frame_offset": 18745
+  },
+  {
+   "key": "seed-24",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-24__5cNe6T5uwoaoAt9hPCntUk",
+   "frame": 2,
+   "content_offset": 83065,
+   "length": 357,
+   "frame_offset": 19817
+  },
+  {
+   "key": "work-gilbert-forum-romanum-lex-praetoria",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-gilbert-forum-romanum-lex-praetoria__a7NhEhxBnwxv4CkoUkdmLd",
+   "frame": 2,
+   "content_offset": 83422,
+   "length": 2176,
+   "frame_offset": 20174
+  },
+  {
+   "key": "work-fonblanque-treatise-equity",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-fonblanque-treatise-equity__5bsjA6kPC9i8XY3oxpKiDS",
+   "frame": 2,
+   "content_offset": 85598,
+   "length": 2962,
+   "frame_offset": 22350
+  },
+  {
+   "key": "seed-25",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-25__P6BdsuDaacrkbgPtdUabQB",
+   "frame": 2,
+   "content_offset": 88560,
+   "length": 308,
+   "frame_offset": 25312
+  },
+  {
+   "key": "work-story-equity-jurisprudence",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-story-equity-jurisprudence__WHXr27ZyV4wrMTupfFtZRm",
+   "frame": 2,
+   "content_offset": 88868,
+   "length": 2563,
+   "frame_offset": 25620
+  },
+  {
+   "key": "seed-26",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-26__vo5Lv24JkHdYobB3iyEaGN",
+   "frame": 2,
+   "content_offset": 91431,
+   "length": 308,
+   "frame_offset": 28183
+  },
+  {
+   "key": "work-pomeroy-equity-jurisprudence",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-pomeroy-equity-jurisprudence__KJCFLyZBwsntwdcN9enrP8",
+   "frame": 2,
+   "content_offset": 91739,
+   "length": 2856,
+   "frame_offset": 28491
+  },
+  {
+   "key": "seed-27",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-27__bFQBWadLXp7ZkjVtU3tW3i",
+   "frame": 2,
+   "content_offset": 94595,
+   "length": 395,
+   "frame_offset": 31347
+  },
+  {
+   "key": "work-english-reports-chancery",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-english-reports-chancery__eQNFoHNpnLCcXEtBvsumeU",
+   "frame": 3,
+   "content_offset": 94990,
+   "length": 3521,
+   "frame_offset": 0
+  },
+  {
+   "key": "work-chancery-nominate-reporters",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-chancery-nominate-reporters__MgWJYZSyFKeYYrms858PdQ",
+   "frame": 3,
+   "content_offset": 98511,
+   "length": 4240,
+   "frame_offset": 3521
+  },
+  {
+   "key": "work-coopers-tennessee-chancery",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-coopers-tennessee-chancery__oyehPEwvQVFaKCapD7X965",
+   "frame": 3,
+   "content_offset": 102751,
+   "length": 3789,
+   "frame_offset": 7761
+  },
+  {
+   "key": "seed-28",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-28__LDSXGxXCVoPke4fPCfwGX5",
+   "frame": 3,
+   "content_offset": 106540,
+   "length": 304,
+   "frame_offset": 11550
+  },
+  {
+   "key": "work-fitzherbert-natura-brevium",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-fitzherbert-natura-brevium__gn975aFRVeWVCyWrmnvrW3",
+   "frame": 3,
+   "content_offset": 106844,
+   "length": 2207,
+   "frame_offset": 11854
+  },
+  {
+   "key": "seed-29",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-29__szL7jD5kmNUB5NC2osnE96",
+   "frame": 3,
+   "content_offset": 109051,
+   "length": 333,
+   "frame_offset": 14061
+  },
+  {
+   "key": "work-coke-fourth-institute",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-coke-fourth-institute__22f5hCefAaFnsT3b7GriCM",
+   "frame": 3,
+   "content_offset": 109384,
+   "length": 1573,
+   "frame_offset": 14394
+  },
+  {
+   "key": "work-madox-exchequer",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-madox-exchequer__8gJ6QJAcMKJrQCC99MTqqk",
+   "frame": 3,
+   "content_offset": 110957,
+   "length": 1331,
+   "frame_offset": 15967
+  },
+  {
+   "key": "seed-30",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-30__pJ3UzHYAomBviusxihFdsC",
+   "frame": 3,
+   "content_offset": 112288,
+   "length": 351,
+   "frame_offset": 17298
+  },
+  {
+   "key": "work-mitford-pleadings-chancery",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-mitford-pleadings-chancery__PzNTJd4wL7myXc6kK4AexF",
+   "frame": 3,
+   "content_offset": 112639,
+   "length": 2015,
+   "frame_offset": 17649
+  },
+  {
+   "key": "work-daniell-chancery-practice",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-daniell-chancery-practice__eb29BYT5mY7sN3PMogmWWk",
+   "frame": 3,
+   "content_offset": 114654,
+   "length": 2052,
+   "frame_offset": 19664
+  },
+  {
+   "key": "seed-31",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-31__kySvxE6rHKLmQLwkx8aGca",
+   "frame": 3,
+   "content_offset": 116706,
+   "length": 285,
+   "frame_offset": 21716
+  },
+  {
+   "key": "work-gibson-suits-chancery",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-gibson-suits-chancery__grnMrpWj32bRXmXAchPzoK",
+   "frame": 3,
+   "content_offset": 116991,
+   "length": 1759,
+   "frame_offset": 22001
+  },
+  {
+   "key": "seed-32",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-32__cLmdYLZtRdcnkK6AWpFGZf",
+   "frame": 3,
+   "content_offset": 118750,
+   "length": 300,
+   "frame_offset": 23760
+  },
+  {
+   "key": "work-high-extraordinary-remedies",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-high-extraordinary-remedies__76T2BwgyW3gDLyLMFTRLfN",
+   "frame": 3,
+   "content_offset": 119050,
+   "length": 1431,
+   "frame_offset": 24060
+  },
+  {
+   "key": "seed-33",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-33__UChGBnrBUUtHybsCYoDafB",
+   "frame": 3,
+   "content_offset": 120481,
+   "length": 277,
+   "frame_offset": 25491
+  },
+  {
+   "key": "work-year-books",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-year-books__bvBT89yeWLVwuCf29fMcJA",
+   "frame": 3,
+   "content_offset": 120758,
+   "length": 5080,
+   "frame_offset": 25768
+  },
+  {
+   "key": "seed-34",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-34__9P3QJRXZwnwjMCwdxwwEe7",
+   "frame": 3,
+   "content_offset": 125838,
+   "length": 369,
+   "frame_offset": 30848
+  },
+  {
+   "key": "work-glanvill-tractatus",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-glanvill-tractatus__kovzzGoFqppZedGSvkrucG",
+   "frame": 3,
+   "content_offset": 126207,
+   "length": 1362,
+   "frame_offset": 31217
+  },
+  {
+   "key": "work-bracton-de-legibus",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-bracton-de-legibus__CyaEMcWiLMRcez4CGnHqtA",
+   "frame": 4,
+   "content_offset": 127569,
+   "length": 2341,
+   "frame_offset": 0
+  },
+  {
+   "key": "work-littleton-tenures",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-littleton-tenures__jD5ocPXSZXvTM4yPseAb5e",
+   "frame": 4,
+   "content_offset": 129910,
+   "length": 1273,
+   "frame_offset": 2341
+  },
+  {
+   "key": "work-coke-upon-littleton",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-coke-upon-littleton__9BqmXZgMCwtFsh2QW9P3Yg",
+   "frame": 4,
+   "content_offset": 131183,
+   "length": 1399,
+   "frame_offset": 3614
+  },
+  {
+   "key": "seed-35",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-35__8RtwUGMVAkMZLeqJpvU4mM",
+   "frame": 4,
+   "content_offset": 132582,
+   "length": 286,
+   "frame_offset": 5013
+  },
+  {
+   "key": "work-blackstone-commentaries",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-blackstone-commentaries__7zFkJVZHMcQnp6N52FpoSn",
+   "frame": 4,
+   "content_offset": 132868,
+   "length": 2624,
+   "frame_offset": 5299
+  },
+  {
+   "key": "seed-36",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-36__CMAZDYHRbqQY2SFwbU7J2X",
+   "frame": 4,
+   "content_offset": 135492,
+   "length": 414,
+   "frame_offset": 7923
+  },
+  {
+   "key": "work-statutes-of-the-realm",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-statutes-of-the-realm__Zx3FLxsqWeQDH6zDDsXAo6",
+   "frame": 4,
+   "content_offset": 135906,
+   "length": 3877,
+   "frame_offset": 8337
+  },
+  {
+   "key": "work-us-statutes-at-large",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-us-statutes-at-large__oqxpeKjnbQGYY6hHwn56SU",
+   "frame": 4,
+   "content_offset": 139783,
+   "length": 3218,
+   "frame_offset": 12214
+  },
+  {
+   "key": "work-tennessee-statute-codes",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-tennessee-statute-codes__wVrE7xiCPLW6ooB6neLgyc",
+   "frame": 4,
+   "content_offset": 143001,
+   "length": 1902,
+   "frame_offset": 15432
+  },
+  {
+   "key": "work-tennessee-early-reporters",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-tennessee-early-reporters__qSfAd7gnsQuoLAXsRsiuaR",
+   "frame": 4,
+   "content_offset": 144903,
+   "length": 11885,
+   "frame_offset": 17334
+  },
+  {
+   "key": "work-us-reports-early",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-us-reports-early__EuAF6J52ABRhSxS62ukLNZ",
+   "frame": 4,
+   "content_offset": 156788,
+   "length": 1790,
+   "frame_offset": 29219
+  },
+  {
+   "key": "seed-37",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-37__gXsegUhjiM8UqgkqNCoAGn",
+   "frame": 4,
+   "content_offset": 158578,
+   "length": 288,
+   "frame_offset": 31009
+  },
+  {
+   "key": "work-code-of-hammurabi",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-code-of-hammurabi__mCnxuE7cTbzxJWgNBJNHHM",
+   "frame": 4,
+   "content_offset": 158866,
+   "length": 1448,
+   "frame_offset": 31297
+  },
+  {
+   "key": "seed-38",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-38__DnptpXSyUkmcFnrQU2Ujhf",
+   "frame": 5,
+   "content_offset": 160314,
+   "length": 286,
+   "frame_offset": 0
+  },
+  {
+   "key": "work-laws-of-manu",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-laws-of-manu__fySGAXK4CwkfJCvm52hhJ9",
+   "frame": 5,
+   "content_offset": 160600,
+   "length": 1473,
+   "frame_offset": 286
+  },
+  {
+   "key": "seed-39",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-39__7ZmbmoNpvKAcp6iucJoJx5",
+   "frame": 5,
+   "content_offset": 162073,
+   "length": 280,
+   "frame_offset": 1759
+  },
+  {
+   "key": "work-twelve-tables",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-twelve-tables__kYqEcszex3vWvJRbXXA5Wo",
+   "frame": 5,
+   "content_offset": 162353,
+   "length": 2247,
+   "frame_offset": 2039
+  },
+  {
+   "key": "seed-40",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-40__SicvNLRLyi6M92rTNz6SX5",
+   "frame": 5,
+   "content_offset": 164600,
+   "length": 297,
+   "frame_offset": 4286
+  },
+  {
+   "key": "work-gentili-de-jure-belli",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-gentili-de-jure-belli__Wi5bGSUbDTBven4kChvdyh",
+   "frame": 5,
+   "content_offset": 164897,
+   "length": 1363,
+   "frame_offset": 4583
+  },
+  {
+   "key": "seed-41",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-41__uFpc3tdnVUp8H7skcrX27i",
+   "frame": 5,
+   "content_offset": 166260,
+   "length": 289,
+   "frame_offset": 5946
+  },
+  {
+   "key": "work-wolff-jus-gentium",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-wolff-jus-gentium__ZD5RobvXgTUtwXAkhbeGFh",
+   "frame": 5,
+   "content_offset": 166549,
+   "length": 1114,
+   "frame_offset": 6235
+  },
+  {
+   "key": "seed-42",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-42__B4TwEW3mewkksXsaR9dRaW",
+   "frame": 5,
+   "content_offset": 167663,
+   "length": 305,
+   "frame_offset": 7349
+  },
+  {
+   "key": "work-martens-recueil-traites",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-martens-recueil-traites__eH82rFmRbhYNpDJMot2trK",
+   "frame": 5,
+   "content_offset": 167968,
+   "length": 1886,
+   "frame_offset": 7654
+  },
+  {
+   "key": "seed-43",
+   "kind": "seed",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__seed-43__7gZEh6WuXVupCLrC3E6Ax6",
+   "frame": 5,
+   "content_offset": 169854,
+   "length": 338,
+   "frame_offset": 9540
+  },
+  {
+   "key": "work-finch-law-discourse",
+   "kind": "work",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__work-finch-law-discourse__u5TLbygR9YPt2bPD5ujHrg",
+   "frame": 5,
+   "content_offset": 170192,
+   "length": 1508,
+   "frame_offset": 9878
+  },
+  {
+   "key": "item-TheCityOfGodV1",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-TheCityOfGodV1__y9oTyF7aCK3yYiJuiiQ6Z7",
+   "frame": 5,
+   "content_offset": 171700,
+   "length": 3181,
+   "frame_offset": 11386
+  },
+  {
+   "key": "item-TheCityOfGodV2",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-TheCityOfGodV2__ngFAZgT9bGd9ti9xBt6JSZ",
+   "frame": 5,
+   "content_offset": 174881,
+   "length": 3181,
+   "frame_offset": 14567
+  },
+  {
+   "key": "item-albericigentili00gentgoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-albericigentili00gentgoog__yGNUFTaFhpQdNbQCBdAAUV",
+   "frame": 5,
+   "content_offset": 178062,
+   "length": 3073,
+   "frame_offset": 17748
+  },
+  {
+   "key": "item-atranslationgla00beamgoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-atranslationgla00beamgoog__tjafiqJCS5BuS2u6c8KQ5X",
+   "frame": 5,
+   "content_offset": 181135,
+   "length": 3047,
+   "frame_offset": 20821
+  },
+  {
+   "key": "item-atreatiseonequi01pomegoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-atreatiseonequi01pomegoog__9ZopMsvGSbLSyQmtc5hKpJ",
+   "frame": 5,
+   "content_offset": 184182,
+   "length": 3899,
+   "frame_offset": 23868
+  },
+  {
+   "key": "item-atreatiseonlawo00evangoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-atreatiseonlawo00evangoog__eGQoXLvySuMjS23gndLoJW",
+   "frame": 5,
+   "content_offset": 188081,
+   "length": 3168,
+   "frame_offset": 27767
+  },
+  {
+   "key": "item-atreatiseonlawp00chitgoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-atreatiseonlawp00chitgoog__vmMCmZZwUNkZqvGKcecPge",
+   "frame": 6,
+   "content_offset": 191249,
+   "length": 3129,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-atreatiseonprac04changoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-atreatiseonprac04changoog__mpp7i9rw9jTmmLHroro6tY",
+   "frame": 6,
+   "content_offset": 194378,
+   "length": 3827,
+   "frame_offset": 3129
+  },
+  {
+   "key": "item-babyloniantalm02rodk",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-babyloniantalm02rodk__v5wzQBd4rpmVNz48C53yDQ",
+   "frame": 6,
+   "content_offset": 198205,
+   "length": 3521,
+   "frame_offset": 6956
+  },
+  {
+   "key": "item-babyloniantalm04rodk",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-babyloniantalm04rodk__bnfjetFywcZBAdhfu3Kfgb",
+   "frame": 6,
+   "content_offset": 201726,
+   "length": 3523,
+   "frame_offset": 10477
+  },
+  {
+   "key": "item-babyloniantalm05rodk",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-babyloniantalm05rodk__zvX4SiZXh3grFguGKSegFU",
+   "frame": 6,
+   "content_offset": 205249,
+   "length": 3511,
+   "frame_offset": 14000
+  },
+  {
+   "key": "item-babyloniantalm06rodk",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-babyloniantalm06rodk__memjMtaLbFuqAZ8EGezsFe",
+   "frame": 6,
+   "content_offset": 208760,
+   "length": 3523,
+   "frame_offset": 17511
+  },
+  {
+   "key": "item-babyloniantalmu03rodk",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-babyloniantalmu03rodk__DZbfQUeMqYrJGZSYjmahTX",
+   "frame": 6,
+   "content_offset": 212283,
+   "length": 3559,
+   "frame_offset": 21034
+  },
+  {
+   "key": "item-bim_early-english-books-1475-1640_an-exposicion-of-the-kin_stanford-sir-william_1607",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_early-english-books-1475-1640_an-exposicion-of-the-kin_stanford-sir-william_1607__zruBR79N5sJn3Xpbr2kSJU",
+   "frame": 6,
+   "content_offset": 215842,
+   "length": 6907,
+   "frame_offset": 24593
+  },
+  {
+   "key": "item-bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1622",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1622__N7tBptUHrbU9m6ckDc64FT",
+   "frame": 7,
+   "content_offset": 222749,
+   "length": 6590,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1636",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_early-english-books-1475-1640_consuetudo-vel-lex-merc_malynes-gerard-de_1636__UJARS6QHY2RhDjEC9oYjon",
+   "frame": 7,
+   "content_offset": 229339,
+   "length": 6582,
+   "frame_offset": 6590
+  },
+  {
+   "key": "item-bim_early-english-books-1475-1640_la-novel-natura-brevium_fitzherbert-sir-a_1534",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_early-english-books-1475-1640_la-novel-natura-brevium_fitzherbert-sir-a_1534__tXLSkU29c5kJaE4aJG6PKU",
+   "frame": 7,
+   "content_offset": 235921,
+   "length": 6559,
+   "frame_offset": 13172
+  },
+  {
+   "key": "item-bim_early-english-books-1475-1640_law-or-a-discourse-ther_finch-sir-henry_1627",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_early-english-books-1475-1640_law-or-a-discourse-ther_finch-sir-henry_1627__8H9qbqjhsd9GTJotMa6acU",
+   "frame": 7,
+   "content_offset": 242480,
+   "length": 6466,
+   "frame_offset": 19731
+  },
+  {
+   "key": "item-bim_early-english-books-1475-1640_motexnia-cestascavoir_finch-sir-henry_1613",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_early-english-books-1475-1640_motexnia-cestascavoir_finch-sir-henry_1613__RL6DSd7AX8ET7DbwiQJ53e",
+   "frame": 7,
+   "content_offset": 248946,
+   "length": 6388,
+   "frame_offset": 26197
+  },
+  {
+   "key": "item-bim_early-english-books-1641-1700_an-exposicion-of-the-hin_stanford-sir-william_1567",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_early-english-books-1641-1700_an-exposicion-of-the-hin_stanford-sir-william_1567__nQhgCXefZMfEJjBUCpeqn4",
+   "frame": 8,
+   "content_offset": 255334,
+   "length": 6831,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-bim_early-english-books-1641-1700_the-ancient-law-merchant_malynes-gerard_1686",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_early-english-books-1641-1700_the-ancient-law-merchant_malynes-gerard_1686__XkdFdZntP6Lv3FjY4tweZf",
+   "frame": 8,
+   "content_offset": 262165,
+   "length": 6455,
+   "frame_offset": 6831
+  },
+  {
+   "key": "item-bim_early-english-books-1641-1700_the-second-part-of-the-i_coke-sir-edward_1642",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_early-english-books-1641-1700_the-second-part-of-the-i_coke-sir-edward_1642__MUMmKLeEUsThUoxMCWsUoY",
+   "frame": 8,
+   "content_offset": 268620,
+   "length": 6517,
+   "frame_offset": 13286
+  },
+  {
+   "key": "item-bim_eighteenth-century_a-treatise-of-equity-wi_1793_1",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_a-treatise-of-equity-wi_1793_1__AkXndHdHCNB3LDXun24YvL",
+   "frame": 8,
+   "content_offset": 275137,
+   "length": 5256,
+   "frame_offset": 19803
+  },
+  {
+   "key": "item-bim_eighteenth-century_a-treatise-of-equity-wi_1793_2",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_a-treatise-of-equity-wi_1793_2__gANVQCRVH3hVUp9nYyubMg",
+   "frame": 8,
+   "content_offset": 280393,
+   "length": 5256,
+   "frame_offset": 25059
+  },
+  {
+   "key": "item-bim_eighteenth-century_a-treatise-on-the-pleadi_redesdale-john-mitford-_1787",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_a-treatise-on-the-pleadi_redesdale-john-mitford-_1787__aNRx93jy275TULyCNxCQk9",
+   "frame": 9,
+   "content_offset": 285649,
+   "length": 6423,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1737",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1737__i2mw5yZmDsYXFrac77dh74",
+   "frame": 9,
+   "content_offset": 292072,
+   "length": 6343,
+   "frame_offset": 6423
+  },
+  {
+   "key": "item-bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1775",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_de-laudibus-legum-angli_fortescue-sir-john-chi_1775__sfWCgnJVnWZqyA4HqZbJWD",
+   "frame": 9,
+   "content_offset": 298415,
+   "length": 6557,
+   "frame_offset": 12766
+  },
+  {
+   "key": "item-bim_eighteenth-century_doctor-and-student-or-_saint-german-christophe_1787",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_doctor-and-student-or-_saint-german-christophe_1787__3n9w7gkSm6Sb548W5KLHxA",
+   "frame": 9,
+   "content_offset": 304972,
+   "length": 6455,
+   "frame_offset": 19323
+  },
+  {
+   "key": "item-bim_eighteenth-century_law-or-a-discourse-the_finch-henry-sir_1759",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_law-or-a-discourse-the_finch-henry-sir_1759__EVsE6CFs2TMGNRTJfNkUh9",
+   "frame": 9,
+   "content_offset": 311427,
+   "length": 6018,
+   "frame_offset": 25778
+  },
+  {
+   "key": "item-bim_eighteenth-century_loix-oiviles-dans-leur-_domat-jean_1722",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_loix-oiviles-dans-leur-_domat-jean_1722__2VCeVWJeAtXbBb3usy5uan",
+   "frame": 10,
+   "content_offset": 317445,
+   "length": 5923,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-bim_eighteenth-century_of-the-law-of-nature-and_pufendorf-samuel-freihe_1703",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_of-the-law-of-nature-and_pufendorf-samuel-freihe_1703__Uf68DUWcr39ZiGe9cJmmFR",
+   "frame": 10,
+   "content_offset": 323368,
+   "length": 6360,
+   "frame_offset": 5923
+  },
+  {
+   "key": "item-bim_eighteenth-century_reports-of-cases-argued-_great-britain-court-of-_1793_0",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_reports-of-cases-argued-_great-britain-court-of-_1793_0__BNersNxVD3EMZMcBetXnC8",
+   "frame": 10,
+   "content_offset": 329728,
+   "length": 6592,
+   "frame_offset": 12283
+  },
+  {
+   "key": "item-bim_eighteenth-century_reports-of-cases-argued-_great-britain_1795_2",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_reports-of-cases-argued-_great-britain_1795_2__nJWagBUiut9vsxDcux9xwH",
+   "frame": 10,
+   "content_offset": 336320,
+   "length": 6046,
+   "frame_offset": 18875
+  },
+  {
+   "key": "item-bim_eighteenth-century_the-analysis-of-the-law_hale-sir-matthew_1713",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_the-analysis-of-the-law_hale-sir-matthew_1713__puvgxdotfPPNucFFmvXobh",
+   "frame": 10,
+   "content_offset": 342366,
+   "length": 5964,
+   "frame_offset": 24921
+  },
+  {
+   "key": "item-bim_eighteenth-century_the-civil-law-in-its-nat_domat-jean_1737_1",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_the-civil-law-in-its-nat_domat-jean_1737_1__QNegknCtZ8aM3FXJZYF9rn",
+   "frame": 11,
+   "content_offset": 348330,
+   "length": 6022,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-bim_eighteenth-century_the-fourth-part-of-the-i_coke-edward-sir_1797",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_the-fourth-part-of-the-i_coke-edward-sir_1797__cmSXkoEF99iQnkKHidVQCK",
+   "frame": 11,
+   "content_offset": 354352,
+   "length": 6041,
+   "frame_offset": 6022
+  },
+  {
+   "key": "item-bim_eighteenth-century_the-history-and-analysis_hale-sir-matthew_1713",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_the-history-and-analysis_hale-sir-matthew_1713__MQWPNSwu37SE9BK4QGSKCi",
+   "frame": 11,
+   "content_offset": 360393,
+   "length": 6022,
+   "frame_offset": 12063
+  },
+  {
+   "key": "item-bim_eighteenth-century_the-history-and-antiquit_madox-thomas_1711",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_the-history-and-antiquit_madox-thomas_1711__iHMwE5d4kNNs5Z5c5C2oRM",
+   "frame": 11,
+   "content_offset": 366415,
+   "length": 5885,
+   "frame_offset": 18085
+  },
+  {
+   "key": "item-bim_eighteenth-century_the-history-and-practice_gilbert-geoffrey-sir_1758",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_the-history-and-practice_gilbert-geoffrey-sir_1758__5zuhGaLBP7MRH3JmmNPuUk",
+   "frame": 11,
+   "content_offset": 372300,
+   "length": 6380,
+   "frame_offset": 23970
+  },
+  {
+   "key": "item-bim_eighteenth-century_the-law-of-nature-and-na_pufendorf-samuel-freih_1749",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_the-law-of-nature-and-na_pufendorf-samuel-freih_1749__2xrb6mt8HvNkjMir6vPYiV",
+   "frame": 12,
+   "content_offset": 378680,
+   "length": 6740,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1730",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1730__HssHxd8vqALfhvFaQNUcYT",
+   "frame": 12,
+   "content_offset": 385420,
+   "length": 6520,
+   "frame_offset": 6740
+  },
+  {
+   "key": "item-bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1794_1",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony-si_1794_1__UmGh6vPLJaHwDEj3WePwdi",
+   "frame": 12,
+   "content_offset": 391940,
+   "length": 6621,
+   "frame_offset": 13260
+  },
+  {
+   "key": "item-bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony_1755",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_the-new-natura-brevium-o_fitzherbert-anthony_1755__GMFvt3oy5wkjhh5C72RLjF",
+   "frame": 12,
+   "content_offset": 398561,
+   "length": 6476,
+   "frame_offset": 19881
+  },
+  {
+   "key": "item-bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_1",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_1__K56g4JRwbz3ZpSrJfB5HCi",
+   "frame": 13,
+   "content_offset": 405037,
+   "length": 6537,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_2",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bim_eighteenth-century_two-treatises-on-the-pro_gilbert-geoffrey-sir_1756_2__tPCuff8NtDbTyFpzJ4YAkj",
+   "frame": 13,
+   "content_offset": 411574,
+   "length": 6552,
+   "frame_offset": 6537
+  },
+  {
+   "key": "item-bub_gb_ICdEhDE4O_sC",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bub_gb_ICdEhDE4O_sC__yYCa6iPAuqrJjUF5oKP8Ta",
+   "frame": 13,
+   "content_offset": 418126,
+   "length": 3551,
+   "frame_offset": 13089
+  },
+  {
+   "key": "item-bub_gb_XRaiMV3T5osC",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bub_gb_XRaiMV3T5osC__QY6eS5nN2uD2oheLVGcy5h",
+   "frame": 13,
+   "content_offset": 421677,
+   "length": 3494,
+   "frame_offset": 16640
+  },
+  {
+   "key": "item-bub_gb_bSiPoST0df0C",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-bub_gb_bSiPoST0df0C__TQa3nXuzBCsSxRDLBRywrN",
+   "frame": 13,
+   "content_offset": 425171,
+   "length": 2923,
+   "frame_offset": 20134
+  },
+  {
+   "key": "item-casesarguedadjud01grea",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-casesarguedadjud01grea__2TNPNiGxjn86Rz2TA7JTGE",
+   "frame": 13,
+   "content_offset": 428094,
+   "length": 4304,
+   "frame_offset": 23057
+  },
+  {
+   "key": "item-casesarguedanda01verngoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-casesarguedanda01verngoog__dEBm5iftw7ancG2v8q5Fgn",
+   "frame": 13,
+   "content_offset": 432398,
+   "length": 3858,
+   "frame_offset": 27361
+  },
+  {
+   "key": "item-cicerodeofficiis0000walt_m8c4",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-cicerodeofficiis0000walt_m8c4__Ut3tAQRdWPi4bmS5HFwcsi",
+   "frame": 14,
+   "content_offset": 436256,
+   "length": 3960,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-civillawinitsna01domagoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-civillawinitsna01domagoog__kGFrFgodSQccz6TWxeeCD4",
+   "frame": 14,
+   "content_offset": 440216,
+   "length": 3756,
+   "frame_offset": 3960
+  },
+  {
+   "key": "item-codeofhammurabi00harp",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-codeofhammurabi00harp__tUCiUdiriY5Ct2UyGge7YM",
+   "frame": 14,
+   "content_offset": 443972,
+   "length": 3740,
+   "frame_offset": 7716
+  },
+  {
+   "key": "item-commentariesone14storgoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-commentariesone14storgoog__eXSdv2XAhMhd9mdtWy6dqa",
+   "frame": 14,
+   "content_offset": 447712,
+   "length": 3089,
+   "frame_offset": 11456
+  },
+  {
+   "key": "item-commentariesoneq01stor",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-commentariesoneq01stor__WnhRFn3f23rSHkNCKwzoPG",
+   "frame": 14,
+   "content_offset": 450801,
+   "length": 3641,
+   "frame_offset": 14545
+  },
+  {
+   "key": "item-commentariesoneq01storuoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-commentariesoneq01storuoft__qjH2AWd3xjphnCPpvec8yZ",
+   "frame": 14,
+   "content_offset": 454442,
+   "length": 4552,
+   "frame_offset": 18186
+  },
+  {
+   "key": "item-commentariesoneq02stor",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-commentariesoneq02stor__XXMkieWUpucNPPMkr7VbA5",
+   "frame": 14,
+   "content_offset": 458994,
+   "length": 3641,
+   "frame_offset": 22738
+  },
+  {
+   "key": "item-commentariesoneq02storuoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-commentariesoneq02storuoft__myzB4xzqCmPEbTKdVPuBUX",
+   "frame": 14,
+   "content_offset": 462635,
+   "length": 3831,
+   "frame_offset": 26379
+  },
+  {
+   "key": "item-commentariesonla01blac",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-commentariesonla01blac__EHRjeTuRgGfNJR9mpjGbcZ",
+   "frame": 15,
+   "content_offset": 466466,
+   "length": 4293,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-commentariesonla021768blac",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-commentariesonla021768blac__kc6coENMktryR4DHt9S4Yb",
+   "frame": 15,
+   "content_offset": 470759,
+   "length": 4515,
+   "frame_offset": 4293
+  },
+  {
+   "key": "item-commentariesonla03blac",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-commentariesonla03blac__wXyzZgd6iZsijUodtVgjLo",
+   "frame": 15,
+   "content_offset": 475274,
+   "length": 4293,
+   "frame_offset": 8808
+  },
+  {
+   "key": "item-commentariesonla04blac",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-commentariesonla04blac__pbKHtqzKPNyBJwb4RsrLRD",
+   "frame": 15,
+   "content_offset": 479567,
+   "length": 4309,
+   "frame_offset": 13101
+  },
+  {
+   "key": "item-commentjurispru02storuoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-commentjurispru02storuoft__5ZZqRisVkgtm7cZsqXuPa6",
+   "frame": 15,
+   "content_offset": 483876,
+   "length": 5199,
+   "frame_offset": 17410
+  },
+  {
+   "key": "item-consuetudovellex00maly",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-consuetudovellex00maly__AvMnQZQfmfX8h56AvJLDeP",
+   "frame": 15,
+   "content_offset": 489075,
+   "length": 4352,
+   "frame_offset": 22609
+  },
+  {
+   "key": "item-corpusiuriscivi00justgoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-corpusiuriscivi00justgoog__nuvov866Sp2RQ9Ao6oExQg",
+   "frame": 15,
+   "content_offset": 493427,
+   "length": 3033,
+   "frame_offset": 26961
+  },
+  {
+   "key": "item-corpusiuriscivi00mommgoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-corpusiuriscivi00mommgoog__p6DB9devr8RgBcpaGav3xE",
+   "frame": 16,
+   "content_offset": 496460,
+   "length": 3033,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-corpusjuriscanon00richuoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-corpusjuriscanon00richuoft__XGXbRj2DB9eGY2TsToGaCh",
+   "frame": 16,
+   "content_offset": 499493,
+   "length": 3777,
+   "frame_offset": 3033
+  },
+  {
+   "key": "item-corpusjuriscanon01rich",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-corpusjuriscanon01rich__eDHGdSotrUp73HhZeVMGdM",
+   "frame": 16,
+   "content_offset": 503270,
+   "length": 3586,
+   "frame_offset": 6810
+  },
+  {
+   "key": "item-cu31924017848122",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-cu31924017848122__qRkYPa3C3mbpg8qfH7f8YJ",
+   "frame": 16,
+   "content_offset": 506856,
+   "length": 3518,
+   "frame_offset": 10396
+  },
+  {
+   "key": "item-cu31924018821284",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-cu31924018821284__VUaFudtAKzLpxYHdxAh9TH",
+   "frame": 16,
+   "content_offset": 510374,
+   "length": 3342,
+   "frame_offset": 13914
+  },
+  {
+   "key": "item-cu31924018821292",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-cu31924018821292__a8BQCFG2944j4dCPw3qazA",
+   "frame": 16,
+   "content_offset": 513716,
+   "length": 3342,
+   "frame_offset": 17256
+  },
+  {
+   "key": "item-cu31924018821300",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-cu31924018821300__2AptKcBBeeiB5hRJ5EyKe6",
+   "frame": 16,
+   "content_offset": 517058,
+   "length": 3329,
+   "frame_offset": 20598
+  },
+  {
+   "key": "item-cu31924020198234",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-cu31924020198234__JxTwaK2wEBiHm3EUatFAuk",
+   "frame": 16,
+   "content_offset": 520387,
+   "length": 3339,
+   "frame_offset": 23927
+  },
+  {
+   "key": "item-cu31924020198242",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-cu31924020198242__xvw5vfxQURyh36VjaCx3pZ",
+   "frame": 16,
+   "content_offset": 523726,
+   "length": 3352,
+   "frame_offset": 27266
+  },
+  {
+   "key": "item-cu31924021197573",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-cu31924021197573__qRdvcMCru3UsA83bZtpFUT",
+   "frame": 17,
+   "content_offset": 527078,
+   "length": 3413,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-cu31924021661693",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-cu31924021661693__AL58FLebHmizcz5guPpGBb",
+   "frame": 17,
+   "content_offset": 530491,
+   "length": 3474,
+   "frame_offset": 3413
+  },
+  {
+   "key": "item-cu31924021661701",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-cu31924021661701__PbzoFsedcaY563k4LAHP3F",
+   "frame": 17,
+   "content_offset": 533965,
+   "length": 3474,
+   "frame_offset": 6887
+  },
+  {
+   "key": "item-cu31924022604734",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-cu31924022604734__AE7GfPTuTNQpDMrvyJfnKE",
+   "frame": 17,
+   "content_offset": 537439,
+   "length": 3352,
+   "frame_offset": 10361
+  },
+  {
+   "key": "item-cu31924030493153",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-cu31924030493153__wBKJRkvpWMgKpfT6UQ2MPR",
+   "frame": 17,
+   "content_offset": 540791,
+   "length": 3323,
+   "frame_offset": 13713
+  },
+  {
+   "key": "item-cu31924084259872",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-cu31924084259872__DQz5kZ62u6nkQzjEByXURZ",
+   "frame": 17,
+   "content_offset": 544114,
+   "length": 3385,
+   "frame_offset": 17036
+  },
+  {
+   "key": "item-cu31924088299213",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-cu31924088299213__ziwjPvT2c9pGPm8hA3U2Ad",
+   "frame": 17,
+   "content_offset": 547499,
+   "length": 3341,
+   "frame_offset": 20421
+  },
+  {
+   "key": "item-daniellchancery01dani",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-daniellchancery01dani__8qSm9zzZwa7qA9gbfNfTM4",
+   "frame": 17,
+   "content_offset": 550840,
+   "length": 3551,
+   "frame_offset": 23762
+  },
+  {
+   "key": "item-delaudibusleguma00fort_0",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-delaudibusleguma00fort_0__UouS5DpLVSzHwYt54ayUNj",
+   "frame": 17,
+   "content_offset": 554391,
+   "length": 3760,
+   "frame_offset": 27313
+  },
+  {
+   "key": "item-delaudibusleguma00fortuoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-delaudibusleguma00fortuoft__fpPrTe2moNiBuWTq2t4pHC",
+   "frame": 18,
+   "content_offset": 558151,
+   "length": 4552,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-derepublicadeleg0000cice_k7o1",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-derepublicadeleg0000cice_k7o1__RrvXffwzWq4mNdJxF7rgze",
+   "frame": 18,
+   "content_offset": 562703,
+   "length": 3946,
+   "frame_offset": 4552
+  },
+  {
+   "key": "item-digestofjustinia01monruoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-digestofjustinia01monruoft__j4tWNz5ZqgB3ov4rPnE3kY",
+   "frame": 18,
+   "content_offset": 566649,
+   "length": 3816,
+   "frame_offset": 8498
+  },
+  {
+   "key": "item-doctorstudentord00sainuoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-doctorstudentord00sainuoft__zdiyo69TqYSJ5KcQpd6bhY",
+   "frame": 18,
+   "content_offset": 570465,
+   "length": 5767,
+   "frame_offset": 12314
+  },
+  {
+   "key": "item-elliotsdebates0001unse",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-elliotsdebates0001unse__pGosDZxuCziTphGvufhj8E",
+   "frame": 18,
+   "content_offset": 576232,
+   "length": 3655,
+   "frame_offset": 18081
+  },
+  {
+   "key": "item-englishreports21rent",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-englishreports21rent__zqC4v5ZsvLgxQBohzX6EYM",
+   "frame": 18,
+   "content_offset": 579887,
+   "length": 3482,
+   "frame_offset": 21736
+  },
+  {
+   "key": "item-englishreports43rent",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-englishreports43rent__33jbx8HvjAvWf39hQjvmHN",
+   "frame": 18,
+   "content_offset": 583369,
+   "length": 3483,
+   "frame_offset": 25218
+  },
+  {
+   "key": "item-englishreportsv03unkngoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-englishreportsv03unkngoog__Qw3jNDpKuybHsjhJVHe8KE",
+   "frame": 18,
+   "content_offset": 586852,
+   "length": 3809,
+   "frame_offset": 28701
+  },
+  {
+   "key": "item-equityjurisprude01pome",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-equityjurisprude01pome__ScpEWvRVQefCRB9oMhPkwQ",
+   "frame": 19,
+   "content_offset": 590661,
+   "length": 4418,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-equityjurisprude02pome",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-equityjurisprude02pome__Y2ByCxxTm2wsfTPqK4whpW",
+   "frame": 19,
+   "content_offset": 595079,
+   "length": 3754,
+   "frame_offset": 4418
+  },
+  {
+   "key": "item-equityjurisprude03pome",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-equityjurisprude03pome__ZjjkRQrRvuFVbyKcH2rQqk",
+   "frame": 19,
+   "content_offset": 598833,
+   "length": 3754,
+   "frame_offset": 8172
+  },
+  {
+   "key": "item-equityjurisprude05pome",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-equityjurisprude05pome__AhoGiknGyMq6Q7ekkzKz58",
+   "frame": 19,
+   "content_offset": 602587,
+   "length": 4402,
+   "frame_offset": 11926
+  },
+  {
+   "key": "item-federalstatecons06thor",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-federalstatecons06thor__yK3aXPtr9BUokbDCmBGDuK",
+   "frame": 19,
+   "content_offset": 606989,
+   "length": 4400,
+   "frame_offset": 16328
+  },
+  {
+   "key": "item-firstpartofinsti011628coke",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-firstpartofinsti011628coke__mWrpQSnFEtKspGcZ5b3zci",
+   "frame": 19,
+   "content_offset": 611389,
+   "length": 3915,
+   "frame_offset": 20728
+  },
+  {
+   "key": "item-fontesiurisroma03brungoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-fontesiurisroma03brungoog__i2EM69QGdLSVrNF7ysTkD5",
+   "frame": 19,
+   "content_offset": 615304,
+   "length": 3070,
+   "frame_offset": 24643
+  },
+  {
+   "key": "item-fourthpartinsti00cokegoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-fourthpartinsti00cokegoog__5ZyVu5acEgYxhRhHHNrmKo",
+   "frame": 19,
+   "content_offset": 618374,
+   "length": 3131,
+   "frame_offset": 27713
+  },
+  {
+   "key": "item-fourthpartofinst04coke",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-fourthpartofinst04coke__WYMbEEaik3ouh8kPdshDv7",
+   "frame": 20,
+   "content_offset": 621505,
+   "length": 4358,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-franciscidevicto0000vito",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-franciscidevicto0000vito__ubXbPxDgVM5qZWR6S3MnTi",
+   "frame": 20,
+   "content_offset": 625863,
+   "length": 3713,
+   "frame_offset": 4358
+  },
+  {
+   "key": "item-governanceofengl00fortuoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-governanceofengl00fortuoft__apb7iZ7BXcbkZAwyxJtTo2",
+   "frame": 20,
+   "content_offset": 629576,
+   "length": 4598,
+   "frame_offset": 8071
+  },
+  {
+   "key": "item-halehistoryanalysiscommonlaw",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-halehistoryanalysiscommonlaw__z2FZpeg57WQ5UxmJvkfjBR",
+   "frame": 20,
+   "content_offset": 634174,
+   "length": 3932,
+   "frame_offset": 12669
+  },
+  {
+   "key": "item-henricidebractondelegi1",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-henricidebractondelegi1__YLdyfoDSfkev9ZzWXjDVy7",
+   "frame": 20,
+   "content_offset": 638106,
+   "length": 3756,
+   "frame_offset": 16601
+  },
+  {
+   "key": "item-henricidebractondelegi2",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-henricidebractondelegi2__gS7aQZYyp8YYxBtsks4STH",
+   "frame": 20,
+   "content_offset": 641862,
+   "length": 3828,
+   "frame_offset": 20357
+  },
+  {
+   "key": "item-henricidebractondelegi3",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-henricidebractondelegi3__aoM7bEX4DjTrcbgAaHbW8m",
+   "frame": 20,
+   "content_offset": 645690,
+   "length": 3829,
+   "frame_offset": 24185
+  },
+  {
+   "key": "item-henricidebractondelegi4",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-henricidebractondelegi4__GmNdzCdgqKPCPYYGaa97L8",
+   "frame": 20,
+   "content_offset": 649519,
+   "length": 3841,
+   "frame_offset": 28014
+  },
+  {
+   "key": "item-henricidebractondelegi5",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-henricidebractondelegi5__Sz8kmhb4tYRgbjLVY3KXWf",
+   "frame": 21,
+   "content_offset": 653360,
+   "length": 3840,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-henricidebractondelegi6",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-henricidebractondelegi6__9tXKgh6VDfz8TKYhHJnNU3",
+   "frame": 21,
+   "content_offset": 657200,
+   "length": 3828,
+   "frame_offset": 3840
+  },
+  {
+   "key": "item-historyantiquiti01mado",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-historyantiquiti01mado__wjM6TxoydATPLTPdXzDWXC",
+   "frame": 21,
+   "content_offset": 661028,
+   "length": 3801,
+   "frame_offset": 7668
+  },
+  {
+   "key": "item-historyantiquiti02mado",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-historyantiquiti02mado__NLjv8qczSJoMRQS4d5chLE",
+   "frame": 21,
+   "content_offset": 664829,
+   "length": 3800,
+   "frame_offset": 11469
+  },
+  {
+   "key": "item-historypracticeo00gilb",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-historypracticeo00gilb__2k5CRVz3as8y8YyspwyNUG",
+   "frame": 21,
+   "content_offset": 668629,
+   "length": 3709,
+   "frame_offset": 15269
+  },
+  {
+   "key": "item-in.ernet.dli.2015.221849",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-in.ernet.dli.2015.221849__4zRdULqZtHYWeQWutPjzDZ",
+   "frame": 21,
+   "content_offset": 672338,
+   "length": 4502,
+   "frame_offset": 18978
+  },
+  {
+   "key": "item-in.ernet.dli.2015.23572",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-in.ernet.dli.2015.23572__owJmLJYqUe3JQi8QMjQzAU",
+   "frame": 21,
+   "content_offset": 676840,
+   "length": 4660,
+   "frame_offset": 23480
+  },
+  {
+   "key": "item-in.ernet.dli.2015.44670",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-in.ernet.dli.2015.44670__xKsA3z29HbkiBudwfrEGg3",
+   "frame": 22,
+   "content_offset": 681500,
+   "length": 4660,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-in.ernet.dli.2015.501605",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-in.ernet.dli.2015.501605__zUkLaFYgiUD4csBdmgiYxJ",
+   "frame": 22,
+   "content_offset": 686160,
+   "length": 3790,
+   "frame_offset": 4660
+  },
+  {
+   "key": "item-in.ernet.dli.2015.501606",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-in.ernet.dli.2015.501606__hYoQT5pegmPE5xfgj8nBWY",
+   "frame": 22,
+   "content_offset": 689950,
+   "length": 4530,
+   "frame_offset": 8450
+  },
+  {
+   "key": "item-in.ernet.dli.2015.548575",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-in.ernet.dli.2015.548575__j79uAXgcnEqu6E5rrjwhwA",
+   "frame": 22,
+   "content_offset": 694480,
+   "length": 4346,
+   "frame_offset": 12980
+  },
+  {
+   "key": "item-in.ernet.dli.2015.550863",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-in.ernet.dli.2015.550863__nbq5b9AnK7bQiezHNtTMVT",
+   "frame": 22,
+   "content_offset": 698826,
+   "length": 4391,
+   "frame_offset": 17326
+  },
+  {
+   "key": "item-india.history.resource.112231",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-india.history.resource.112231__ahqeFxR8uwZRY7NsmHBvge",
+   "frame": 22,
+   "content_offset": 703217,
+   "length": 3673,
+   "frame_offset": 21717
+  },
+  {
+   "key": "item-india.history.resource.73179",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-india.history.resource.73179__qTWr4DaWRuhzmfRyuCkHUj",
+   "frame": 22,
+   "content_offset": 706890,
+   "length": 3529,
+   "frame_offset": 25390
+  },
+  {
+   "key": "item-journalofconvent00tennrich",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-journalofconvent00tennrich__RBCS4vWcRcUAPFQE7tvve8",
+   "frame": 23,
+   "content_offset": 710419,
+   "length": 5365,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-journalofproceed00tennrich",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-journalofproceed00tennrich__9WuNuTcEJjXN68HYuD36ui",
+   "frame": 23,
+   "content_offset": 715784,
+   "length": 5398,
+   "frame_offset": 5365
+  },
+  {
+   "key": "item-journalsofcontin01unit",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-journalsofcontin01unit__kLviTWgbV33TxQtMHyE6TN",
+   "frame": 23,
+   "content_offset": 721182,
+   "length": 3627,
+   "frame_offset": 10763
+  },
+  {
+   "key": "item-lawnationsorpri00chitgoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-lawnationsorpri00chitgoog__BGYSQWFKjhSxnmUqCUYjb3",
+   "frame": 23,
+   "content_offset": 724809,
+   "length": 3889,
+   "frame_offset": 14390
+  },
+  {
+   "key": "item-lawofnationsorpr0003edev",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-lawofnationsorpr0003edev__DnnCuPJNbpdJBNPvVWTqYE",
+   "frame": 23,
+   "content_offset": 728698,
+   "length": 3738,
+   "frame_offset": 18279
+  },
+  {
+   "key": "item-lawofnationsorpr00vatt",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-lawofnationsorpr00vatt__ztoBm9izbPg82PbvGH6d6F",
+   "frame": 23,
+   "content_offset": 732436,
+   "length": 4381,
+   "frame_offset": 22017
+  },
+  {
+   "key": "item-lawofwarpeacedej0000grot",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-lawofwarpeacedej0000grot__dSPkduiu52sf4hMPkMiFJJ",
+   "frame": 23,
+   "content_offset": 736817,
+   "length": 3728,
+   "frame_offset": 26398
+  },
+  {
+   "key": "item-lawsofengland02blacuoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-lawsofengland02blacuoft__g9CFQQntwoKwoLGxAdG5vQ",
+   "frame": 24,
+   "content_offset": 740545,
+   "length": 3682,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-lawsofenglandc01blacuoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-lawsofenglandc01blacuoft__r4YMS9AR8wzXSCYTfHhqYR",
+   "frame": 24,
+   "content_offset": 744227,
+   "length": 5127,
+   "frame_offset": 3682
+  },
+  {
+   "key": "item-lawsofenglandc04blacuoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-lawsofenglandc04blacuoft__RNpjrG3PsFVnQG8x9ixyeS",
+   "frame": 24,
+   "content_offset": 749354,
+   "length": 5127,
+   "frame_offset": 8809
+  },
+  {
+   "key": "item-lawsofmanu00manuuoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-lawsofmanu00manuuoft__MnmZnkVCWDTYDPWonxyv8E",
+   "frame": 24,
+   "content_offset": 754481,
+   "length": 3466,
+   "frame_offset": 13936
+  },
+  {
+   "key": "item-lesloixcivilesda00doma",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-lesloixcivilesda00doma__Wtc6NjWSQWbhfMrHpmTF65",
+   "frame": 24,
+   "content_offset": 757947,
+   "length": 4294,
+   "frame_offset": 17402
+  },
+  {
+   "key": "item-littletonstenur01wambgoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-littletonstenur01wambgoog__cqG4a7PT2vLJeKiwSpcuRc",
+   "frame": 24,
+   "content_offset": 762241,
+   "length": 3750,
+   "frame_offset": 21696
+  },
+  {
+   "key": "item-littletonstenure00litt",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-littletonstenure00litt__hdzYShvU7no6Z6vC2xHsq2",
+   "frame": 24,
+   "content_offset": 765991,
+   "length": 3642,
+   "frame_offset": 25446
+  },
+  {
+   "key": "item-littletonstenure00littiala",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-littletonstenure00littiala__kXFFrmAY76M5ySgpmPfxbb",
+   "frame": 25,
+   "content_offset": 769633,
+   "length": 5266,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-newnaturabreviu00fitz",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-newnaturabreviu00fitz__gdVaeE2JwXrUMGMPNVsa7Y",
+   "frame": 25,
+   "content_offset": 774899,
+   "length": 3683,
+   "frame_offset": 5266
+  },
+  {
+   "key": "item-newyorkchancery05newyiala",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-newyorkchancery05newyiala__SwcqH5JrHZF87uSgk3HKpK",
+   "frame": 25,
+   "content_offset": 778582,
+   "length": 3871,
+   "frame_offset": 8949
+  },
+  {
+   "key": "item-nicomachethic00arisuoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-nicomachethic00arisuoft__ets4rnxeizzPPKjB5A3zx8",
+   "frame": 25,
+   "content_offset": 782453,
+   "length": 3672,
+   "frame_offset": 12820
+  },
+  {
+   "key": "item-oflawofnaturenat00pufe",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-oflawofnaturenat00pufe__whUGDgMTbVDyySkb7QHDHM",
+   "frame": 25,
+   "content_offset": 786125,
+   "length": 3612,
+   "frame_offset": 16492
+  },
+  {
+   "key": "item-pleadingsinsuits00rede",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-pleadingsinsuits00rede__ZzGZApTW6Kf5sKKkCnQ8jj",
+   "frame": 25,
+   "content_offset": 789737,
+   "length": 4308,
+   "frame_offset": 20104
+  },
+  {
+   "key": "item-pleadingssuitsin00rede",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-pleadingssuitsin00rede__zGZVFN5VBu4iAc5ba78GcQ",
+   "frame": 25,
+   "content_offset": 794045,
+   "length": 3642,
+   "frame_offset": 24412
+  },
+  {
+   "key": "item-recordsoffederal01unit",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-recordsoffederal01unit__2uJDFB4weHSQoHzYfof4p9",
+   "frame": 25,
+   "content_offset": 797687,
+   "length": 3598,
+   "frame_offset": 28054
+  },
+  {
+   "key": "item-recueildetraitsd01mart",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-recueildetraitsd01mart__8puw9p5N4ertZxyCtG7GW6",
+   "frame": 26,
+   "content_offset": 801285,
+   "length": 3668,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-reportscasesadj01stagoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-reportscasesadj01stagoog__gG5WtqoBC4LmX6S3xjppJe",
+   "frame": 26,
+   "content_offset": 804953,
+   "length": 4431,
+   "frame_offset": 3668
+  },
+  {
+   "key": "item-reportscasesarg00meiggoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-reportscasesarg00meiggoog__xPnFmf8nhYU5BDGmm7FixT",
+   "frame": 26,
+   "content_offset": 809384,
+   "length": 3130,
+   "frame_offset": 8099
+  },
+  {
+   "key": "item-reportscasesarg00swangoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-reportscasesarg00swangoog__eWZgpThBtAaCA2a6ybbAEf",
+   "frame": 26,
+   "content_offset": 812514,
+   "length": 3822,
+   "frame_offset": 11229
+  },
+  {
+   "key": "item-reportscasesarg00yerggoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-reportscasesarg00yerggoog__T2ZhHycJVQWqeEBtrU5oWM",
+   "frame": 26,
+   "content_offset": 816336,
+   "length": 3094,
+   "frame_offset": 15051
+  },
+  {
+   "key": "item-reportscasesarg01swangoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-reportscasesarg01swangoog__NSQkFrBVsmyv95dfZ6VQzV",
+   "frame": 26,
+   "content_offset": 819430,
+   "length": 3851,
+   "frame_offset": 18145
+  },
+  {
+   "key": "item-reportscasesarg03tenngoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-reportscasesarg03tenngoog__ygRr8rvkwUuAuxMppMnrGJ",
+   "frame": 26,
+   "content_offset": 823281,
+   "length": 3828,
+   "frame_offset": 21996
+  },
+  {
+   "key": "item-reportscasesarg05tenngoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-reportscasesarg05tenngoog__g9wWw7v6TgqhdByzJFm7SY",
+   "frame": 26,
+   "content_offset": 827109,
+   "length": 3826,
+   "frame_offset": 25824
+  },
+  {
+   "key": "item-reportscasesarg93courgoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-reportscasesarg93courgoog__gKEQ6AEbnd6N42sRu3yQQN",
+   "frame": 26,
+   "content_offset": 830935,
+   "length": 3091,
+   "frame_offset": 29650
+  },
+  {
+   "key": "item-reportsofcasesar01grea_0",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-reportsofcasesar01grea_0__CFeRo7CjBjpfHnQwKoA6AW",
+   "frame": 27,
+   "content_offset": 834026,
+   "length": 3810,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-reportsofcasesar02grea_0",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-reportsofcasesar02grea_0__QypLD2qfgobS2XG6kkeeqE",
+   "frame": 27,
+   "content_offset": 837836,
+   "length": 3797,
+   "frame_offset": 3810
+  },
+  {
+   "key": "item-reportsorcauses01changoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-reportsorcauses01changoog__6tDY5iQM7iLHwR9KdkBzFR",
+   "frame": 27,
+   "content_offset": 841633,
+   "length": 3070,
+   "frame_offset": 7607
+  },
+  {
+   "key": "item-reverendipatrisf00vito",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-reverendipatrisf00vito__uiZ4NuyjHNbWUVm9862sdC",
+   "frame": 27,
+   "content_offset": 844703,
+   "length": 3681,
+   "frame_offset": 10677
+  },
+  {
+   "key": "item-rhetorictranslat00arisuoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-rhetorictranslat00arisuoft__SpEDURNFeatCFw3JrbxQRM",
+   "frame": 27,
+   "content_offset": 848384,
+   "length": 3919,
+   "frame_offset": 14358
+  },
+  {
+   "key": "item-rightsofwarpeace00grot",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-rightsofwarpeace00grot__WFA25fDdhKoaUqtRdaRH8n",
+   "frame": 27,
+   "content_offset": 852303,
+   "length": 3713,
+   "frame_offset": 18277
+  },
+  {
+   "key": "item-rightsofwarpeace00grotuoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-rightsofwarpeace00grotuoft__MLuWU9Vcmd8QzdREY5aePX",
+   "frame": 27,
+   "content_offset": 856016,
+   "length": 4601,
+   "frame_offset": 21990
+  },
+  {
+   "key": "item-secondpartofinst02coke",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-secondpartofinst02coke__emGgaYWRVpWh9UfhkkgQVA",
+   "frame": 27,
+   "content_offset": 860617,
+   "length": 3742,
+   "frame_offset": 26591
+  },
+  {
+   "key": "item-selectcasesconce0023unse",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-selectcasesconce0023unse__rmffWfcNFMuNcCMLdn5h73",
+   "frame": 28,
+   "content_offset": 864359,
+   "length": 3713,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-selectcasesincha00grearich",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-selectcasesincha00grearich__uwjdTwWayjVqGvxQ7uH8SJ",
+   "frame": 28,
+   "content_offset": 868072,
+   "length": 3834,
+   "frame_offset": 3713
+  },
+  {
+   "key": "item-selectcasesincou00grearich",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-selectcasesincou00grearich__h3qRYK5CgG5nSU6BDXS7Me",
+   "frame": 28,
+   "content_offset": 871906,
+   "length": 3843,
+   "frame_offset": 7547
+  },
+  {
+   "key": "item-statutes-of-the-realm-v-1-1101-1377",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-statutes-of-the-realm-v-1-1101-1377__Xp3j5JgaGgv9hUDnB4EcLE",
+   "frame": 28,
+   "content_offset": 875749,
+   "length": 4272,
+   "frame_offset": 11390
+  },
+  {
+   "key": "item-statutes-of-the-realm-volume-4-part-2-1586-28-29-elizabeth-to-1625-21-james-1",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-statutes-of-the-realm-volume-4-part-2-1586-28-29-elizabeth-to-1625-21-james-1__k9p6aNFwRXsAM9NdnzAiq6",
+   "frame": 28,
+   "content_offset": 880021,
+   "length": 7214,
+   "frame_offset": 15662
+  },
+  {
+   "key": "item-statutes-of-the-realm-volume-5-1625-1-charles-1-to-1680-32-charles-2",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-statutes-of-the-realm-volume-5-1625-1-charles-1-to-1680-32-charles-2__QChGSYLPM2cBV28PaPz79W",
+   "frame": 28,
+   "content_offset": 887235,
+   "length": 6572,
+   "frame_offset": 22876
+  },
+  {
+   "key": "item-suitsincourtofch00rede",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-suitsincourtofch00rede__XFA5By9NptTiGdR7oa5fqj",
+   "frame": 29,
+   "content_offset": 893807,
+   "length": 4326,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-summatheologica03thomuoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-summatheologica03thomuoft__Eq3c9daJDznd4zygGoE8RS",
+   "frame": 29,
+   "content_offset": 898133,
+   "length": 3733,
+   "frame_offset": 4326
+  },
+  {
+   "key": "item-summatheologicao0008fath",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-summatheologicao0008fath__CPCPbuBRsLEuWGAc58mRPW",
+   "frame": 29,
+   "content_offset": 901866,
+   "length": 3728,
+   "frame_offset": 8059
+  },
+  {
+   "key": "item-the-statutes-of-the-realm-3",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-the-statutes-of-the-realm-3__bRTqR2822RMqABHWAEbqEC",
+   "frame": 29,
+   "content_offset": 905594,
+   "length": 3870,
+   "frame_offset": 11787
+  },
+  {
+   "key": "item-tractatusdelegib00suar",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-tractatusdelegib00suar__basJpb73KbNLLcHPgvKY3T",
+   "frame": 29,
+   "content_offset": 909464,
+   "length": 3624,
+   "frame_offset": 15657
+  },
+  {
+   "key": "item-tractatusdelegibusconsue",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-tractatusdelegibusconsue__wttQ8frVifUunmvavpTHzV",
+   "frame": 29,
+   "content_offset": 913088,
+   "length": 4136,
+   "frame_offset": 19281
+  },
+  {
+   "key": "item-traitdesobliga01poth",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-traitdesobliga01poth__ZgHU8GNebTS2QtRjRAHPQB",
+   "frame": 29,
+   "content_offset": 917224,
+   "length": 3553,
+   "frame_offset": 23417
+  },
+  {
+   "key": "item-transactionshig01holbgoog",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-transactionshig01holbgoog__tzSeoBJkKq7C9AdFEhv9Ah",
+   "frame": 29,
+   "content_offset": 920777,
+   "length": 3127,
+   "frame_offset": 26970
+  },
+  {
+   "key": "item-translationofgla00glanuoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-translationofgla00glanuoft__NUhckedCjkERVPLMtzHwrd",
+   "frame": 30,
+   "content_offset": 923904,
+   "length": 3814,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-treatiseonequity02pome",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-treatiseonequity02pome__gzcToZWvmMCwDp49VceWy7",
+   "frame": 30,
+   "content_offset": 927718,
+   "length": 3754,
+   "frame_offset": 3814
+  },
+  {
+   "key": "item-treatiseonequity04pome",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-treatiseonequity04pome__mGSJiBeN4uDCnrcE4s8KcC",
+   "frame": 30,
+   "content_offset": 931472,
+   "length": 3754,
+   "frame_offset": 7568
+  },
+  {
+   "key": "item-treatiseonextrao00highuoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-treatiseonextrao00highuoft__aVeWVL8mfaVBjtxZkEeTBi",
+   "frame": 30,
+   "content_offset": 935226,
+   "length": 4600,
+   "frame_offset": 11322
+  },
+  {
+   "key": "item-treatiseonlawofp00chituoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-treatiseonlawofp00chituoft__YaRDCZZWkkGrBFnRUQEUsL",
+   "frame": 30,
+   "content_offset": 939826,
+   "length": 4618,
+   "frame_offset": 15922
+  },
+  {
+   "key": "item-treatiseonpleadi00rede",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-treatiseonpleadi00rede__eFMavMqxW3UpNh2dw8vwP2",
+   "frame": 30,
+   "content_offset": 944444,
+   "length": 4326,
+   "frame_offset": 20540
+  },
+  {
+   "key": "item-us_stat_1",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-us_stat_1__LRGDUuPcuLKvKm3pq5j5Jk",
+   "frame": 31,
+   "content_offset": 948770,
+   "length": 8613,
+   "frame_offset": 0
+  },
+  {
+   "key": "item-worksofmrrichard01hook",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-worksofmrrichard01hook__KY7s8tbAD5YDujFzFufowJ",
+   "frame": 31,
+   "content_offset": 957383,
+   "length": 3598,
+   "frame_offset": 8613
+  },
+  {
+   "key": "item-worksofthatlearn01hook",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-worksofthatlearn01hook__eLwiZoUCmC7XiSeX2ivuZU",
+   "frame": 31,
+   "content_offset": 960981,
+   "length": 3858,
+   "frame_offset": 12211
+  },
+  {
+   "key": "item-worksofthatlearn01hookuoft",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-worksofthatlearn01hookuoft__NuHrxKKPdhzYpvKvqrqdcL",
+   "frame": 31,
+   "content_offset": 964839,
+   "length": 4631,
+   "frame_offset": 16069
+  },
+  {
+   "key": "item-yearbooksofedwar13grea",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-yearbooksofedwar13grea__jLuwFapApc42t5NDBuhZ4M",
+   "frame": 31,
+   "content_offset": 969470,
+   "length": 3593,
+   "frame_offset": 20700
+  },
+  {
+   "key": "item-yearbooksofedwar18grea",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-yearbooksofedwar18grea__RxRC3AqoZkDAsc6DyHkQki",
+   "frame": 31,
+   "content_offset": 973063,
+   "length": 3601,
+   "frame_offset": 24293
+  },
+  {
+   "key": "item-yearbooksofreign0001alfr",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-yearbooksofreign0001alfr__v8yxFEB2FxGPsdUQchxLAD",
+   "frame": 31,
+   "content_offset": 976664,
+   "length": 4161,
+   "frame_offset": 27894
+  },
+  {
+   "key": "item-yearbooksofreign09grea",
+   "kind": "item",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__item-yearbooksofreign09grea__NhyMntCKfYs3poCBy7oXjN",
+   "frame": 32,
+   "content_offset": 980825,
+   "length": 3612,
+   "frame_offset": 0
+  },
+  {
+   "key": "dataset-PleIAs_common_corpus",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-PleIAs_common_corpus__G9dh4hQWfLkG7rrdvfAcwV",
+   "frame": 32,
+   "content_offset": 984437,
+   "length": 1146,
+   "frame_offset": 3612
+  },
+  {
+   "key": "dataset-PleIAs_English-PD",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-PleIAs_English-PD__gStX7bSLBawUkwm2Jqii9C",
+   "frame": 32,
+   "content_offset": 985583,
+   "length": 867,
+   "frame_offset": 4758
+  },
+  {
+   "key": "dataset-PleIAs_French-PD",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-PleIAs_French-PD__NP5MvMLTTQASzZ2DjoFkWn",
+   "frame": 32,
+   "content_offset": 986450,
+   "length": 584,
+   "frame_offset": 5625
+  },
+  {
+   "key": "dataset-PleIAs_French-PD-Books",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-PleIAs_French-PD-Books__qXqZhdmfN2wCLn42CGFaLN",
+   "frame": 32,
+   "content_offset": 987034,
+   "length": 867,
+   "frame_offset": 6209
+  },
+  {
+   "key": "dataset-PleIAs_Latin-PD",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-PleIAs_Latin-PD__SSbWF93Sk4r97BVsbBiaeW",
+   "frame": 32,
+   "content_offset": 987901,
+   "length": 752,
+   "frame_offset": 7076
+  },
+  {
+   "key": "dataset-pile-of-law_pile-of-law",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-pile-of-law_pile-of-law__vbbRKJFUh7GhQpuQGPHDLF",
+   "frame": 32,
+   "content_offset": 988653,
+   "length": 1037,
+   "frame_offset": 7828
+  },
+  {
+   "key": "dataset-nguha_legalbench",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-nguha_legalbench__7vCHcySwoHtYgEwYMS2Cpm",
+   "frame": 32,
+   "content_offset": 989690,
+   "length": 1309,
+   "frame_offset": 8865
+  },
+  {
+   "key": "dataset-docling-project_DocLayNet",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-docling-project_DocLayNet__xXjJDfyAGhCwRTd3WcJZKa",
+   "frame": 32,
+   "content_offset": 990999,
+   "length": 899,
+   "frame_offset": 10174
+  },
+  {
+   "key": "dataset-docling-project_DocLayNet-v1.2",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-docling-project_DocLayNet-v1.2__Hnb7he6vVXkz9SAFCxYi4U",
+   "frame": 32,
+   "content_offset": 991898,
+   "length": 1126,
+   "frame_offset": 11073
+  },
+  {
+   "key": "dataset-joelniklaus_Multi_Legal_Pile",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-joelniklaus_Multi_Legal_Pile__YU7pJNRET7cJnk9fzvQYGY",
+   "frame": 32,
+   "content_offset": 993024,
+   "length": 957,
+   "frame_offset": 12199
+  },
+  {
+   "key": "dataset-coastalcph_lex_glue",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-coastalcph_lex_glue__yCVWuVGxu7fEvFdfaisAKB",
+   "frame": 32,
+   "content_offset": 993981,
+   "length": 848,
+   "frame_offset": 13156
+  },
+  {
+   "key": "dataset-lex_glue",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-lex_glue__kQGzeitMZLQ8k58jFHVVCY",
+   "frame": 32,
+   "content_offset": 994829,
+   "length": 501,
+   "frame_offset": 14004
+  },
+  {
+   "key": "dataset-kiddothe2b_contract-nli",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-kiddothe2b_contract-nli__coYneWxUFP8w5wnTzfjvgn",
+   "frame": 32,
+   "content_offset": 995330,
+   "length": 670,
+   "frame_offset": 14505
+  },
+  {
+   "key": "dataset-tasksource_contract-nli",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-tasksource_contract-nli__D8UhtKTTEtViYgDeDHM2Vk",
+   "frame": 32,
+   "content_offset": 996000,
+   "length": 833,
+   "frame_offset": 15175
+  },
+  {
+   "key": "dataset-theatticusproject_cuad",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-theatticusproject_cuad__rN6aN35VUJYeh6ZxiDFCAM",
+   "frame": 32,
+   "content_offset": 996833,
+   "length": 731,
+   "frame_offset": 16008
+  },
+  {
+   "key": "dataset-theatticusproject_cuad-qa",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-theatticusproject_cuad-qa__fhZLogHrJYNbTkAgWRUJba",
+   "frame": 32,
+   "content_offset": 997564,
+   "length": 645,
+   "frame_offset": 16739
+  },
+  {
+   "key": "dataset-cuad",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-cuad__We2gzpCHio8mTGu2457raZ",
+   "frame": 32,
+   "content_offset": 998209,
+   "length": 497,
+   "frame_offset": 17384
+  },
+  {
+   "key": "dataset-theatticusproject_maud",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-theatticusproject_maud__f63JuCkDT6spekcCBR2XcG",
+   "frame": 32,
+   "content_offset": 998706,
+   "length": 719,
+   "frame_offset": 17881
+  },
+  {
+   "key": "dataset-yale-nlp_FOLIO",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-yale-nlp_FOLIO__BY2fuLeKVxzkbUJfSmCcKd",
+   "frame": 32,
+   "content_offset": 999425,
+   "length": 626,
+   "frame_offset": 18600
+  },
+  {
+   "key": "dataset-tasksource_folio",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-tasksource_folio__b3j5NZDKVkxKwpwETvf6EC",
+   "frame": 32,
+   "content_offset": 1000051,
+   "length": 616,
+   "frame_offset": 19226
+  },
+  {
+   "key": "dataset-tasksource_proofwriter",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-tasksource_proofwriter__ibZnk2eCNCe8At5zspTEZN",
+   "frame": 32,
+   "content_offset": 1000667,
+   "length": 972,
+   "frame_offset": 19842
+  },
+  {
+   "key": "dataset-tasksource_LogicNLI",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-tasksource_LogicNLI__YWhw2yekWmHzFn7K9s9XdR",
+   "frame": 32,
+   "content_offset": 1001639,
+   "length": 792,
+   "frame_offset": 20814
+  },
+  {
+   "key": "dataset-free-law_Caselaw_Access_Project",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-free-law_Caselaw_Access_Project__Lc2CtxGR7tVYFr9YkcnpY5",
+   "frame": 32,
+   "content_offset": 1002431,
+   "length": 866,
+   "frame_offset": 21606
+  },
+  {
+   "key": "dataset-common-pile_caselaw_access_project",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-common-pile_caselaw_access_project__QDav9yLvBgdmDxRRk827aU",
+   "frame": 32,
+   "content_offset": 1003297,
+   "length": 914,
+   "frame_offset": 22472
+  },
+  {
+   "key": "dataset-biglam_blbooks-parquet",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-biglam_blbooks-parquet__tYghTW2HHsWXCk6PuFZRPX",
+   "frame": 32,
+   "content_offset": 1004211,
+   "length": 887,
+   "frame_offset": 23386
+  },
+  {
+   "key": "dataset-biglam_AmericanStories-parquet",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-biglam_AmericanStories-parquet__H7jQeKoCJnACqbEAtNjcJA",
+   "frame": 32,
+   "content_offset": 1005098,
+   "length": 895,
+   "frame_offset": 24273
+  },
+  {
+   "key": "dataset-biglam_bnl_ground_truth_newspapers_before_1878",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-biglam_bnl_ground_truth_newspapers_before_1878__crLKVz5orpctqmFDWYrKsJ",
+   "frame": 32,
+   "content_offset": 1005993,
+   "length": 817,
+   "frame_offset": 25168
+  },
+  {
+   "key": "dataset-biglam_early_printed_books_font_detection",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-biglam_early_printed_books_font_detection__2myjAG3UBhyTorSvnRSj2j",
+   "frame": 32,
+   "content_offset": 1006810,
+   "length": 816,
+   "frame_offset": 25985
+  },
+  {
+   "key": "dataset-biglam_old_bailey_proceedings",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-biglam_old_bailey_proceedings__W7zCGPfaBwk9c6GPDCw5cb",
+   "frame": 32,
+   "content_offset": 1007626,
+   "length": 799,
+   "frame_offset": 26801
+  },
+  {
+   "key": "dataset-biglam_on_the_books",
+   "kind": "dataset",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__dataset-biglam_on_the_books__KpPEN7APy64V79GqFmabjb",
+   "frame": 32,
+   "content_offset": 1008425,
+   "length": 596,
+   "frame_offset": 27600
+  },
+  {
+   "key": "repo-archive.org",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-archive.org__epCEnhh2M98LHqM9XKAD3n",
+   "frame": 32,
+   "content_offset": 1009021,
+   "length": 2348,
+   "frame_offset": 28196
+  },
+  {
+   "key": "repo-hathitrust",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-hathitrust__LrCAW9zPZRJPVYoGLjjLcR",
+   "frame": 32,
+   "content_offset": 1011369,
+   "length": 1425,
+   "frame_offset": 30544
+  },
+  {
+   "key": "repo-googlebooks",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-googlebooks__ScPgQACykw7q8MbPoxJdbj",
+   "frame": 33,
+   "content_offset": 1012794,
+   "length": 873,
+   "frame_offset": 0
+  },
+  {
+   "key": "repo-cap",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-cap__gFnbER2osA9znNqYZjWgVk",
+   "frame": 33,
+   "content_offset": 1013667,
+   "length": 1008,
+   "frame_offset": 873
+  },
+  {
+   "key": "repo-courtlistener",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-courtlistener__mEynsiPZZDU7FzHy4RSk3h",
+   "frame": 33,
+   "content_offset": 1014675,
+   "length": 1251,
+   "frame_offset": 1881
+  },
+  {
+   "key": "repo-mdz",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-mdz__55G95LNg6K2ZuVJyo7ZwX8",
+   "frame": 33,
+   "content_offset": 1015926,
+   "length": 1039,
+   "frame_offset": 3132
+  },
+  {
+   "key": "repo-gallica",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-gallica__gtHuy3E7uhx7BFMhZ7p9N5",
+   "frame": 33,
+   "content_offset": 1016965,
+   "length": 1079,
+   "frame_offset": 4171
+  },
+  {
+   "key": "repo-mpier",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-mpier__6Zoi9cZahMeNtcLiZptHVR",
+   "frame": 33,
+   "content_offset": 1018044,
+   "length": 628,
+   "frame_offset": 5250
+  },
+  {
+   "key": "repo-e-codices",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-e-codices__Rf5KGxbRyMxumd4fi9PU7X",
+   "frame": 33,
+   "content_offset": 1018672,
+   "length": 1693,
+   "frame_offset": 5878
+  },
+  {
+   "key": "repo-droitromain",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-droitromain__2tTcyppdEmPb4uMTrFY586",
+   "frame": 33,
+   "content_offset": 1020365,
+   "length": 930,
+   "frame_offset": 7571
+  },
+  {
+   "key": "repo-perseus",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-perseus__JZ6iojYBuzqNDXVLt8fUAB",
+   "frame": 33,
+   "content_offset": 1021295,
+   "length": 874,
+   "frame_offset": 8501
+  },
+  {
+   "key": "repo-ogl",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-ogl__SSHF3EUgMZbvMDZumh9PsB",
+   "frame": 33,
+   "content_offset": 1022169,
+   "length": 934,
+   "frame_offset": 9375
+  },
+  {
+   "key": "repo-corpusthomisticum",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-corpusthomisticum__AJUbxJn93QWutQ2Lg7K7rd",
+   "frame": 33,
+   "content_offset": 1023103,
+   "length": 931,
+   "frame_offset": 10309
+  },
+  {
+   "key": "repo-oll",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-oll__sGSEA5xtGo7xoAJDhfnGX7",
+   "frame": 33,
+   "content_offset": 1024034,
+   "length": 812,
+   "frame_offset": 11240
+  },
+  {
+   "key": "repo-ccel",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-ccel__etmqf752WPUTumYbGKr9q7",
+   "frame": 33,
+   "content_offset": 1024846,
+   "length": 1110,
+   "frame_offset": 12052
+  },
+  {
+   "key": "repo-wikisource",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-wikisource__qftGVdkZBaEjtBHxmUxH85",
+   "frame": 33,
+   "content_offset": 1025956,
+   "length": 898,
+   "frame_offset": 13162
+  },
+  {
+   "key": "repo-gutenberg",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-gutenberg__dQAoMuc9KCYakwuEWs6i8A",
+   "frame": 33,
+   "content_offset": 1026854,
+   "length": 1062,
+   "frame_offset": 14060
+  },
+  {
+   "key": "repo-loc",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-loc__ysPWnR3fpZ5KATg3i4BCB6",
+   "frame": 33,
+   "content_offset": 1027916,
+   "length": 1142,
+   "frame_offset": 15122
+  },
+  {
+   "key": "repo-govinfo",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-govinfo__rMougSwWobkGKDyV59rYHC",
+   "frame": 33,
+   "content_offset": 1029058,
+   "length": 989,
+   "frame_offset": 16264
+  },
+  {
+   "key": "repo-teva",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-teva__LgxpixQoJoiznhXcRQtre8",
+   "frame": 33,
+   "content_offset": 1030047,
+   "length": 1129,
+   "frame_offset": 17253
+  },
+  {
+   "key": "repo-bailii",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-bailii__ZVuLmepwps8t975wbWsnoL",
+   "frame": 33,
+   "content_offset": 1031176,
+   "length": 672,
+   "frame_offset": 18382
+  },
+  {
+   "key": "repo-commonlii",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-commonlii__R3TJwkQXEZjZM7qY7E4fHj",
+   "frame": 33,
+   "content_offset": 1031848,
+   "length": 539,
+   "frame_offset": 19054
+  },
+  {
+   "key": "repo-avalon",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-avalon__KKJAvGQJakWgkbbGXibStD",
+   "frame": 33,
+   "content_offset": 1032387,
+   "length": 761,
+   "frame_offset": 19593
+  },
+  {
+   "key": "repo-ames",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-ames__hzhP66U8mUepvJXEaMZmM4",
+   "frame": 33,
+   "content_offset": 1033148,
+   "length": 950,
+   "frame_offset": 20354
+  },
+  {
+   "key": "repo-dpla",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-dpla__o7DpBBv4arEhRrcDDr3bFX",
+   "frame": 33,
+   "content_offset": 1034098,
+   "length": 759,
+   "frame_offset": 21304
+  },
+  {
+   "key": "repo-llmc",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-llmc__xcVaZZ4UQ2vLBsSZyEuneN",
+   "frame": 33,
+   "content_offset": 1034857,
+   "length": 556,
+   "frame_offset": 22063
+  },
+  {
+   "key": "repo-huggingface",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-huggingface__tar4JEruEPpVhPiERX6rFF",
+   "frame": 33,
+   "content_offset": 1035413,
+   "length": 694,
+   "frame_offset": 22619
+  },
+  {
+   "key": "repo-openalex",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-openalex__SXFErzbVAhPyQaqtUR3CAC",
+   "frame": 33,
+   "content_offset": 1036107,
+   "length": 934,
+   "frame_offset": 23313
+  },
+  {
+   "key": "repo-semanticscholar",
+   "kind": "repository",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__repo-semanticscholar__Ra7ScARgUds3hGzQtPpvRD",
+   "frame": 33,
+   "content_offset": 1037041,
+   "length": 886,
+   "frame_offset": 24247
+  },
+  {
+   "key": "rule-eng-nominate-chancery",
+   "kind": "resolver-rule",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__rule-eng-nominate-chancery__tCNYUDaJv9rbqP4Hk5JLh3",
+   "frame": 33,
+   "content_offset": 1037927,
+   "length": 1791,
+   "frame_offset": 25133
+  },
+  {
+   "key": "rule-us-reports",
+   "kind": "resolver-rule",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__rule-us-reports__myFdqaAGXk3qBgPwhepxeN",
+   "frame": 33,
+   "content_offset": 1039718,
+   "length": 1043,
+   "frame_offset": 26924
+  },
+  {
+   "key": "rule-tennessee-reports",
+   "kind": "resolver-rule",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__rule-tennessee-reports__hsreBDjSrFex5jhMv6aPrn",
+   "frame": 33,
+   "content_offset": 1040761,
+   "length": 1175,
+   "frame_offset": 27967
+  },
+  {
+   "key": "rule-english-statute",
+   "kind": "resolver-rule",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__rule-english-statute__xXm5FH72K9dCRqcosgdmkN",
+   "frame": 33,
+   "content_offset": 1041936,
+   "length": 1018,
+   "frame_offset": 29142
+  },
+  {
+   "key": "rule-us-statutes-at-large",
+   "kind": "resolver-rule",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__rule-us-statutes-at-large__woVxbJoDZ5BGgHa6ypr6u2",
+   "frame": 33,
+   "content_offset": 1042954,
+   "length": 640,
+   "frame_offset": 30160
+  },
+  {
+   "key": "rule-roman-law",
+   "kind": "resolver-rule",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__rule-roman-law__ykvQcbSAdTDCtFpn5jsuz7",
+   "frame": 33,
+   "content_offset": 1043594,
+   "length": 777,
+   "frame_offset": 30800
+  },
+  {
+   "key": "rule-canon-law",
+   "kind": "resolver-rule",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__rule-canon-law__KF33FhhoVwVgSqompPNJdU",
+   "frame": 33,
+   "content_offset": 1044371,
+   "length": 833,
+   "frame_offset": 31577
+  },
+  {
+   "key": "rule-aquinas",
+   "kind": "resolver-rule",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__rule-aquinas__W5oJXwkSFinSyJZyGTEQ5i",
+   "frame": 34,
+   "content_offset": 1045204,
+   "length": 687,
+   "frame_offset": 0
+  },
+  {
+   "key": "rule-year-books",
+   "kind": "resolver-rule",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__rule-year-books__7uSQdJPn8FycEEuzYyhWeA",
+   "frame": 34,
+   "content_offset": 1045891,
+   "length": 790,
+   "frame_offset": 687
+  },
+  {
+   "key": "rule-coke-littleton-bracton",
+   "kind": "resolver-rule",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__rule-coke-littleton-bracton__KhnCDdTPMuyBu7xdyfimyd",
+   "frame": 34,
+   "content_offset": 1046681,
+   "length": 689,
+   "frame_offset": 1477
+  },
+  {
+   "key": "rule-generic-work",
+   "kind": "resolver-rule",
+   "aacid": "aacid__legal_seed_manifest__20261206T120000Z__rule-generic-work__Vvqu7xruqXKwsgV4ebrQTV",
+   "frame": 34,
+   "content_offset": 1047370,
+   "length": 1182,
+   "frame_offset": 2166
+  }
+ ]
+}
