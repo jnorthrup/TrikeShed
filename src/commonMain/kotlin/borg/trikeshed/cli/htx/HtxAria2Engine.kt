@@ -101,7 +101,7 @@ class HtxAria2Engine(
         if (options.continueDownload && options.checksum != null && fileOps.exists(path) && !fileOps.exists(controlPath) &&
             runCatching { verify(fileOps.readAllBytes(path)) }.isSuccess) return path
         return running {
-            val probe = probe()
+            val probe = transferProbe()
             options.dir?.let(fileOps::mkdirs)
             val resumed = if (probe.ranged && probe.length >= 0 && fileOps.exists(path) && fileOps.exists(controlPath))
                 Aria2Control.decode(fileOps.readAllBytes(controlPath))?.takeIf { it.totalLength == probe.length } else null
@@ -130,64 +130,15 @@ class HtxAria2Engine(
         }
     }
 
-<<<<<<< HEAD
-    /**
-     * The file's bytes, verified against the checksum when one is given; in one request when no mirror serves it in ranges.
-     * A pinned length is the file's length: a mirror that names another is refused on the probe, before the file is allocated or
-     * any of it asked for, and one that names none is asked for no more than the pin.
-     */
-    suspend fun fetch(): ByteArray {
-        require(options.uris.isNotEmpty()) { "No URIs provided" }
-        observation.withLock { state = TransferState.ACTIVE; failure = null }
-        try {
-            val declared = length()
-            val pinned = options.length
-            check(pinned == null || declared < 0 || declared == pinned) { "length differs: a mirror names $declared bytes, pinned $pinned" }
-            val length = pinned ?: declared
-            observation.withLock { total = length.takeIf { it >= 0 } }
-            val bytes = if (length > options.minSplitSize && options.split > 1) {
-                try { ranges(length) } catch (cancelled: CancellationException) { throw cancelled } catch (unranged: IllegalStateException) { whole(length) }
-            } else whole(length)
-            verify(bytes)
-            observation.withLock { state = TransferState.COMPLETE; total = bytes.size.toLong(); completed = bytes.size.toLong() }
-            return bytes
-        } catch (cancelled: CancellationException) {
-            observation.withLock { state = TransferState.WAITING }
-            throw cancelled
-        } catch (failed: Exception) {
-            observation.withLock { state = TransferState.ERROR; failure = failed.message }
-            throw failed
-||||||| 079edba22
-    /** The file's bytes, verified against the checksum when one is given; in one request when no mirror serves it in ranges. */
-    suspend fun fetch(): ByteArray {
-        require(options.uris.isNotEmpty()) { "No URIs provided" }
-        observation.withLock { state = TransferState.ACTIVE; failure = null }
-        try {
-            val length = length()
-            observation.withLock { total = length.takeIf { it >= 0 } }
-            val bytes = if (length > options.minSplitSize && options.split > 1) {
-                try { ranges(length) } catch (cancelled: CancellationException) { throw cancelled } catch (unranged: IllegalStateException) { whole(length) }
-            } else whole(length)
-            verify(bytes)
-            observation.withLock { state = TransferState.COMPLETE; total = bytes.size.toLong(); completed = bytes.size.toLong() }
-            return bytes
-        } catch (cancelled: CancellationException) {
-            observation.withLock { state = TransferState.WAITING }
-            throw cancelled
-        } catch (failed: Exception) {
-            observation.withLock { state = TransferState.ERROR; failure = failed.message }
-            throw failed
-=======
-    /** The file's bytes, verified against the checksum when one is given; held in memory, so under 2 GiB. */
+    /** The file's bytes, bounded by the length pin when given and verified against the checksum when given. */
     suspend fun fetch(): ByteArray = running {
-        val probe = probe()
+        val probe = transferProbe()
         require(probe.length <= MAX_BYTES) { "${probe.length} bytes do not fit one array: execute() writes them to a file" }
         val pieces = Aria2Control.of(options.pieceLength, maxOf(0, probe.length))
         val held = if (probe.length >= 0) null else HtxBodyBuffer(MAX_BYTES.toInt())
         val out = ByteArray(maxOf(0, probe.length).toInt())
         download(probe, pieces, {}) { offset, bytes ->
             if (held != null) held.chunk(bytes, 0, bytes.size) else bytes.copyInto(out, offset.toInt())
->>>>>>> c9834b83302782261f10f03204c81cca3504b47c
         }
         val bytes = held?.series()?.toArray() ?: out
         verify(bytes)
@@ -335,8 +286,10 @@ class HtxAria2Engine(
             accepted = refused == null
             accepted
         }
+        val bufferedBudget = if (want < 0) HEADER_ROOM
+            else minOf(want, HtxRequest.DEFAULT_MAX_RESPONSE_BYTES.toLong() - HEADER_ROOM) + HEADER_ROOM
         val request = parseHtxRequest(mirror.uri, range = if (span.ranged) HtxRange(at, span.until - 1) else null, method = HtxMethod.GET).copy(
-            maxResponseBytes = HEADER_ROOM.toInt(), timeoutMs = Int.MAX_VALUE.toLong(), idleTimeoutMs = options.timeout * 1000L)
+            maxResponseBytes = bufferedBudget.toInt(), timeoutMs = Int.MAX_VALUE.toLong(), idleTimeoutMs = options.timeout * 1000L)
         val response = withContext(HtxBodySink(open, accept)) { clientReactor.request(request) }
         observation.withLock { requests++ }
         if (!accepted) {
@@ -399,6 +352,17 @@ class HtxAria2Engine(
 
     /** The file's length from [probe]; -1 when no mirror gives one. */
     suspend fun length(): Long = probe().length
+
+    /** Resolve a transfer's length before planning, allocating, or receiving its body. */
+    suspend fun transferProbe(): Aria2Probe {
+        require(options.uris.isNotEmpty()) { "No URIs provided" }
+        val declared = probe()
+        val pinned = options.length ?: return declared
+        check(declared.length < 0 || declared.length == pinned) {
+            "length differs: a mirror names ${declared.length} bytes, pinned $pinned"
+        }
+        return Aria2Probe(pinned, declared.ranged)
+    }
 
     /** Bytes [offset, offset + count) of the file, from the first mirror, taken in turn from [first], that answers 206 with exactly that many. */
     suspend fun read(offset: Long, count: Int, first: Int = 0): ByteArray {

@@ -63,22 +63,14 @@ data class HtxRequest(
     val body: HtxBody = emptyHtxBody(),
     /** Whole transport exchange budget, including TLS and the response body. */
     val timeoutMs: Long = DEFAULT_TIMEOUT_MS,
-<<<<<<< HEAD
     /**
      * Maximum HTTP response bytes, including headers/framing; checked before accumulator growth. The default is what the daemon takes
      * in a request body ([DEFAULT_MAX_RESPONSE_BYTES], 256 MiB): a response is read into one array, and an unbounded one was read until
      * the exchange's own time ran out, however many bytes that was. A caller that reads from a host it does not control names less.
      */
     val maxResponseBytes: Int = DEFAULT_MAX_RESPONSE_BYTES,
-||||||| 079edba22
-    /** Maximum HTTP response bytes, including headers/framing; checked before accumulator growth. */
-    val maxResponseBytes: Int = Int.MAX_VALUE,
-=======
-    /** Maximum HTTP response bytes, including headers/framing; checked before accumulator growth. */
-    val maxResponseBytes: Int = Int.MAX_VALUE,
     /** Longest wait for the next bytes of the connection, the TLS handshake or the response; null is [timeoutMs]. */
     val idleTimeoutMs: Long? = null,
->>>>>>> c9834b83302782261f10f03204c81cca3504b47c
 ) {
     init {
         require(timeoutMs in 1..Int.MAX_VALUE.toLong()) {
