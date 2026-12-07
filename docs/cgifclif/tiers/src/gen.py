@@ -1,6 +1,6 @@
 import json, sys, re, collections
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from atoms4 import A
+from atoms5 import A
 M = json.load(open(sys.argv[1]))
 OUT = sys.argv[2]
 
@@ -37,7 +37,7 @@ FAMILIES = {
  'unjust-law-not-law': ('An enactment contrary to natural or divine law is not law.',
    ['augustine.unjust-law-not-law','aquinas.all-law-from-eternal','aquinas.conclusion-and-determination','aquinas.unjust-law-binding','cicero.pernicious-decrees','cicero.decrees-not-justice','gratian.natural-law-prevails','finch.positive-against-reason-void','bl.law-of-nature-supreme','hooker.consent-makes-law']),
  'law-of-the-land': ('No one is deprived of liberty or property except by judgment of peers or the law of the land.',
-   ['mc.c39-law-of-land','mc.confirmation-1297','coke2.due-process','por.consent-to-taxes','us.due-process-takings','us.fourteenth','tn.law-of-land']),
+   ['mc.c39-law-of-land','mc.confirmation-1297','coke2.due-process','por.consent-to-taxes','us.due-process-takings','us.fourteenth','tn.law-of-land','case.vanzant-v-waddel']),
  'justice-not-sold-or-delayed': ('Right and justice are not sold, denied or delayed; every injury has a remedy.',
    ['mc.c40-justice-not-sold','coke2.justice-free-full-speedy','tn.open-courts','bl.ubi-jus','case.marbury-ubi-jus','pomeroy.maxim-no-wrong-without-remedy','torah.just-judgment']),
  'consent-to-burdens': ('What touches all is approved by all; no tax or law without consent.',
@@ -51,11 +51,15 @@ FAMILIES = {
  'custom-as-law': ('Reasonable long custom has the force of law.',
    ['aquinas.custom-force-of-law','digest.custom-desuetude','gratian.laws-confirmed-by-use','liber-extra.custom-reasonable','glanvill.unwritten-laws','bracton.unwritten-custom','bl.custom-tests','malynes.customary-not-sovereign']),
  'mandamus-ministerial': ('A clear ministerial duty can be compelled; a discretion cannot be directed.',
-   ['fitzherbert.writs-de-cursu','high.mandamus-ministerial','high.no-mandamus-discretion','case.marbury-ministerial','case.kendall-v-stokes','case.baggs-case','case.r-v-barker','coke4.chancery-two-powers']),
+   ['fitzherbert.writs-de-cursu','high.mandamus-ministerial','high.no-mandamus-discretion','case.marbury-ministerial','case.kendall-v-stokes','case.baggs-case','case.r-v-barker','coke4.chancery-two-powers','case.decatur-v-paulding','case.kentucky-v-dennison','case.mississippi-v-johnson','high.discretionary-grant','high.no-mandamus-to-illegal-act']),
  'parens-patriae': ('The sovereign has care of those who cannot care for themselves.',
-   ['staunford.idiots-lands','chitty.parens-patriae','staunford.wardship']),
+   ['staunford.idiots-lands','chitty.parens-patriae','staunford.wardship','sr.prerogativa-regis-fools','case.eyre-v-shaftsbury']),
  'equitable-defences': ('Equity withholds relief from the unclean, the stale and the volunteer.',
    ['case.dering-clean-hands','pomeroy.maxim-clean-hands','case.smith-v-clay-laches','pomeroy.maxim-vigilant','case.ellison-volunteer','pomeroy.maxim-do-equity']),
+ 'superior-court-controls-inferior': ('A superior court keeps inferior courts and officers within their jurisdiction and makes them do justice.',
+   ['coke4.kings-bench-superintends','case.baggs-case','high.prohibition','fitzherbert.procedendo','high.quo-warranto']),
+ 'continuity-of-received-law': ('Law in force before a change of sovereignty continues until the new legislature alters it.',
+   ['tn.continuity-1796','tn.reception','cooper.tn-chancery-follows-english']),
  'lex-posterior': ('Of two conflicting enactments of one authority, the later prevails.',
    ['xii.last-word-law','institutes.natural-immutable']),
 }
@@ -81,8 +85,8 @@ L("(forall (r s t u) (if (and (doctrineTier r t) (doctrineTier s u) (TierAbove t
 L("(forall (r s t) (if (and (doctrineTier r t) (doctrineTier s t) (conflicts r s) (more-specific r s)) (overrides r s)))")
 L("(forall (r s t) (if (and (doctrineTier r t) (doctrineTier s t) (conflicts r s) (not (more-specific s r)) (later r s)) (overrides r s)))")
 L("(forall (f d) (if (and (DoctrineFamily f) (inFamily d f)) (Doctrine d)))")
-L(f"(cl-comment {q('Persuasive and secondary authority has no tier (spec, Part 3, 2026-12-06). A treatise (router role), a dictum or a party argument keeps the tier of the source it reports and acts only as a defeater (it blocks, but establishes nothing) until a primary or reported source in the same family states the same doctrine. An atom that cites a reported case counts as confirmed.')})")
-L("(forall (d) (iff (confirmedByPrimary d) (or (exists (f e v) (and (inFamily d f) (inFamily e f) (fromWork e v) (or (hasRole v primary) (hasRole v reporter))))) (citesReportedCase d)))")
+L(f"(cl-comment {q('Persuasive and secondary authority has no tier (spec, Part 3, 2026-12-06). A treatise (router role), a dictum or a party argument keeps the tier of the source it reports and acts only as a defeater (it blocks, but establishes nothing) until a primary or reported source in the same family states the same doctrine. An atom that cites a reported case counts as confirmed, and so does any atom in a family with one.')})")
+L("(forall (d) (iff (confirmedByPrimary d) (or (citesReportedCase d) (exists (f e v) (and (inFamily d f) (inFamily e f) (or (citesReportedCase e) (and (fromWork e v) (or (hasRole v primary) (hasRole v reporter)))))))))")
 L("(forall (d w) (if (and (fromWork d w) (hasRole w router) (not (hasRole w primary)) (not (confirmedByPrimary d))) (defeater d)))")
 L("(forall (d) (if (or (hasAttitude d dicta) (hasAttitude d argument)) (defeater d)))")
 L("(forall (d p) (if (and (defeater d) (asserts d p)) (not (establishes d p))))")
