@@ -63,12 +63,22 @@ data class HtxRequest(
     val body: HtxBody = emptyHtxBody(),
     /** Whole transport exchange budget, including TLS and the response body. */
     val timeoutMs: Long = DEFAULT_TIMEOUT_MS,
+<<<<<<< HEAD
     /**
      * Maximum HTTP response bytes, including headers/framing; checked before accumulator growth. The default is what the daemon takes
      * in a request body ([DEFAULT_MAX_RESPONSE_BYTES], 256 MiB): a response is read into one array, and an unbounded one was read until
      * the exchange's own time ran out, however many bytes that was. A caller that reads from a host it does not control names less.
      */
     val maxResponseBytes: Int = DEFAULT_MAX_RESPONSE_BYTES,
+||||||| 079edba22
+    /** Maximum HTTP response bytes, including headers/framing; checked before accumulator growth. */
+    val maxResponseBytes: Int = Int.MAX_VALUE,
+=======
+    /** Maximum HTTP response bytes, including headers/framing; checked before accumulator growth. */
+    val maxResponseBytes: Int = Int.MAX_VALUE,
+    /** Longest wait for the next bytes of the connection, the TLS handshake or the response; null is [timeoutMs]. */
+    val idleTimeoutMs: Long? = null,
+>>>>>>> c9834b83302782261f10f03204c81cca3504b47c
 ) {
     init {
         require(timeoutMs in 1..Int.MAX_VALUE.toLong()) {
@@ -126,7 +136,8 @@ fun parseHtxRequest(
     )
 }
 
-fun HtxRequest.renderWireRequest(): String {
+/** The HTTP/1.1 request head; [close] asks the server to close the connection after the response. */
+fun HtxRequest.renderWireRequest(close: Boolean = true): String {
     val methodToken = method.wireToken()
     val hostHeader = if (target.port == target.transportProtocol.defaultPort()) {
         target.host
@@ -153,7 +164,7 @@ fun HtxRequest.renderWireRequest(): String {
             append(body.rem)
             append("\r\n")
         }
-        append("Connection: close\r\n")
+        if (close) append("Connection: close\r\n")
         range?.let {
             append("Range: bytes=${it.startInclusive}-${it.endInclusive}\r\n")
         }
@@ -253,7 +264,7 @@ private fun parseIpfsTarget(
     )
 }
 
-private fun HtxTransportProtocol.defaultPort(): Int =
+fun HtxTransportProtocol.defaultPort(): Int =
     when (this) {
         HtxTransportProtocol.HTTP -> 80
         HtxTransportProtocol.HTTPS -> 443
@@ -269,7 +280,7 @@ fun HtxHeaders.headerValue(name: String): String? {
     return null
 }
 
-private fun HtxMethod.wireToken(): String =
+fun HtxMethod.wireToken(): String =
     when (this) {
         HtxMethod.GET -> "GET"
         HtxMethod.HEAD -> "HEAD"

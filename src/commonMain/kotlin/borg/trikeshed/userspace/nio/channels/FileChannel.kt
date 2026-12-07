@@ -52,6 +52,12 @@ public abstract class FileChannel protected constructor() : AbstractInterruptibl
     public abstract fun tryLock(position: Long, size: Long, shared: Boolean): FileLock?
     public abstract fun tryLock(): FileLock?
 
+    /** posix_fallocate: blocks for [count] bytes from [position], the file grown to cover them (FALLOCATE, mode 0). */
+    public open fun fallocate(position: Long, count: Long): Unit = TODO("FALLOCATE is not bound on this channel")
+
+    /** ftruncate: the file made exactly [size] bytes, grown with a hole or cut (FTRUNCATE). */
+    public open fun ftruncate(size: Long): Unit = TODO("FTRUNCATE is not bound on this channel")
+
     /** The source owner must serialize duplication with every close and CLOSE completion. */
     internal open fun pin(operations: DescriptorDuplication): PinnedFile =
         throw UnsupportedOperationException("Descriptor duplication is unavailable")

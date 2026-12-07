@@ -42,6 +42,7 @@ class Tls13CodecBackend(val fileOperations: FileOperations? = null) : TlsCodecBa
             cipherSuite = client.suite,
             peerCertificate = TlsPeerCertificate(subject = rfc4514(endEntity.subject), issuer = rfc4514(endEntity.issuer)),
             verified = true,
+            applicationProtocol = TlsApplicationProtocol.entries.firstOrNull { it.protocolName == client.applicationProtocol },
         )
     }
 

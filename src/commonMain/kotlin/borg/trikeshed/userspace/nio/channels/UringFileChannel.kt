@@ -26,17 +26,22 @@ internal class UringFileChannel(
     private var open: Boolean = true
 
     override fun implCloseChannel() = close()
+
+    companion object {
+        /** The most one FALLOCATE SQE asks for: its length is the SQE's 32-bit len. */
+        const val FALLOCATE_STEP = 1 shl 30
+    }
     override fun begin() {}
     override fun end(completed: Boolean) {}
 
     private fun checkOpen() { if (!isOpen()) throw ClosedChannelException() }
 
-    private fun execute(op: UringOp, buffer: ByteBuffer? = null, offset: Long = 0): Int {
+    private fun execute(op: UringOp, buffer: ByteBuffer? = null, offset: Long = 0, len: Int = buffer?.remaining() ?: 0): Int {
         checkOpen()
         val token = nextToken++
         val start = buffer?.position() ?: 0
         val remaining = buffer?.remaining() ?: 0
-        channel.enqueue(UringSubmission(op, file.id, 0, remaining, offset, userData = token, buffer = buffer))
+        channel.enqueue(UringSubmission(op, file.id, 0, len, offset, userData = token, buffer = buffer))
         channel.submit()
         val completion = channel.wait(1).singleOrNull()
         if (completion == null || completion.userData != token) throw IOException("Invalid $op completion for token $token")
@@ -139,6 +144,26 @@ internal class UringFileChannel(
         if (size < size()) execute(UringOp.FTRUNCATE, offset = size)
         if (pos > size) pos = size
         return this
+    }
+
+    override fun fallocate(position: Long, count: Long) {
+        checkOpen()
+        if (!writable) throw NonWritableChannelException()
+        require(position >= 0 && count >= 0)
+        var at = position
+        while (at < position + count) {
+            val len = minOf(position + count - at, FALLOCATE_STEP.toLong()).toInt()
+            execute(UringOp.FALLOCATE, offset = at, len = len)
+            at += len
+        }
+    }
+
+    override fun ftruncate(size: Long) {
+        checkOpen()
+        if (!writable) throw NonWritableChannelException()
+        require(size >= 0)
+        execute(UringOp.FTRUNCATE, offset = size)
+        if (pos > size) pos = size
     }
 
     override fun force(metaData: Boolean) {

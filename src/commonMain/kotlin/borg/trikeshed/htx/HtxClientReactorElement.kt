@@ -254,7 +254,8 @@ open class HtxClientReactorElement(
                 range = request.range,
                 method = request.method,
                 body = request.body,
-            ).copy(headers = request.headers, timeoutMs = request.timeoutMs, maxResponseBytes = request.maxResponseBytes)
+            ).copy(headers = request.headers, timeoutMs = request.timeoutMs, maxResponseBytes = request.maxResponseBytes,
+                idleTimeoutMs = request.idleTimeoutMs)
 
             channelize(
                 HtxClientFrame(
@@ -542,8 +543,3 @@ private fun resolveRedirectUrl(
     }
 }
 
-private fun HtxTransportProtocol.defaultPort(): Int =
-    when (this) {
-        HtxTransportProtocol.HTTP -> 80
-        HtxTransportProtocol.HTTPS -> 443
-    }
