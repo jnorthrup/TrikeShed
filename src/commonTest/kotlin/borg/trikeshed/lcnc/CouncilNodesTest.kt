@@ -89,7 +89,7 @@ class CouncilNodesTest {
 
     /** The in-memory kif and ruling logs append on every call; the production sinks answer the same call once (kif-ledger by content hash, KifKnowledgeBase.assert by string, CouncilCaseRegistry.record by command key), so the logs are compared as sets. */
     private fun finalState(s: InMemoryRecordStore): List<Any?> =
-        listOf(s.couch.toSortedMap(), s.blackboard.toSortedMap(), s.blackboardSources.toSortedMap(), s.kif.toSet(), s.rulings.toSet(), s.mistrials.toSet(), s.cas.keys.sorted())
+        listOf(s.couch.toMap(), s.blackboard.toMap(), s.blackboardSources.toMap(), s.kif.toSet(), s.rulings.toSet(), s.mistrials.toSet(), s.cas.keys.sorted())
 
     @Test fun aRecordStoppedAtAnyEffectAndRunAgainEndsAsACleanRunDoes() = runTest {
         for (mistrial in listOf(false, true)) {
