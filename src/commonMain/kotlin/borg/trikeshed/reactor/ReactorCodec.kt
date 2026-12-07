@@ -88,11 +88,8 @@ fun ConfixReactorEnvelope.toReactorAction(): ReactorAction {
         else -> Capability.Custom(capabilityCat, capabilityToken ?: "")
     }
 
-    val nonce = if (nonceDerivedKey != null) {
-        Nonce.Derived(nonceDerivedKey)
-    } else {
-        Nonce.Restored(nonceBytes)
-    }
+    // The envelope carries the nonce's bytes whatever its kind: a derived nonce's key cannot be read back from them, and `Nonce.equals` is by bytes.
+    val nonce = Nonce.Restored(nonceBytes)
 
     val parsedSubnet = Subnet.parse(subnet)
     val nuid = nuid(cap, nonce, parsedSubnet)

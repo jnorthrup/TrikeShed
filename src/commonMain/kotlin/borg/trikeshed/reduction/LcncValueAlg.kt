@@ -38,6 +38,9 @@ interface ValueAlg<V, Acc> {
     val initial: Acc
 }
 
+/** A sum taken in sorted order, so it does not depend on the order the values came in. */
+private fun canonicalSum(terms: List<Double>): Double = terms.sorted().reduce { a, b -> a + b }
+
 /**
  * Accumulator state for multi-metric reduction (Forge).
  */
@@ -56,22 +59,27 @@ data class MultiMetricAccumulator(
     val depthSortedCells: List<ConflictCell> = emptyList()
 ) {
     fun with(key: String, reducer: BuiltinReducer, value: Any?): MultiMetricAccumulator {
-        val numValue = (value as? Number)?.toDouble() ?: 0.0
+        val number = (value as? Number)?.toDouble()
         return when (reducer) {
             BuiltinReducer.SUM -> {
                 // Track individual values and recompute from canonical (sorted) order
                 // so summation is independent of input ordering (IEEE-754 associativity fix).
-                val entries = (sumEntries[key] ?: emptyList()) + numValue
-                val canonicalSum = entries.sorted().reduce { a, b -> a + b }
-                copy(sums = sums + (key to canonicalSum), sumEntries = sumEntries + (key to entries))
+                val entries = (sumEntries[key] ?: emptyList()) + (number ?: 0.0)
+                copy(sums = sums + (key to canonicalSum(entries)), sumEntries = sumEntries + (key to entries))
             }
             BuiltinReducer.COUNT -> copy(counts = counts + (key to (counts[key] ?: 0) + 1))
-            BuiltinReducer.MIN -> copy(mins = mins + (key to minOf(mins[key] ?: Double.POSITIVE_INFINITY, numValue)))
-            BuiltinReducer.MAX -> copy(maxs = maxs + (key to maxOf(maxs[key] ?: Double.NEGATIVE_INFINITY, numValue)))
-            BuiltinReducer.CONCAT -> copy(concatBuffers = concatBuffers + (key to (concatBuffers[key] ?: StringBuilder()).apply { append(value) }))
+            // a value that is absent or not a number is neither a minimum nor a maximum
+            BuiltinReducer.MIN -> if (number == null) this else copy(mins = mins + (key to minOf(mins[key] ?: number, number)))
+            BuiltinReducer.MAX -> if (number == null) this else copy(maxs = maxs + (key to maxOf(maxs[key] ?: number, number)))
+            BuiltinReducer.CONCAT -> if (value == null) this else {
+                val before = concatBuffers[key]
+                // a copy: this accumulator stays as it was
+                val after = if (before == null) StringBuilder() else StringBuilder(before)
+                copy(concatBuffers = concatBuffers + (key to after.append(value)))
+            }
             BuiltinReducer.FIRST -> if (firstValues.containsKey(key)) this else copy(firstValues = firstValues + (key to value))
             BuiltinReducer.LAST -> copy(lastValues = lastValues + (key to value))
-            else -> this
+            else -> throw IllegalArgumentException("reducer $reducer is not built")
         }
     }
 }
@@ -141,22 +149,30 @@ object LcncValueAlg {
     }
 
     private fun mergeTwo(a: MultiMetricAccumulator, b: MultiMetricAccumulator): MultiMetricAccumulator {
-        fun <K, V> mergeMaps(mapA: Map<K, V>, mapB: Map<K, V>, merge: (V, V) -> V): Map<K, V> {
+        // a key on one side only keeps that side's value
+        fun <K, V : Any> mergeMaps(mapA: Map<K, V>, mapB: Map<K, V>, merge: (V, V) -> V): Map<K, V> {
             val allKeys = (mapA.keys + mapB.keys).toSet()
             return allKeys.associateWith { k ->
-                merge(mapA[k] as V, mapB[k] as V)
+                val x = mapA[k]
+                val y = mapB[k]
+                if (x == null) y!! else if (y == null) x else merge(x, y)
             }
         }
 
+        // the values a sum was made of; a sum with none recorded is one value
+        fun MultiMetricAccumulator.terms(): Map<String, List<Double>> =
+            (sums.keys + sumEntries.keys).associateWith { sumEntries[it] ?: listOf(sums.getValue(it)) }
+        val terms = mergeMaps(a.terms(), b.terms()) { x, y -> x + y }
+
         return MultiMetricAccumulator(
-            sums = mergeMaps(a.sums, b.sums) { x, y -> x + y },
+            sums = terms.mapValues { canonicalSum(it.value) },  // the sum of the whole, not the sum of two sums
             counts = mergeMaps(a.counts, b.counts) { x, y -> x + y },
             mins = mergeMaps(a.mins, b.mins) { x, y -> minOf(x, y) },
             maxs = mergeMaps(a.maxs, b.maxs) { x, y -> maxOf(x, y) },
-            concatBuffers = mergeMaps(a.concatBuffers, b.concatBuffers) { x, y -> x.append(y) },
-            firstValues = a.firstValues + b.firstValues,  // first wins
-            lastValues = b.lastValues + a.lastValues,     // last wins
-            sumEntries = mergeMaps(a.sumEntries, b.sumEntries) { x, y -> x + y },
+            concatBuffers = mergeMaps(a.concatBuffers, b.concatBuffers) { x, y -> StringBuilder(x).append(y) },
+            firstValues = b.firstValues + a.firstValues,  // first wins: the earlier part, a, goes on the right
+            lastValues = a.lastValues + b.lastValues,     // last wins: the later part, b, goes on the right
+            sumEntries = terms,
             beforeAfterPairs = a.beforeAfterPairs + b.beforeAfterPairs,
             depthSortedCells = (a.depthSortedCells + b.depthSortedCells).sortedByDescending { it.depth }
         )

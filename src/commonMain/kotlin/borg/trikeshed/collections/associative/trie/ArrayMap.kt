@@ -67,6 +67,9 @@ class ShimEntry<K, V>(private val key1: K) : Map_Entry<K, V> {
  * A read-only map over parallel key and value arrays, in insertion order. Lookup is a linear scan
  * while the map is small ([LINEAR] entries or fewer), where a scan beats any index; past that the
  * first lookup indexes key → slot once in a [FunnelHashMap].
+ *
+ * The arrays may repeat a key, as a JSON object may: every member stays (a reader that refuses a repeated field reads them off [entries]),
+ * and a lookup of a repeated key answers its **last** value, as `JSON.parse`, Jackson and PostgreSQL's json do and as a copy of the map does.
  */
 class LinearArrayMap<K : Any, V>(private val keyArray: Array<K>, private val valueArray: Array<V>) : AbstractMap<K, V>() {
     init { require(keyArray.size == valueArray.size) }
@@ -77,9 +80,9 @@ class LinearArrayMap<K : Any, V>(private val keyArray: Array<K>, private val val
 
     private fun slot(key: Any?): Int {
         val n = keyArray.size
-        if (n <= LINEAR) { for (i in 0 until n) if (keyArray[i] == key) return i; return -1 }
+        if (n <= LINEAR) { for (i in n - 1 downTo 0) if (keyArray[i] == key) return i; return -1 }
         if (key == null) return -1
-        val index = bySlot ?: FunnelHashMap<K, Int>(n).also { m -> for (i in n - 1 downTo 0) m.put(keyArray[i], i); bySlot = m }
+        val index = bySlot ?: FunnelHashMap<K, Int>(n).also { m -> for (i in 0 until n) m.put(keyArray[i], i); bySlot = m }
         @Suppress("UNCHECKED_CAST")
         return index.get(key as K) ?: -1
     }

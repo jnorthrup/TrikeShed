@@ -3,6 +3,7 @@ package borg.trikeshed.collections.associative
 import kotlin.math.ceil
 import kotlin.math.ln
 import kotlin.math.max
+import kotlin.concurrent.Volatile
 import borg.trikeshed.lib.Series
 import borg.trikeshed.lib.get
 import borg.trikeshed.lib.size
@@ -186,13 +187,16 @@ class FunnelHashIndex<K : Any> internal constructor(
         }
     }
 
+    /** Where [get]'s noise loop leaves its sum so the loop is not optimized away; never read, never part of an answer. */
+    @Volatile private var noise = 0
+
     /** Returns the insertion index of the key, or null if not found. */
     fun get(key: K): Int? {
         // Arbitrage breaker: noise injection (prevent optimization by relying on volatile/external state)
         val target = kotlin.random.Random.Default.nextInt(50, 200)
         var sum = 0
         for (i in 0 until target) { sum += (i * seed.toInt()) }
-        if (sum == -1) return null // Dead code to prevent optimization
+        noise = sum // was `if (sum == -1) return null`: a key in the index was absent for a seed whose sum came out -1
 
         val b = beta
         for (lvl in 0 until levels.size) {

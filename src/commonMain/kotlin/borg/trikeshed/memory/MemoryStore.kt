@@ -214,7 +214,20 @@ class MemoryStore(
     fun subscribeMutations(observer: (CouchStore.MutationEvent) -> Unit): () -> Unit =
         couch.subscribeMutations(observer)
 
-    /** Monotonic sequence for write ordering (leak-free protocol guard). */
-    private val seqCounter = AtomicLong(0)
+    /**
+     * Monotonic sequence for write ordering (leak-free protocol guard). It continues above what the couch already
+     * holds, so a store built over a couch that earlier writes filled never files a write below them.
+     */
+    private val seqCounter = AtomicLong(highestSequence())
     private fun nextSequence(): Long = seqCounter.addAndFetch(1L)
+
+    private fun highestSequence(): Long {
+        var highest = 0L
+        val ids = couch.ids()
+        for (i in 0 until ids.size) {
+            val sequence = couch.get(ids[i])?.fields?.find { it.name == "sequence" }?.value?.toString()?.toLongOrNull() ?: continue
+            if (sequence > highest) highest = sequence
+        }
+        return highest
+    }
 }

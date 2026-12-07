@@ -1,6 +1,13 @@
 package borg.trikeshed.dag
 
-import borg.trikeshed.parse.confix.value
+import borg.trikeshed.parse.confix.cellKids
+import borg.trikeshed.parse.confix.docAt
+import borg.trikeshed.parse.confix.reify
+import borg.trikeshed.parse.confix.row
+import borg.trikeshed.parse.confix.tag
+import borg.trikeshed.cursor.IOMemento
+import borg.trikeshed.lib.get
+import borg.trikeshed.parse.jsonOf
 import borg.trikeshed.dag.BlackboardEvent
 
 import borg.trikeshed.cursor.blackboardContext
@@ -98,14 +105,14 @@ class CasBackedCausalGraph(val casStore: CasStore) {
         payload: String
     ): ContentId {
         val depsJson = deps.joinToString(",") { "\"${it.value}\"" }
-        val docJson = """{"kind":"causal-node", "causalKey":"$causalKey", "deps":[$depsJson], "payload":$payload}"""
+        val docJson = """{"kind":"causal-node", "causalKey":${jsonOf(causalKey)}, "deps":[$depsJson], "payload":$payload}"""
         val newCid = casStore.put(docJson.encodeToByteArray())
         snapshotRoot(newCid) // COW: Update root on every edit
         return newCid
     }
 
     fun retractNode(causalKey: String, oldVersionCid: ContentId): ContentId {
-        val docJson = """{"kind":"causal-node", "causalKey":"$causalKey", "tombstone":true, "retracts":"${oldVersionCid.value}"}"""
+        val docJson = """{"kind":"causal-node", "causalKey":${jsonOf(causalKey)}, "tombstone":true, "retracts":"${oldVersionCid.value}"}"""
         val newCid = casStore.put(docJson.encodeToByteArray())
         snapshotRoot(newCid)
         return newCid
@@ -126,13 +133,15 @@ class CasBackedCausalGraph(val casStore: CasStore) {
                 val bytes = casStore.get(cid) ?: return
                 val syntax = if (bytes.isNotEmpty() && bytes[0].toInt().toChar() in setOf('{', '[', '"')) borg.trikeshed.parse.confix.Syntax.JSON else borg.trikeshed.parse.confix.Syntax.CBOR
                 val doc = borg.trikeshed.parse.confix.confixDoc(bytes, syntax)
-                val depsRaw = doc.value("deps")
+                val deps = doc.docAt("deps")
 
-                if (depsRaw is Iterable<*>) {
-                    depsRaw.forEach {
-                        if (it is String) {
-                            recurse(ContentId.of(it.encodeToByteArray()))
-                        }
+                // `deps` is an array of the ContentIds, as text, of the nodes this one depends on: one that is not a ContentId is left out, and the others are still followed
+                if (deps != null && deps.row.tag == IOMemento.IoArray) {
+                    val kids = deps.cellKids
+                    for (i in 0 until kids.size) {
+                        val text = kids[i].reify() as? String ?: continue
+                        val dependency = try { ContentId(text) } catch (_: IllegalArgumentException) { continue }
+                        recurse(dependency)
                     }
                 }
             } catch (e: Exception) {

@@ -2,62 +2,75 @@ package borg.trikeshed.lib
 
 import kotlin.jvm.JvmInline
 
+// Kotlin/JS has one number type: `is Int`, `is Float` and `is Double` all compile to `typeof x === 'number'`, so there `0.5 is Int` is true
+// and a fraction passes a test meant for an integer. Every other target has disjoint boxed types. The probe is taken once.
+private val oneNumberType: Boolean = oneHalf() is Int
+
+private fun oneHalf(): Any = 0.5
+
+/**
+ * Where [oneNumberType] holds: whether [number] is not a whole number of the Int range (a fraction, NaN, an infinity, or too large), so an `is Int`
+ * that it passes would cut it. Always false on the targets whose types are disjoint.
+ */
+internal fun cutByInt(number: Any?): Boolean =
+    oneNumberType && number is Number && number.toDouble().let { it != it.toInt().toDouble() }
+
 // The runtime probe stays at construction, never in a packed field accessor.
 // Long and Double pairs exceed 64 bits; unsigned value classes and references
 // keep their original representation.
 @PublishedApi
-internal fun packedPrimitiveJoin(a: Any?, b: Any?): Join<*, *>? = when (a) {
+internal fun packedPrimitiveJoin(a: Any?, b: Any?): Join<*, *>? = if (cutByInt(a) || cutByInt(b)) null else when (a) {
     is Boolean -> when (b) {
         is Boolean -> a j b
+        is Int -> a j b
         is Byte -> a j b
         is Short -> a j b
         is Char -> a j b
-        is Int -> a j b
-        is Float -> a j b
-        else -> null
-    }
-    is Byte -> when (b) {
-        is Boolean -> a j b
-        is Byte -> a j b
-        is Short -> a j b
-        is Char -> a j b
-        is Int -> a j b
-        is Float -> a j b
-        else -> null
-    }
-    is Short -> when (b) {
-        is Boolean -> a j b
-        is Byte -> a j b
-        is Short -> a j b
-        is Char -> a j b
-        is Int -> a j b
-        is Float -> a j b
-        else -> null
-    }
-    is Char -> when (b) {
-        is Boolean -> a j b
-        is Byte -> a j b
-        is Short -> a j b
-        is Char -> a j b
-        is Int -> a j b
         is Float -> a j b
         else -> null
     }
     is Int -> when (b) {
         is Boolean -> a j b
+        is Int -> a j b
         is Byte -> a j b
         is Short -> a j b
         is Char -> a j b
+        is Float -> a j b
+        else -> null
+    }
+    is Byte -> when (b) {
+        is Boolean -> a j b
         is Int -> a j b
+        is Byte -> a j b
+        is Short -> a j b
+        is Char -> a j b
+        is Float -> a j b
+        else -> null
+    }
+    is Short -> when (b) {
+        is Boolean -> a j b
+        is Int -> a j b
+        is Byte -> a j b
+        is Short -> a j b
+        is Char -> a j b
+        is Float -> a j b
+        else -> null
+    }
+    is Char -> when (b) {
+        is Boolean -> a j b
+        is Int -> a j b
+        is Byte -> a j b
+        is Short -> a j b
+        is Char -> a j b
         is Float -> a j b
         else -> null
     }
     is Float -> when (b) {
         is Boolean -> a j b
+        is Int -> a j b
         is Byte -> a j b
         is Short -> a j b
         is Char -> a j b
-        is Int -> a j b
         is Float -> a j b
         else -> null
     }

@@ -76,12 +76,19 @@ class HtxAria2Engine(
         return path
     }
 
-    /** The file's bytes, verified against the checksum when one is given; in one request when no mirror serves it in ranges. */
+    /**
+     * The file's bytes, verified against the checksum when one is given; in one request when no mirror serves it in ranges.
+     * A pinned length is the file's length: a mirror that names another is refused on the probe, before the file is allocated or
+     * any of it asked for, and one that names none is asked for no more than the pin.
+     */
     suspend fun fetch(): ByteArray {
         require(options.uris.isNotEmpty()) { "No URIs provided" }
         observation.withLock { state = TransferState.ACTIVE; failure = null }
         try {
-            val length = length()
+            val declared = length()
+            val pinned = options.length
+            check(pinned == null || declared < 0 || declared == pinned) { "length differs: a mirror names $declared bytes, pinned $pinned" }
+            val length = pinned ?: declared
             observation.withLock { total = length.takeIf { it >= 0 } }
             val bytes = if (length > options.minSplitSize && options.split > 1) {
                 try { ranges(length) } catch (cancelled: CancellationException) { throw cancelled } catch (unranged: IllegalStateException) { whole(length) }

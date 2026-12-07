@@ -78,6 +78,8 @@ class MemoryToolDispatcher(private val store: MemoryStore) {
         val path = args["path"] ?: return "error: missing 'path'"
         val oldStr = args["old"] ?: return "error: missing 'old'"
         val newStr = args["new"] ?: return "error: missing 'new'"
+        // windowed(0) throws and replace("") inserts between every char: an empty old string is refused, not run
+        if (oldStr.isEmpty()) return "error: 'old' must not be empty"
         val file = store.get(path) ?: return "error: file not found: $path"
         val text = file.content.decodeToString()
         val count = text.windowed(oldStr.length).count { it == oldStr }
@@ -122,7 +124,9 @@ class MemoryToolDispatcher(private val store: MemoryStore) {
     private fun grep(args: Map<String, String>): String {
         val pattern = args["pattern"] ?: return "error: missing 'pattern'"
         val pathFilter = args["path"]
-        val regex = try { Regex(pattern) } catch (e: Exception) {
+        val regex = try {
+            Regex(pattern).also { it.containsMatchIn("") } // JS builds the RegExp lazily: an invalid pattern throws only when used
+        } catch (e: Throwable) { // a JS SyntaxError is a Throwable and not an Exception
             return "error: invalid regex: ${e.message}"
         }
         val results = mutableListOf<String>()

@@ -3,6 +3,8 @@ package borg.trikeshed.parse.kursive.sql
 import borg.trikeshed.lib.CharSeries
 import borg.trikeshed.lib.j
 import borg.trikeshed.lib.toList
+import kotlin.math.pow
+import kotlin.math.sign
 
 /** A scalar function: the argument counts it takes and its body over evaluated arguments. */
 class Scalar(val arity: IntRange, val body: (Array<Any?>) -> Any?)
@@ -92,7 +94,183 @@ object SqlFunctions {
                 else -> error("function abs(${v::class.simpleName}) does not exist")
             }
         },
+        // numbers: a whole number stays whole through floor, ceil and round; sign keeps its kind; mod takes the sign of its dividend
+        "floor" to Scalar(1..1) { a -> fractional("floor", a[0]) { kotlin.math.floor(it) } },
+        "ceil" to Scalar(1..1) { a -> fractional("ceil", a[0]) { kotlin.math.ceil(it) } },
+        "round" to Scalar(1..1) { a -> fractional("round", a[0], ::roundHalfAway) },
+        "sign" to Scalar(1..1) { a -> a[0]?.let { v -> number("sign", v).let { n -> if (integral(n)) n.toLong().sign.toLong() else kotlin.math.sign(n.toDouble()) } } },
+        "sqrt" to Scalar(1..1) { a ->
+            a[0]?.let { v ->
+                val x = number("sqrt", v).toDouble()
+                if (x < 0.0) error("cannot take square root of a negative number")
+                kotlin.math.sqrt(x)
+            }
+        },
+        "power" to Scalar(2..2) { a ->
+            strict(a) {
+                val x = number("power", a[0]!!).toDouble()
+                val y = number("power", a[1]!!).toDouble()
+                if (x == 0.0 && y < 0.0) error("zero raised to a negative power is undefined")
+                x.pow(y).also { if (it.isNaN() && !x.isNaN() && !y.isNaN()) error("a negative number raised to a non-integer power yields a complex result") }
+            }
+        },
+        "mod" to Scalar(2..2) { a ->
+            strict(a) {
+                val x = number("mod", a[0]!!)
+                val y = number("mod", a[1]!!)
+                if (integral(x) && integral(y)) {
+                    if (y.toLong() == 0L) throw ArithmeticException("division by zero")
+                    x.toLong() % y.toLong()
+                } else {
+                    if (y.toDouble() == 0.0) throw ArithmeticException("division by zero")
+                    x.toDouble() % y.toDouble()
+                }
+            }
+        },
+        "random" to Scalar(0..0) { kotlin.random.Random.nextDouble() },
+        // NULLs are skipped, not answered: concat joins what is there, greatest and least answer NULL only when everything is
+        "concat" to Scalar(1..Int.MAX_VALUE) { a -> buildString { for (x in a) if (x != null) append(text(x)) } },
+        "greatest" to Scalar(1..Int.MAX_VALUE) { a -> a.filterNotNull().reduceOrNull { x, y -> if (compareCells(x, y) >= 0) x else y } },
+        "least" to Scalar(1..Int.MAX_VALUE) { a -> a.filterNotNull().reduceOrNull { x, y -> if (compareCells(x, y) <= 0) x else y } },
+        // text: a character is a code point, and a position counts from 1
+        "trim" to Scalar(1..2) { a -> strict(a) { trimmed(text(a[0]!!), a.getOrNull(1)?.let(::text) ?: " ", left = true, right = true) } },
+        "ltrim" to Scalar(1..2) { a -> strict(a) { trimmed(text(a[0]!!), a.getOrNull(1)?.let(::text) ?: " ", left = true, right = false) } },
+        "rtrim" to Scalar(1..2) { a -> strict(a) { trimmed(text(a[0]!!), a.getOrNull(1)?.let(::text) ?: " ", left = false, right = true) } },
+        "replace" to Scalar(3..3) { a ->
+            strict(a) {
+                val search = text(a[1]!!)
+                if (search.isEmpty()) text(a[0]!!).toString() else text(a[0]!!).toString().replace(search.toString(), text(a[2]!!).toString())
+            }
+        },
+        "substr" to Scalar(2..3) { a ->
+            strict(a) {
+                val count = a.getOrNull(2)?.let { whole("substr", it) }
+                if (count != null && count < 0) error("negative substring length not allowed")
+                val start = whole("substr", a[1]!!)
+                characters(text(a[0]!!)) { len -> start - 1 to (if (count == null) len else start - 1 + minOf(count, len)) }
+            }
+        },
+        "left" to Scalar(2..2) { a ->
+            strict(a) { val n = whole("left", a[1]!!); characters(text(a[0]!!)) { len -> 0L to (if (n >= 0) n else len + n) } }
+        },
+        "right" to Scalar(2..2) { a ->
+            strict(a) { val n = whole("right", a[1]!!); characters(text(a[0]!!)) { len -> (if (n >= 0) len - n else -n) to len } }
+        },
+        "repeat" to Scalar(2..2) { a ->
+            strict(a) {
+                val s = text(a[0]!!)
+                val n = whole("repeat", a[1]!!)
+                if (n <= 0 || s.isEmpty()) "" else {
+                    if (n > MAX_TEXT / s.length) error("requested length too large")
+                    s.toString().repeat(n.toInt())
+                }
+            }
+        },
+        "reverse" to Scalar(1..1) { a -> strict(a) { reversed(text(a[0]!!)) } },
+        "initcap" to Scalar(1..1) { a -> strict(a) { initcap(text(a[0]!!)) } },
+        "split_part" to Scalar(3..3) { a -> strict(a) { splitPart(text(a[0]!!), text(a[1]!!), whole("split_part", a[2]!!)) } },
+        "starts_with" to Scalar(2..2) { a -> strict(a) { text(a[0]!!).startsWith(text(a[1]!!)) } },
+        // pg's position(substring in string): 1-based, in characters, 0 when absent
+        "position" to Scalar(2..2) { a -> strict(a) { positionOf(text(a[0]!!), text(a[1]!!)) } },
     )
+
+    /** pg's cap on a text value, 1 GiB less one. */
+    private const val MAX_TEXT = 1_073_741_823L
+
+    /** A function of NULL is NULL: [body] runs when no argument is. */
+    private inline fun strict(a: Array<Any?>, body: () -> Any?): Any? {
+        for (x in a) if (x == null) return null
+        return body()
+    }
+
+    private fun number(name: String, cell: Any): Number = cell as? Number ?: error("function $name(${cell::class.simpleName}) does not exist")
+
+    /** A count or a position: pg's integer arguments take no fraction. */
+    private fun whole(name: String, cell: Any): Long = number(name, cell).also { if (!integral(it)) error("function $name(${it::class.simpleName}) does not exist") }.toLong()
+
+    /** A whole number answers itself; any other goes through [op] as a Double. */
+    private inline fun fractional(name: String, cell: Any?, op: (Double) -> Double): Any? {
+        if (cell == null) return null
+        val n = number(name, cell)
+        return if (integral(n)) n.toLong() else op(n.toDouble())
+    }
+
+    /** A tie goes away from zero, as SQLite and pg's numeric do (pg's float8 round takes a tie to the even neighbour); the fraction is read before 0.5 is added, which 0.49999999999999994 would carry over. */
+    private fun roundHalfAway(x: Double): Double {
+        if (x.isNaN() || x.isInfinite()) return x
+        val whole = kotlin.math.truncate(x)
+        return if (kotlin.math.abs(x - whole) >= 0.5) whole + kotlin.math.sign(x) else whole
+    }
+
+    /** The UTF-16 offset of each code point of [s], then its length. */
+    private fun starts(s: CharSequence): IntArray {
+        val out = IntArray(s.length + 1)
+        var n = 0
+        var i = 0
+        while (i < s.length) {
+            out[n++] = i
+            i += if (s[i].isHighSurrogate() && i + 1 < s.length && s[i + 1].isLowSurrogate()) 2 else 1
+        }
+        out[n] = s.length
+        return out.copyOf(n + 1)
+    }
+
+    /** The characters of [s] from [range]'s first position, inclusive, to its second, exclusive, both clamped to the text; [range] is asked for the character count. */
+    private inline fun characters(s: CharSequence, range: (Long) -> Pair<Long, Long>): String {
+        val at = starts(s)
+        val len = (at.size - 1).toLong()
+        val (from, to) = range(len)
+        val lo = from.coerceIn(0L, len).toInt()
+        val hi = to.coerceIn(0L, len).toInt()
+        return if (lo >= hi) "" else s.substring(at[lo], at[hi])
+    }
+
+    private fun reversed(s: CharSequence): String {
+        val at = starts(s)
+        return buildString(s.length) { for (i in at.size - 2 downTo 0) appendRange(s, at[i], at[i + 1]) }
+    }
+
+    /** The first letter of each word upper case and the rest lower case; a word is a run of letters and digits. */
+    private fun initcap(s: CharSequence): String = buildString(s.length) {
+        var inWord = false
+        for (i in 0 until s.length) {
+            val c = s[i]
+            val alnum = c.isLetterOrDigit()
+            append(if (!alnum) c else if (inWord) c.lowercaseChar() else c.uppercaseChar())
+            inWord = alnum
+        }
+    }
+
+    /** The position of [needle] in [haystack], 1-based and counted in characters (code points), 0 when absent; pg's position(). */
+    private fun positionOf(needle: CharSequence, haystack: CharSequence): Long {
+        if (needle.isEmpty()) return 1L
+        val at = starts(haystack)
+        for (c in 0 until at.size - 1) {
+            val i = at[c]
+            if (i + needle.length > haystack.length) break
+            var k = 0
+            while (k < needle.length && haystack[i + k] == needle[k]) k++
+            if (k == needle.length) return c + 1L
+        }
+        return 0L
+    }
+
+    /** The [n]th field of [s] split at [delimiter], from 1, or from the end when [n] is negative; an empty delimiter leaves one field. */
+    private fun splitPart(s: CharSequence, delimiter: CharSequence, n: Long): String {
+        if (n == 0L) error("field position must not be zero")
+        val fields = if (delimiter.isEmpty()) listOf(s.toString()) else s.toString().split(delimiter.toString())
+        val at = if (n > 0) n - 1 else fields.size + n
+        return if (at >= 0 && at < fields.size) fields[at.toInt()] else ""
+    }
+
+    /** [s] without the characters of [chars] at its start, its end, or both. */
+    private fun trimmed(s: CharSequence, chars: CharSequence, left: Boolean, right: Boolean): String {
+        var from = 0
+        var to = s.length
+        if (left) while (from < to && chars.indexOf(s[from]) >= 0) from++
+        if (right) while (to > from && chars.indexOf(s[to - 1]) >= 0) to--
+        return s.substring(from, to)
+    }
 
     /** A cell as text without a copy when it already is text. */
     private fun text(cell: Any): CharSequence = cell as? CharSequence ?: scalarText(cell)

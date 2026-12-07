@@ -198,10 +198,14 @@ class JvmReadinessTest {
         }
     }
 
-    /** A listener of the ring's own, a JDK peer connected to it and the accepted descriptor; closes all three. */
-    private fun <R> peered(ring: EmulatedRing, f: Fixture, body: (server: Int, peer: java.net.Socket) -> R): R =
-        Arena.ofConfined().use { arena ->
-            val port = ServerSocket(0).use { it.localPort }
+    /**
+     * Binds [listener] to a loopback port that the system names, and answers the port and the address it bound. The port is free when the system
+     * names it and not necessarily when the ring binds it (a run of another test on this machine can take it between the two), so a bind that
+     * answers -98 (the address is in use) asks the system for another port, up to three times.
+     */
+    private fun bindFree(ring: EmulatedRing, f: Fixture, arena: Arena, listener: Int): Pair<Int, MemorySegment> {
+        repeat(3) {
+            val port = ServerSocket(0).use { socket -> socket.localPort }
             val address: MemorySegment = arena.allocate(16).also {
                 it.set(ValueLayout.JAVA_BYTE, 0, 2)
                 it.set(ValueLayout.JAVA_BYTE, 2, (port shr 8).toByte())
@@ -209,11 +213,23 @@ class JvmReadinessTest {
                 it.set(ValueLayout.JAVA_BYTE, 4, 127)
                 it.set(ValueLayout.JAVA_BYTE, 7, 1)
             }
+            val answer = f.one { token -> ring.prepBind(listener, address.address(), 16, token) }
+            if (answer != -98) {
+                assertEquals(0, answer)
+                return port to address
+            }
+        }
+        throw AssertionError("bind answered -98 (the address is in use) for three ports in a row")
+    }
+
+    /** A listener of the ring's own, a JDK peer connected to it and the accepted descriptor; closes all three. */
+    private fun <R> peered(ring: EmulatedRing, f: Fixture, body: (server: Int, peer: java.net.Socket) -> R): R =
+        Arena.ofConfined().use { arena ->
             val listener = f.one { ring.prepSocket(2, 1, 0, it) }.also { assertTrue(it >= 0) }
             var server = -1
             var peer: java.net.Socket? = null
             try {
-                assertEquals(0, f.one { ring.prepBind(listener, address.address(), 16, it) })
+                val (port, _) = bindFree(ring, f, arena, listener)
                 assertEquals(0, f.one { ring.prepListen(listener, 4, it) })
                 peer = java.net.Socket("127.0.0.1", port)
                 server = f.one { ring.prepAccept(listener, it) }
@@ -264,16 +280,8 @@ class JvmReadinessTest {
         val count = 24
         Arena.ofConfined().use { arena ->
             val f = Fixture(ring)
-            val port = ServerSocket(0).use { it.localPort }
-            val address: MemorySegment = arena.allocate(16).also {
-                it.set(ValueLayout.JAVA_BYTE, 0, 2)
-                it.set(ValueLayout.JAVA_BYTE, 2, (port shr 8).toByte())
-                it.set(ValueLayout.JAVA_BYTE, 3, port.toByte())
-                it.set(ValueLayout.JAVA_BYTE, 4, 127)
-                it.set(ValueLayout.JAVA_BYTE, 7, 1)
-            }
             val listener = f.one { ring.prepSocket(2, 1, 0, it) }.also { assertTrue(it >= 0) }
-            assertEquals(0, f.one { ring.prepBind(listener, address.address(), 16, it) })
+            val (_, address) = bindFree(ring, f, arena, listener)
             assertEquals(0, f.one { ring.prepListen(listener, 64, it) })
             val clients = IntArray(count) { f.one { token -> ring.prepSocket(2, 1, 0, token) }.also { assertTrue(it >= 0) } }
             // CONNECTs beyond the SQ depth: each is a deferred watch until the handshake settles.
@@ -290,7 +298,7 @@ class JvmReadinessTest {
                 if (accepted >= 0) servers.add(accepted)
                 else {
                     assertEquals(-11, accepted)
-                    assertEquals(1, f.one { ring.prepPollAdd(listener, 1, it) } and 1)
+                    assertEquals(1, f.one { ring.prepPollAdd(listener, 1, it) })
                 }
             }
             val watches = LongArray(count) { f.next() }
@@ -306,7 +314,7 @@ class JvmReadinessTest {
             }
             val byte = arena.allocate(16).also { it.set(ValueLayout.JAVA_BYTE, 0, 7) }
             for (k in 0 until count) assertEquals(1, f.one { ring.prepSend(clients[k], byte.address(), 1, 0, it) })
-            for (token in watches) assertEquals(1, f.settle(token).getValue(token) and 1)
+            for (token in watches) assertEquals(1, f.settle(token).getValue(token))
             for (k in 0 until count) assertEquals(1, f.one { ring.prepRecv(servers[k], byte.address(), 16, 0, it) })
             // Re-armed: half removed (-ECANCELED, remover 0), one closed under its watch (-EBADF), the rest fire.
             val again = LongArray(count) { f.next() }
@@ -322,7 +330,7 @@ class JvmReadinessTest {
             assertEquals(0, f.one { ring.prepClose(servers[closed], it) })
             assertEquals(-9, f.settle(again[closed]).getValue(again[closed]))
             for (k in closed + 1 until count) assertEquals(1, f.one { ring.prepSend(clients[k], byte.address(), 1, 0, it) })
-            for (k in closed + 1 until count) assertEquals(1, f.settle(again[k]).getValue(again[k]) and 1)
+            for (k in closed + 1 until count) assertEquals(1, f.settle(again[k]).getValue(again[k]))
             if (readiness != null) {
                 assertEquals(0, readiness.watches)
                 if (crossover in 1 until count) assertTrue(readiness.switches >= 2, "switched ${readiness.switches} times")

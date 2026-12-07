@@ -29,7 +29,7 @@ fun Series<CharSequence>.ordinalOf(name: CharSequence): Int {
     for (i in 0 until size) if (this[i].contentEquals(name)) return i
     var found = -1
     for (i in 0 until size) if (this[i].endsWithDot(name)) {
-        require(found < 0) { "column reference \"$name\" is ambiguous" }
+        require(found < 0) { "column reference \"${name.text()}\" is ambiguous" }
         found = i
     }
     if (found >= 0) return found
@@ -38,13 +38,16 @@ fun Series<CharSequence>.ordinalOf(name: CharSequence): Int {
     if (dot >= 0 && dot + 1 < name.length) {
         val last = name.window(dot + 1, name.length)
         for (i in 0 until size) if (this[i].contentEquals(last)) {
-            require(found < 0) { "column reference \"$name\" is ambiguous" }
+            require(found < 0) { "column reference \"${name.text()}\" is ambiguous" }
             found = i
         }
     }
-    require(found >= 0) { "column \"$name\" does not exist among ${(this α { it.toString() }).view.toList()}" }
+    require(found >= 0) { "column \"${name.text()}\" does not exist among ${(this α { it.toString() }).view.toList()}" }
     return found
 }
+
+/** The characters of this name: a CharSeries window prints as its debug summary, and an error message wants the text. */
+private fun CharSequence.text(): String { val n = length; return buildString(n) { for (i in 0 until n) append(this@text[i]) } }
 
 /** [from, to) of this text as a window, no copy. */
 private fun CharSequence.window(from: Int, to: Int): CharSequence = CharSeries(this).subSequence(from, to)
@@ -174,7 +177,11 @@ private const val REGEX_META = "\\^$.|?*+()[]{}"
 /** [c] as a literal regex character: backslash-escaped when it is a metacharacter. */
 private fun StringBuilder.appendLiteral(c: Char) { if (c in REGEX_META) append('\\'); append(c) }
 
-fun integral(value: Any?): Boolean = value is Long || value is Int || value is Short || value is Byte
+/**
+ * A whole number of the integral types. Kotlin/JS has one number type, so `0.5 is Int` is true there and `7 + 0.5` would truncate:
+ * an Int, Short or Byte is integral only when it has no fraction, which is always so off JS.
+ */
+fun integral(value: Any?): Boolean = value is Long || ((value is Int || value is Short || value is Byte) && (value as Number).toDouble().let { it == kotlin.math.floor(it) })
 
 /** Total order over non-null cells: numbers numerically, then strings, booleans, others by text. */
 fun compareCells(left: Any, right: Any): Int = when {
@@ -216,6 +223,8 @@ fun navigate(value: Any?, path: Series<borg.trikeshed.parse.confix.JsPathElement
     return when (cell.row.tag) {
         IOMemento.IoObject, IOMemento.IoArray -> if (text) cell.src.spanStr(cell.row.open, cell.row.close) else cell
         IOMemento.IoNothing -> null
+        // a JSON number's text is the number as it was written (1, not 1.0), as PostgreSQL's json gives it
+        IOMemento.IoDouble -> if (text) cell.src.spanStr(cell.row.open, cell.row.close) else cell.reify()
         else -> cell.reify().let { scalar -> if (text) scalar?.toString() else scalar }
     }
 }
@@ -258,7 +267,7 @@ fun Expr.render(): String = when (this) {
     is Not -> "(NOT ${expr.render()})"
     is Is -> "(${expr.render()} IS ${if (negated) "NOT " else ""}${when (value) { null -> "NULL"; true -> "TRUE"; false -> "FALSE" }})"
     is InList -> "(${expr.render()} ${if (negated) "NOT " else ""}IN (${(items α { it.render() }).view.joinToString(", ")}))"
-    is Subselect -> (if (array) "ARRAY" else "") + "(" + select.render() + ")"
+    is Subselect -> (if (exists) "EXISTS" else if (array) "ARRAY" else "") + "(" + select.render() + ")"
     is Quantified -> "(${left.render()} $op ${if (all) "ALL" else "ANY"} (${right.render()}))"
     is Call -> "$name(${(args α { it.render() }).view.joinToString(", ")})"
     is Path -> cell.render() + path.view.mapIndexed { i, step ->
@@ -322,7 +331,15 @@ fun plainDecimal(d: Double): String {
  * printer is.
  */
 fun SelectStmt.render(): String = buildString {
-    append("SELECT ")
+    if (ctes.size > 0) {
+        append("WITH ")
+        for ((i, c) in ctes.view.withIndex()) {
+            if (i > 0) append(", ")
+            append(c.name.asString()).append(" AS (").append(c.select.render()).append(")")
+        }
+        append(" ")
+    }
+    append(if (distinct) "SELECT DISTINCT " else "SELECT ")
     append(columns.view.joinToString(", ") { c -> c.expr.render() + (c.alias?.let { " AS " + it.asString() } ?: "") })
     from?.let { t -> append(" FROM ").append(t.render()) }
     for (j in joins.view) {
@@ -333,6 +350,7 @@ fun SelectStmt.render(): String = buildString {
     if (groupBy.size > 0) append(" GROUP BY ").append(groupBy.view.joinToString(", ") { it.render() })
     having?.let { append(" HAVING ").append(it.render()) }
     for ((all, arm) in union.view) append(if (all) " UNION ALL " else " UNION ").append(arm.render())
+    for (op in setOps.view) append(if (op.intersect) " INTERSECT " else " EXCEPT ").append(if (op.all) "ALL " else "").append(op.select.render())
     if (orderBy.size > 0) append(" ORDER BY ").append(orderBy.view.joinToString(", ") { o ->
         o.expr.render() + (if (o.descending) " DESC" else " ASC") + (o.nullsFirst?.let { if (it) " NULLS FIRST" else " NULLS LAST" } ?: "")
     })
@@ -340,11 +358,25 @@ fun SelectStmt.render(): String = buildString {
     offset?.let { append(" OFFSET ").append(it) }
 }
 
-/** A FROM item's text: `name`, or `name(args)` for a table function, then its alias. */
+/** A FROM item's text: `name`, `name(args)` for a table function, or the parenthesised subquery or VALUES, then its alias and column names. */
 fun TableRef.render(): String = buildString {
-    append(name.asString())
-    args?.let { a -> append('(').append((a α { it.render() }).view.joinToString(", ")).append(')') }
+    when {
+        select != null -> append('(').append(select.render()).append(')')
+        values != null -> {
+            append("(VALUES ")
+            for ((i, row) in values!!.view.withIndex()) {
+                if (i > 0) append(", ")
+                append('(').append(row.view.joinToString(", ") { it.render() }).append(')')
+            }
+            append(')')
+        }
+        else -> {
+            append(name.asString())
+            args?.let { a -> append('(').append((a α { it.render() }).view.joinToString(",")).append(')') }
+        }
+    }
     alias?.let { append(' ').append(it.asString()) }
+    columnAliases?.let { cols -> append('(').append(cols.view.joinToString(", ") { it.asString() }).append(')') }
 }
 
 /** A vector cell as floats: a FloatArray / DoubleArray, a Confix array of numbers, or pgvector text `[1, 2.5, -3]`. */

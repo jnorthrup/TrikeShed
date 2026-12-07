@@ -152,13 +152,17 @@ class PostgrestSurface(
             e is UndefinedTable -> PostgrestError(404, "42P01", message)
             e is SparqlError -> PostgrestError(400, "42601", message)
             message.startsWith("invalid input syntax for type") -> PostgrestError(400, "22P02", message)
+            message.startsWith("bigint out of range") -> PostgrestError(400, "22003", message)
+            message.startsWith("division by zero") -> PostgrestError(400, "22012", message)
             message.startsWith("column \"") && "does not exist" in message ->
                 PostgrestError(400, "42703", message.substringBefore(" among "))
             message.startsWith("column reference \"") -> PostgrestError(400, "42702", message)
+            message.startsWith("missing FROM-clause entry") -> PostgrestError(400, "42P01", message)
             message.startsWith("function ") && "does not exist" in message -> PostgrestError(400, "42883", message)
             message.startsWith("more than one row returned by a subquery") -> PostgrestError(400, "21000", message)
             message.startsWith("subquery must return only one column") || message.startsWith("each UNION query must have") ||
-                message.startsWith("ORDER BY on a UNION") -> PostgrestError(400, "42601", message)
+                message.startsWith("ORDER BY on ") || message.startsWith("each VALUES row must have") ||
+                message.startsWith("VALUES in FROM has") -> PostgrestError(400, "42601", message)
             message.startsWith("invalid regular expression") -> PostgrestError(400, "2201B", message)
             message.startsWith("type \"") -> PostgrestError(400, "42704", message)
             message.startsWith("different vector dimensions") -> PostgrestError(400, "22000", message)

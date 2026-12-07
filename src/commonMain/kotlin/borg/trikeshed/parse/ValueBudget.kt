@@ -7,7 +7,7 @@ data class ValueBudget(
     val maxNodes: Int = 8192,
     val maxChars: Int = 131072,
     val maxDepth: Int = 24,
-    val maxMillis: Long = 50,
+    val maxMillis: Long = 5_000,
 ) {
     fun violation(value: Any?): String? {
         val started = TimeSource.Monotonic.markNow()

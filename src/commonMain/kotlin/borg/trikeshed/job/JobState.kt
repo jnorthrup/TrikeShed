@@ -42,10 +42,10 @@ fun JobFrame.stateCommand(): JobCommand.State {
     val cbor = (root.src[root.row.open].toInt() and 0xe0) == 0xa0
     val expected = if (cbor) {
         when (val number = doc.value("expectedRevision")) {
-            is Int -> number.toLong()
             is Long -> number
             is Double -> if (number.isFinite() && number >= 0.0 && number < 9223372036854775808.0 &&
                 number % 1.0 == 0.0) number.toLong() else null
+            is Int -> number.toLong()   // after `is Double`: on Kotlin/JS every number passes `is Int`, and the Double branch is exact for each
             else -> null
         }
     } else {

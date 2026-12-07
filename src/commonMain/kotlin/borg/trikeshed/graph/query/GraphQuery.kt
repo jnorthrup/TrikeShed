@@ -76,6 +76,9 @@ class AdjacencyListGraph<N, E> : MutableGraph<N, E> {
  */
 class GraphQuery<N, E>(private val graph: Graph<N, E>, private val currentNodes: Set<N>) {
 
+    /** The nodes the steps so far have reached: what the query answers. */
+    val nodes: Set<N> get() = currentNodes
+
     /** Filter current nodes by a predicate. */
     fun filter(predicate: (N) -> Boolean): GraphQuery<N, E> {
         return GraphQuery(graph, currentNodes.filter(predicate).toSet())

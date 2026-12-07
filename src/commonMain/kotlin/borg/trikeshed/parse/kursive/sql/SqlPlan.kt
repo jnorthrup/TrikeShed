@@ -56,11 +56,28 @@ fun SelectStmt.plan(
     /** The statement text the receipt hashes when this SELECT was lowered from another language; the rendered SQL otherwise. */
     statement: String? = null,
 ): QueryCursor {
+    // `WITH`: each name resolves, in order, to its own rows planned once; the statement itself is planned without them
+    if (ctes.size > 0) {
+        var scope = resolve
+        for (cte in ctes.view) {
+            val name = cte.name.asString()
+            val outer = scope
+            val rows by lazy { cte.select.plan(outer, ops, compiler, provenance) }
+            scope = { n -> if (n.equals(name, ignoreCase = true)) rows else outer(n) }
+        }
+        return copy(ctes = emptySeriesOf()).plan(scope, ops, compiler, provenance, prelude, statement ?: render())
+    }
+    if (union.size > 0 && setOps.size > 0) error("a chain mixing UNION with INTERSECT or EXCEPT is not read: pg's precedence would group it differently")
     if (union.size > 0) return planUnion(resolve, ops, compiler, provenance, prelude, statement)
+    if (setOps.size > 0) return planSetOps(resolve, ops, compiler, provenance, prelude, statement)
+    if (distinct) return planDistinct(resolve, ops, compiler, provenance, prelude, statement)
     val table = from
     // A FROM-less SELECT (`SELECT 1`, `SELECT version()`) reads the one-row, no-column relation, as pg's Result node does.
     val (source, itemPlan) = if (table == null) UNIT j emptySeriesOf<QueryK<Cursor>>() else fromItem(table, resolve)
     val stages = mutableListOf<QueryK<Cursor>>()
+    // the columns each FROM item contributes, under its qualifier, for `t.*`: the scan's names
+    val itemColumns = LinkedHashMap<String, List<String>>()
+    if (table != null) itemColumns[(table.alias ?: table.name).asString()] = source.names.view.map { it.toString() }.toList()
     // a table function's stages come first: they make the relation the rest of the statement reads, and the receipt lists them
     stages += itemPlan.view
     stages += prelude
@@ -68,6 +85,7 @@ fun SelectStmt.plan(
     for (clause in joins.view) {
         val qualifier = (clause.table.alias ?: clause.table.name).name
         val (rightScan, rightPlan) = fromItem(clause.table, resolve)
+        itemColumns[(clause.table.alias ?: clause.table.name).asString()] = rightScan.names.view.map { it.toString() }.toList()
         val right = if (rightPlan.size == 0) rightScan else QueryCursor(rightScan, rightPlan, ops, compiler)
         // CROSS JOIN and the comma form: the Cartesian product, a widen on no keys
         if (clause.on == null) { stages += QueryK.Widen(right, emptySeriesOf(), false); continue }
@@ -121,7 +139,7 @@ fun SelectStmt.plan(
     val subqueries = LinkedHashMap<String, String>()
     val scopes = scopes()
     fun subquery(e: Subselect): String = subqueries.getOrPut(e.render()) {
-        "#s${subqueries.size}".also { name -> stages += QueryK.Subquery(name, e.array, e.select.subqueryRows(resolve, ops, compiler, scopes)) }
+        "#s${subqueries.size}".also { name -> stages += QueryK.Subquery(name, e.array, e.select.subqueryRows(resolve, ops, compiler, scopes), e.exists) }
     }
     /**
      * [e] with every marker read as its score column. Series are rebuilt through `map { }`, not
@@ -146,6 +164,8 @@ fun SelectStmt.plan(
     val star = items.size == 1 && items[0].isStar()
     /** Per select item: the pre-projection source column and its display name. */
     val sources = ArrayList<Twin<String>>()
+    /** Per select item: the index in [sources] of its first source column (`t.*` expands to several). */
+    val sourceStart = IntArray(items.size)
     var derived = 0
     fun derive(expr: Expr): String {
         val name = "#${derived++}"
@@ -160,13 +180,17 @@ fun SelectStmt.plan(
         val byText = linkedMapOf<String, String>()
         fun reduction(call: Call): String = byText.getOrPut(call.render()) {
             val reducer = AGGREGATES[call.name] ?: error("aggregate ${call.name}")
-            val arg = call.args.view.singleOrNull() ?: error("${call.name} takes one argument")
+            val first = call.args.view.singleOrNull() ?: error("${call.name} takes one argument")
+            // `count(DISTINCT x)`: the argument is the marker call `distinct(x)`
+            val marker = (first as? Call)?.takeIf { it.name == "distinct" }
+            val distinct = marker != null
+            val arg = if (marker != null) marker.args.view.singleOrNull() ?: error("distinct takes one argument") else first
             val column = when (arg) {
                 Star -> null.also { require(reducer == Reduce.COUNT) { "${call.name}(*)" } }
                 is ColumnRef -> arg.id.asString()
                 else -> derive(arg)
             }
-            "#r${reductions.size}".also { reductions += Reduction(reducer, column, it) }
+            "#r${reductions.size}".also { reductions += Reduction(reducer, column, it, distinct) }
         }
         /** Replace aggregate calls by references to their reduction columns. */
         fun lift(e: Expr): Expr = when {
@@ -185,24 +209,33 @@ fun SelectStmt.plan(
         val grouped = groupBy.view.map { it.render() }
         stages += QueryK.Aggregate(axis.toSeries(), reductions.toSeries())
         lifted.forEachIndexed { i, e ->
+            sourceStart[i] = sources.size
             val group = grouped.indexOf(items[i].expr.render())
             val source = when {
                 group >= 0 -> axis[group]
                 e is ColumnRef -> e.id.asString()
+                e.starQualifier() != null -> error("${items[i].expr.render()} must appear in the GROUP BY clause or be used in an aggregate function")
                 else -> derive(e)
             }
             sources += source j displayName(items[i])
         }
     } else if (star) {
         sources += "*" j "*"
-    } else for (item in items) {
+    } else for ((i, item) in items.view.withIndex()) {
+        sourceStart[i] = sources.size
         val e = lexical(item.expr)
+        val q = e.starQualifier()
+        if (q != null) {
+            val names = itemColumns[q] ?: error("missing FROM-clause entry for table \"$q\"")
+            for (n in names) sources += n j n
+            continue
+        }
         sources += (if (e is ColumnRef) e.id.asString() else derive(e)) j displayName(item)
     }
     residual?.let { stages += QueryK.Filter(it) }
 
     if (orderBy.size > 0 || limit != null || offset != null) {
-        val axis = orderBy.view.map { order -> orderSource(order.expr, items, sources) { derive(lexical(it)) } }
+        val axis = orderBy.view.map { order -> orderSource(order.expr, items, sources, sourceStart) { derive(lexical(it)) } }
         stages += QueryK.Order(
             axis.toSeries(),
             BooleanArray(orderBy.size) { orderBy[it].descending },
@@ -230,27 +263,111 @@ fun SelectStmt.planUnion(
 ): QueryCursor {
     val head = copy(orderBy = emptySeriesOf(), limit = null, offset = null, union = emptySeriesOf()).plan(resolve, ops, compiler, provenance, prelude)
     val arms = union.view.map { it.b.plan(resolve, ops, compiler, provenance) }
-    val star = columns.size == 1 && columns[0].isStar()
-    // the head's output names: its display names, or for `SELECT *` the columns the head answers
-    val outputs: List<String> by lazy { if (star) head.names.view.map { it.toString() } else columns.view.map(::displayName) }
+    // the head's output names: its display names, or for `*` / `t.*` the columns the head answers
+    val outputs: List<String> by lazy { outputNames(head) }
     val stages = mutableListOf<QueryK<Cursor>>(QueryK.Combine(arms.toSeries()))
     if (union.view.any { !it.a }) stages += QueryK.Aggregate(outputs.toSeries(), emptySeriesOf())
-    if (orderBy.size > 0 || limit != null || offset != null) {
-        val axis = orderBy.view.map { o -> unionOrderSource(o.expr, outputs) }
-        stages += QueryK.Order(
+    stages += orderStages(outputs, "a UNION")
+    val tables = (listOf(this) + union.view.map { it.b }).flatMap { s -> listOfNotNull(s.from?.scanName()) + s.joins.view.mapNotNull { it.table.scanName() } }
+    return QueryCursor(head, stages.toSeries(), ops, compiler, statement ?: render(), tables.associateWith(provenance))
+}
+
+/**
+ * `SELECT DISTINCT`: the statement without its DISTINCT, ORDER BY, LIMIT and OFFSET, then one row per distinct output row (a grouping on
+ * every output column, as a UNION does), then the ORDER BY, LIMIT and OFFSET over those rows, which name output columns or their positions.
+ */
+fun SelectStmt.planDistinct(
+    resolve: (String) -> Cursor,
+    ops: ColumnOperations,
+    compiler: ExprCompiler,
+    provenance: (String) -> borg.trikeshed.job.ContentId?,
+    prelude: List<QueryK<Cursor>>,
+    statement: String?,
+): QueryCursor {
+    val head = copy(distinct = false, orderBy = emptySeriesOf(), limit = null, offset = null).plan(resolve, ops, compiler, provenance, prelude)
+    val outputs: List<String> = outputNames(head)
+    val stages = mutableListOf<QueryK<Cursor>>(QueryK.Aggregate(outputs.toSeries(), emptySeriesOf()))
+    stages += orderStages(outputs, "SELECT DISTINCT")
+    val tables = listOfNotNull(from?.scanName()) + joins.view.mapNotNull { it.table.scanName() }
+    return QueryCursor(head, stages.toSeries(), ops, compiler, statement ?: render(), tables.associateWith(provenance))
+}
+
+/**
+ * `INTERSECT [ALL]` / `EXCEPT [ALL]`, folded left to right: each arm's rows are marked with a side column (0 for the
+ * rows so far, 1 for the arm's), grouped on every output column, and kept by which sides the copies came from
+ * (min and max of the side). The DISTINCT form; `ALL` is refused until a stage can repeat a row.
+ */
+fun SelectStmt.planSetOps(
+    resolve: (String) -> Cursor,
+    ops: ColumnOperations,
+    compiler: ExprCompiler,
+    provenance: (String) -> borg.trikeshed.job.ContentId?,
+    prelude: List<QueryK<Cursor>>,
+    statement: String?,
+): QueryCursor {
+    require(setOps.view.none { it.all }) { "INTERSECT ALL and EXCEPT ALL are not read yet" }
+    val head = copy(orderBy = emptySeriesOf(), limit = null, offset = null, setOps = emptySeriesOf()).plan(resolve, ops, compiler, provenance, prelude)
+    val outputs = outputNames(head)
+    val side = "#side"
+    // an arm's columns are matched to the head's by position, as pg matches a set operation's operands; an empty side
+    // contributes no rows and needs no marker
+    fun marked(c: Cursor, value: Int): Cursor {
+        if (c.size == 0) return c
+        val own = c.names.view.map { it.toString() }.toList()
+        require(own.size == outputs.size) { "each INTERSECT or EXCEPT query must have the same number of columns" }
+        return c.facet(QueryK.Derive(side, LitExpr(NumericLiteral(value))), ops, compiler)
+            .facet(QueryK.Project((own.indices.map { own[it] j outputs[it] } + (side j side)).toSeries()), ops, compiler)
+    }
+    var current: Cursor = marked(head, 0)
+    for (op in setOps.view) {
+        val arm = marked(op.select.plan(resolve, ops, compiler, provenance), 1)
+        val lo = ColumnRef(Identifier("#lo".toSeries()))
+        val hi = ColumnRef(Identifier("#hi".toSeries()))
+        val zero = LitExpr(NumericLiteral(0))
+        val keep: Expr = if (op.intersect) BinaryExpr(BinaryExpr(lo, "=", zero), "AND", BinaryExpr(hi, "=", LitExpr(NumericLiteral(1))))
+        else BinaryExpr(hi, "=", zero)
+        current = current
+            .facet(QueryK.Combine(s_[arm]), ops, compiler)
+            .facet(QueryK.Aggregate(outputs.toSeries(), s_[Reduction(Reduce.MIN, side, "#lo"), Reduction(Reduce.MAX, side, "#hi")]), ops, compiler)
+            .facet(QueryK.Filter(keep), ops, compiler)
+            // the survivors came from the left (their min side is 0), so they go on as the left of the next arm
+            .facet(QueryK.Project((outputs.map { it j it } + ("#lo" j side)).toSeries()), ops, compiler)
+    }
+    current = current.facet(QueryK.Project(outputs.map { it j it }.toSeries()), ops, compiler)
+    val tables = (listOf(this) + setOps.view.map { it.select }).flatMap { s -> listOfNotNull(s.from?.scanName()) + s.joins.view.mapNotNull { it.table.scanName() } }
+    return QueryCursor(current, orderStages(outputs, "a set operation").toSeries(), ops, compiler, statement ?: render(), tables.associateWith(provenance))
+}
+
+/** The ORDER BY, LIMIT and OFFSET of a statement whose rows are its outputs already (a union, a DISTINCT): one Order stage, or none. */
+private fun SelectStmt.orderStages(outputs: List<String>, owner: String): List<QueryK<Cursor>> {
+    if (orderBy.size == 0 && limit == null && offset == null) return emptyList()
+    val axis = orderBy.view.map { o -> unionOrderSource(o.expr, outputs, owner) }
+    return listOf(
+        QueryK.Order(
             axis.toSeries(),
             BooleanArray(orderBy.size) { orderBy[it].descending },
             limit ?: -1,
             offset ?: 0,
             BooleanArray(orderBy.size) { orderBy[it].nullsFirst ?: orderBy[it].descending },
-        )
-    }
-    val tables = (listOf(this) + union.view.map { it.b }).flatMap { s -> listOfNotNull(s.from?.scanName()) + s.joins.view.mapNotNull { it.table.scanName() } }
-    return QueryCursor(head, stages.toSeries(), ops, compiler, statement ?: render(), tables.associateWith(provenance))
+        ),
+    )
 }
 
-/** A union's ORDER BY item: a 1-based output position or an output column's name; pg allows nothing else. */
-fun unionOrderSource(expr: Expr, outputs: List<String>): String {
+/** The output column names of a statement whose rows [head] answers: one display name per item, every column for `*`, that item's for `t.*`. */
+private fun SelectStmt.outputNames(head: QueryCursor): List<String> {
+    val all by lazy { head.names.view.map { it.toString() }.toList() }
+    return columns.view.flatMap { c ->
+        val q = c.expr.starQualifier()
+        when {
+            c.isStar() -> all
+            q != null -> all.filter { it.startsWith(q + ".") }
+            else -> listOf(displayName(c))
+        }
+    }.toList()
+}
+
+/** A union's or a DISTINCT's ORDER BY item: a 1-based output position or an output column's name; pg allows nothing else. */
+fun unionOrderSource(expr: Expr, outputs: List<String>, owner: String = "a UNION"): String {
     val lit = (expr as? LitExpr)?.lit
     if (lit is NumericLiteral) {
         val k = lit.value.toInt()
@@ -258,7 +375,7 @@ fun unionOrderSource(expr: Expr, outputs: List<String>): String {
         return outputs[k - 1]
     }
     val text = expr.render()
-    require(text in outputs) { "ORDER BY on a UNION names an output column or its position: $text" }
+    require(text in outputs) { "ORDER BY on $owner names an output column or its position: $text" }
     return text
 }
 
@@ -301,11 +418,25 @@ private fun Series<Char>.equalsIgnoreCase(s: String): Boolean = size == s.length
 /** A select item that is the literal `*`. */
 private fun Column.isStar(): Boolean = (expr as? LitExpr)?.lit.let { it is StringLiteral && it.value.size == 1 && it.value[0] == '*' }
 
-/** Every expression of the statement: select list, WHERE, HAVING, FROM item arguments, ON, GROUP BY, ORDER BY, and the union arms'. */
+/**
+ * The qualifier of a `t.*` select item, which the parser writes as the column name `t.*` (a marker, not a new Expr
+ * subtype: another track's exhaustive `when` over the sealed hierarchy would stop compiling); null for anything else.
+ */
+private fun Expr.starQualifier(): String? {
+    val name = (this as? ColumnRef)?.id?.name ?: return null
+    if (name.size < 3 || name[name.size - 1] != '*' || name[name.size - 2] != '.') return null
+    return name.slice(0, name.size - 2).asString()
+}
+
+/** Every expression of the statement: select list, WHERE, HAVING, FROM items (arguments, subqueries, VALUES rows), ON, GROUP BY, ORDER BY, and the union arms'. */
 fun SelectStmt.expressions(): List<Expr> =
-    columns.view.map { it.expr } + listOfNotNull(where, having) + (from?.args?.view?.toList() ?: emptyList()) +
-        joins.view.flatMap { listOfNotNull(it.on) + (it.table.args?.view?.toList() ?: emptyList()) } + groupBy.view.toList() +
-        orderBy.view.map { it.expr } + union.view.flatMap { it.b.expressions() }
+    columns.view.map { it.expr } + listOfNotNull(where, having) + listOfNotNull(from).flatMap { it.expressions() } +
+        joins.view.flatMap { listOfNotNull(it.on) + it.table.expressions() } + groupBy.view.toList() +
+        orderBy.view.map { it.expr } + union.view.flatMap { it.b.expressions() } + setOps.view.flatMap { it.select.expressions() }
+
+/** Every expression a FROM item reads: a table function's arguments, a subquery's statement, a VALUES row's cells. */
+private fun TableRef.expressions(): List<Expr> =
+    (args?.view?.toList() ?: emptyList()) + (select?.expressions() ?: emptyList()) + (values?.view?.flatMap { it.view.toList() }?.toList() ?: emptyList())
 
 /** Whether a reference qualified by one of [outer]'s names and none of [inner]'s occurs anywhere, nested subselects included. */
 fun SelectStmt.correlated(outer: List<Series<Char>>, inner: List<Series<Char>> = scopes()): Boolean {
@@ -337,7 +468,11 @@ fun SelectStmt.bind(row: RowVec, inner: List<Series<Char>> = scopes()): SelectSt
             else -> n
         }
     }
-    fun item(t: TableRef) = TableRef(t.name, t.alias, t.args?.let { a -> a.view.map(::g).toSeries() })
+    fun item(t: TableRef): TableRef = t.copy(
+        args = t.args?.let { a -> a.view.map(::g).toSeries() },
+        select = t.select?.bind(row, t.select.scopes()),
+        values = t.values?.let { rows -> rows.view.map { r -> r.view.map(::g).toSeries() }.toSeries() },
+    )
     return copy(
         columns = columns.view.map { Column(g(it.expr), it.alias) }.toSeries(),
         from = from?.let(::item),
@@ -347,6 +482,7 @@ fun SelectStmt.bind(row: RowVec, inner: List<Series<Char>> = scopes()): SelectSt
         having = having?.let(::g),
         orderBy = orderBy.view.map { OrderItem(g(it.expr), it.descending, it.nullsFirst) }.toSeries(),
         union = union.view.map { it.a j it.b.bind(row, it.b.scopes()) }.toSeries(),
+        setOps = setOps.view.map { it.copy(select = it.select.bind(row, it.select.scopes())) }.toSeries(),
     )
 }
 
@@ -388,8 +524,9 @@ fun evokeIndex(index: String): Twin<String> {
     return if (dot < 0) index.substring(from) j "" else index.substring(from, dot) j index.substring(dot + 1)
 }
 
-/** The table a FROM item scans: its own name, or the index's table of `evoke_query(index, …)`; `unnest` scans none. */
+/** The table a FROM item scans: its own name, the index's table of `evoke_query(index, …)`, or none for `unnest`, a subquery or VALUES. */
 fun TableRef.scanName(): String? = when {
+    select != null || values != null -> null
     args == null -> name.asString()
     function().equalsIgnoreCase(UNNEST) -> null
     else -> constantText(args[0])?.let { evokeIndex(it).a }
@@ -413,6 +550,21 @@ private fun TableRef.function(): Series<Char> {
  */
 fun fromItem(ref: TableRef, resolve: (String) -> Cursor): Join<Cursor, QueryPlan> {
     val qualifier = (ref.alias ?: ref.name).asString()
+    // `(SELECT …) x`: the subquery's rows, qualified by the alias; `(VALUES …) v(n, c)`: constant rows under the given names
+    ref.select?.let { select ->
+        val rows = select.plan(resolve)
+        return (if (ref.alias != null) rows.qualify(qualifier) else rows) j emptySeriesOf<QueryK<Cursor>>()
+    }
+    ref.values?.let { valueRows ->
+        val arity = valueRows.view.firstOrNull()?.size ?: 0
+        val columns = ref.columnAliases?.view?.map { it.asString() } ?: (0 until arity).map { "column${it + 1}" }
+        require(columns.size == arity) { "VALUES in FROM has $arity columns but ${columns.size} names" }
+        val data = valueRows.view.map { row ->
+            require(row.size == arity) { "each VALUES row must have the same number of columns" }
+            columns.indices.associate { i -> columns[i] to constantCell(row[i]) }
+        }.toList()
+        return rowsCursor(columns, data).qualify(qualifier) j emptySeriesOf<QueryK<Cursor>>()
+    }
     val args = ref.args ?: return resolve(ref.name.asString()).qualify(qualifier) j emptySeriesOf<QueryK<Cursor>>()
     val function = ref.function()
     if (function.equalsIgnoreCase(UNNEST)) {
@@ -455,6 +607,12 @@ fun constant(e: Expr): Any? = when (e) {
 
 fun constantText(e: Expr): String? = constant(e)?.let { scalarText(it) }
 
+/** A VALUES cell: a literal (NULL included) or a cast of one; the value may be null. */
+private fun constantCell(e: Expr): Any? {
+    require(e is LitExpr || e is Cast && e.expr is LitExpr) { "VALUES in FROM takes constant rows" }
+    return constant(e)
+}
+
 /** The AND-separated conjuncts of [e]. */
 fun conjuncts(e: Expr?): List<Expr> = when {
     e == null -> emptyList()
@@ -482,15 +640,16 @@ fun Expr.forEachReference(f: (Series<Char>) -> Unit) {
 fun displayName(item: Column): String = item.alias?.asString() ?: when (val e = item.expr) {
     is ColumnRef -> e.id.name.let { n -> n.slice(n.lastDot() + 1, n.size).asString() }
     is Call -> if (e.name == SqlParser.CASE_WHEN) SqlParser.CASE else e.name
-    is Subselect -> if (e.array) "array" else e.select.columns.view.singleOrNull()?.let(::displayName) ?: "?column?"
+    is Subselect -> if (e.exists) "exists" else if (e.array) "array" else e.select.columns.view.singleOrNull()?.let(::displayName) ?: "?column?"
     else -> "?column?"
 }
 
 /**
  * An ORDER BY item: a 1-based select ordinal, a select alias, a select expression, or a column. Any other
- * expression (`ORDER BY embedding <=> '[1,0,0]'`) becomes a hidden derived column through [derive].
+ * expression (`ORDER BY embedding <=> '[1,0,0]'`) becomes a hidden derived column through [derive]. [sourceStart]
+ * is where each select item's sources begin, since `t.*` is one item and several source columns.
  */
-fun orderSource(expr: Expr, items: Series<Column>, sources: List<Twin<String>>, derive: (Expr) -> String): String {
+fun orderSource(expr: Expr, items: Series<Column>, sources: List<Twin<String>>, sourceStart: IntArray, derive: (Expr) -> String): String {
     val lit = (expr as? LitExpr)?.lit
     if (lit is NumericLiteral) {
         val k = lit.value.toInt()
@@ -500,7 +659,7 @@ fun orderSource(expr: Expr, items: Series<Column>, sources: List<Twin<String>>, 
     val text = expr.render()
     for (i in 0 until items.size) {
         val item = items[i]
-        if (item.alias?.name?.matches(text) == true || item.expr.render() == text) return sources[i].a
+        if (item.alias?.name?.matches(text) == true || item.expr.render() == text) return sources[sourceStart[i]].a
     }
     return if (expr is ColumnRef) expr.id.asString() else derive(expr)
 }

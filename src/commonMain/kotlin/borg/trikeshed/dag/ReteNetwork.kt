@@ -277,18 +277,15 @@ class ReteNetwork(
         fields: Map<String, Any?>,
         versionCid: borg.trikeshed.job.ContentId,
     ) {
-        // Find old fact for invalidation
+        // The working memory refuses a fact that is not there before a counter, the agenda or the refraction is touched.
         val oldFacts = workingMemory.facts(factId)
-        if (oldFacts.isNotEmpty()) {
-            val oldFact = oldFacts.first()
+        val oldFact = if (oldFacts.isNotEmpty()) oldFacts.first() else null
+        val fact = workingMemory.modify(factId, fields, versionCid)
+        if (oldFact != null) {
             agenda.removeBySupport(oldFact.versionCid)
             refraction.invalidateBySupport(oldFact.versionCid)
-            countInterests(factId.a, oldFact.fields, fields)
-        } else {
-            countInterests(factId.a, null, fields)
         }
-
-        val fact = workingMemory.modify(factId, fields, versionCid)
+        countInterests(factId.a, oldFact?.fields, fields)
         alphaMemory.accept(fact)
         betaMemory.acceptLeft(fact)
         betaMemory.acceptRight(fact)
@@ -353,7 +350,8 @@ class ReteNetwork(
         try {
             for (sig in signal) {
                 while (true) {
-                    val activation = agenda.popNext() ?: break
+                    // The writers add to and remove from the agenda under writeLock, and it is a plain map: pop under it too.
+                    val activation = writeLock.withLock { agenda.popNext() } ?: break
                     val jobId = borg.trikeshed.job.JobId.of(activation.bindings["jobId"] ?: continue)
                     val expectedRevision = activation.sequence
                     val ik = "rete-${activation.activationId}-$expectedRevision"

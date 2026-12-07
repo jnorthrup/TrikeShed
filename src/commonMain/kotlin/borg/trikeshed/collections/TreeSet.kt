@@ -100,13 +100,8 @@ class TreeSet<E : Comparable<E>> : NavigableSet<E> {
             element > node.element -> node.right = delete(node.right, element)
             else -> {
                 if (node.left == null || node.right == null) {
-                    val temp = node.left ?: node.right
-                    if (temp == null) {
-                        return null
-                    } else {
-                        size--
-                        return temp
-                    }
+                    size--
+                    return node.left ?: node.right
                 } else {
                     val temp = minValueNode(node.right!!)
                     node.element = temp.element
@@ -324,15 +319,9 @@ class TreeSet<E : Comparable<E>> : NavigableSet<E> {
 
     override fun retainAll(elements: Collection<E>): Boolean {
         val elementsSet = elements.toSet()
-        val iterator = iterator()
-        var changed = false
-        while (iterator.hasNext()) {
-            if (iterator.next() !in elementsSet) {
-                iterator.remove()
-                changed = true
-            }
-        }
-        return changed
+        val dropped = toList().filter { it !in elementsSet }
+        for (element in dropped) remove(element)
+        return dropped.isNotEmpty()
     }
 
     override fun removeAll(elements: Collection<E>): Boolean {

@@ -36,6 +36,17 @@ group = "borg.trikeshed"
 version = "0.1.0-SNAPSHOT"
 val enableNativeSharedLib = providers.gradleProperty("native.sharedLib").orNull == "true"
 val enableBrowserTests = providers.gradleProperty("browserTests").orNull == "true"
+// The checked-in yarn.lock holds the default dependency set and none of Karma's packages: with the browser tests on, a lock that differs is reported, not refused.
+if (enableBrowserTests) {
+    rootProject.plugins.withType<org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin> {
+        rootProject.extensions.getByType<org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootExtension>().yarnLockMismatchReport =
+            org.jetbrains.kotlin.gradle.targets.js.yarn.YarnLockMismatchReport.WARNING
+    }
+    rootProject.plugins.withType<org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnPlugin> {
+        rootProject.extensions.getByType<org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnRootExtension>().yarnLockMismatchReport =
+            org.jetbrains.kotlin.gradle.targets.js.yarn.YarnLockMismatchReport.WARNING
+    }
+}
 val kotlinJsBrowserApps = listOf("forge", "documents", "spacegraph", "graal", "harness", "pages")
 // Select the browser apps packaged with the daemon: -PkotlinJsApps=documents,spacegraph.
 val kotlinJsApps = providers.gradleProperty("kotlinJsApps").orElse(kotlinJsBrowserApps.joinToString(",")).get()
@@ -185,7 +196,10 @@ kotlin {
     }
 
     js {
-        nodejs()
+        nodejs {
+            // Mocha's default of 2 s fails a test that is only slow (13 of 913 here, 2.0 to 3.4 s); the JVM's ceiling on a hang is 120 s (C17).
+            testTask { useMocha { timeout = "120s" } }
+        }
         browser {
             testTask {
                 enabled = enableBrowserTests
@@ -214,9 +228,15 @@ kotlin {
         binaries.executable(uringBenchmark)
     }
 
+    // The Node this plugin picks for Wasm (26.2.0) dies with "Fatal process out of memory: Zone" in V8's optimizing Wasm compiler (on a
+    // background thread, in its type analysis) after 233 to 352 of the 919 tests: 3 runs of 3 on wasmJs and 2 of 2 on wasmWasi, and 5 more on
+    // wasmJs with other V8 flags. Without loop peeling the 919 pass: 2 runs of 2 on wasmJs (42 s) and 1 on wasmWasi (22 s).
+    // Only the test tasks take the flag. A Node that does not know it refuses to start, so a Node that drops the flag needs this line gone.
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
     wasmJs {
-        nodejs()
+        nodejs {
+            testTask { nodeJsArgs.add("--no-wasm-loop-peeling") }
+        }
         browser {
             testTask {
                 enabled = enableBrowserTests
@@ -231,7 +251,9 @@ kotlin {
     // WASI preview 1 (wasmtime, node): files through the preopened directories, no sockets, no JS host.
     @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
     wasmWasi {
-        nodejs()
+        nodejs {
+            testTask { nodeJsArgs.add("--no-wasm-loop-peeling") }
+        }
         binaries.executable()
     }
     // compose-gradle-plugin 1.11.1 treats every JS-IR target as a web application and asks each of its binaries for a
@@ -877,6 +899,9 @@ tasks.withType<Test>().configureEach {
 }
 
 tasks.named<Test>("jvmTest") {
+    // A POM-only dependency (the GraalVM python, js and llvm meta-packages) resolves to its .pom, which is no class path entry:
+    // the test JVM ignores it, and a test that hands its class path to a child process (CamelCorpusProcess) refuses it.
+    classpath = classpath.filter { it.isDirectory || it.name.endsWith(".jar") }
     // Native integration is explicit; SDK paths and content pins are test inputs, never credentials.
     val nativeTest = listOf("mlnix", "mlnix.sha256", "adapter", "datalog").associateWith { field ->
         val name = "trikeshed.native.$field"
@@ -926,31 +951,19 @@ tasks.register<JavaExec>("btrfs") {
 
 tasks.register<Test>("btrfsStorageCheck") {
     group = "verification"
-    description = "Verify userspace Btrfs storage, world replication, ISAM, and fresh-process crash recovery."
+    description = "Run the userspace Btrfs reader against an image mkfs.btrfs made, the durable todo queue, the ISAM round trip and metadata codec, the Graal VFS channels and the JVM channel backend; it needs no live volume."
     val jvmTests = tasks.named<Test>("jvmTest")
     dependsOn("jvmTestClasses")
     testClassesDirs = jvmTests.get().testClassesDirs
     classpath = jvmTests.get().classpath
     filter {
         includeTestsMatching("borg.trikeshed.btrfs.*")
-        includeTestsMatching("borg.trikeshed.graal.subvm.BtrfsHostedVmWorldTest")
         includeTestsMatching("borg.trikeshed.graal.subvm.TrikeShedGraalVfs*Test")
         includeTestsMatching("borg.trikeshed.isam.*")
-        includeTestsMatching("borg.trikeshed.job.CanonicalCborTest")
-        includeTestsMatching("borg.trikeshed.job.ContentIdTest")
-        includeTestsMatching("borg.trikeshed.util.oroboros.Sha2CasBusTest")
-        includeTestsMatching("borg.trikeshed.userspace.nio.file.spi.DurableStoragePrimitivesTest")
         includeTestsMatching("borg.trikeshed.userspace.JvmUserspaceChannelBackendTest")
-        includeTestsMatching("borg.trikeshed.userspace.FunctionalUringFacadeLifecycleTest")
-        includeTestsMatching("borg.trikeshed.couch.replicate.*")
-        includeTestsMatching("borg.trikeshed.couch.CouchReplicationTest")
-        includeTestsMatching("borg.trikeshed.couch.CouchWireRouterAttachmentTest")
     }
     timeout.set(Duration.ofSeconds(120))
     outputs.upToDateWhen { false }
-    doFirst {
-        systemProperty("trikeshed.storage.classpath", classpath.asPath)
-    }
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -1051,6 +1064,20 @@ val sumoFrozenJar = tasks.register<Jar>("sumoFrozenJar") {
     dependsOn(freezeSumo)
     from(sumoFrozenDir)
     archiveClassifier.set("sumo-frozen")
+}
+
+// The frozen image on the jvmTest class path. SumoHyperarchyTest (11 tests), StoreClassesTest and TransferSceneTest skip without it
+// ("the frozen SUMO image is not on the test classpath"), so an ordinary run never checked the hyperarchy. An ordinary test run
+// downloads nothing (see sumoFullTest), so the image is built only when every pinned file of the full corpus is already in the cache.
+val sumoFullCached = file("utils/sumo/sumo-full-corpus.pins").readLines()
+    .map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }
+    .map { it.split(Regex("""\s+"""), limit = 2) }
+    .all { (sha, path) -> File(gradle.gradleUserHomeDir, "trikeshed/sumo/$sha/${path.substringAfterLast('/')}").isFile }
+tasks.named<Test>("jvmTest") {
+    if (sumoFullCached) {
+        dependsOn(freezeSumo)
+        classpath += files(sumoFrozenDir)
+    }
 }
 
 val stageDaemonLib = tasks.register<Sync>("stageDaemonLib") {

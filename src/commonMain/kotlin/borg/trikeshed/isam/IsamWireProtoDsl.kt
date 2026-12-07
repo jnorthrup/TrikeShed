@@ -28,21 +28,21 @@ import kotlinx.serialization.Serializable
 // ---------------------------------------------------------------------------
 
 data class WireProtoSpec(
-    val phaseBits: Int = 4,
+    val phaseBits: Int = 8,
     val opcodeBits: Int = 8,
-    val methodIdxBits: Int = 4,
-    val addrBits: Int = 8,
-    val seqBits: Int = 8,
-    val nanoBits: Int = 8,
-    val hashBits: Int = 4,
-    val templateBits: Int = 4,
+    val methodIdxBits: Int = 16,
+    val addrBits: Int = 32,
+    val seqBits: Int = 32,
+    val nanoBits: Int = 64,
+    val hashBits: Int = 16,
+    val templateBits: Int = 16,
 ) {
     val totalBits: Int = phaseBits + opcodeBits + methodIdxBits + addrBits + seqBits + nanoBits + hashBits + templateBits
-    val totalBytes: Int = totalBits / 8
+    val totalBytes: Int = (totalBits + 7) / 8
 }
 
-// Standard 24-byte LE format
-val STANDARD_WIRE_PROTO = WireProtoSpec(phaseBits = 4, opcodeBits = 8, methodIdxBits = 4, addrBits = 8, seqBits = 8, nanoBits = 8, hashBits = 4, templateBits = 4)
+// The standard 24-byte record: the fields of `cursor.FieldSynapse`'s documented layout at its widths (u8, u8, u16, i32, i32, i64, u16, u16), in this DSL's order (phase, then opcode)
+val STANDARD_WIRE_PROTO = WireProtoSpec(phaseBits = 8, opcodeBits = 8, methodIdxBits = 16, addrBits = 32, seqBits = 32, nanoBits = 64, hashBits = 16, templateBits = 16)
 
 // ---------------------------------------------------------------------------
 // FieldSynapse — encode/decode

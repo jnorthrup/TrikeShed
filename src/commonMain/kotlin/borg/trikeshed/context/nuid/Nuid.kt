@@ -209,7 +209,8 @@ sealed class Nonce(val bytes: ByteArray) {
             val out = ByteArray(32)
             for (i in 0 until 8) out[i] = (h1 ushr (i * 4)).toByte()
             for (i in 0 until 8) out[8 + i] = (h2 ushr (i * 4)).toByte()
-            for (i in 16 until 32) out[i] = (bytes[i % bytes.size].toInt() xor h1 xor h2).toByte()
+            // an empty key has no byte to fold in: its hash alone fills the tail, so the nonce is still 32 bytes
+            for (i in 16 until 32) out[i] = ((if (bytes.isEmpty()) 0 else bytes[i % bytes.size].toInt()) xor h1 xor h2).toByte()
             return out
         }
     }

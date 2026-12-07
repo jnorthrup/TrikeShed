@@ -32,7 +32,10 @@ class IoMementoCodecTest {
         for ((memento, values) in samples) for (value in values) {
             val bytes = memento.createEncoder(1)(value)
             assertEquals(memento.networkSize, bytes.size, "$memento width of $value")
-            assertEquals(value, memento.createDecoder(bytes.size)(bytes), "$memento $value")
+            val decoded = memento.createDecoder(bytes.size)(bytes)
+            // Kotlin/JS keeps a Float as a Double and does not round a Float constant: Float.MIN_VALUE is 1.4e-45 there, not the float of bits 1, so floats meet by their bits.
+            if (value is Float && decoded is Float) assertEquals(value.toRawBits(), decoded.toRawBits(), "$memento $value")
+            else assertEquals(value, decoded, "$memento $value")
         }
     }
 

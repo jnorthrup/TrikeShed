@@ -222,7 +222,7 @@ data object LandscapeNavigation {
     fun formEscape(s: String): String {
         val out = StringBuilder()
         for (b in s.encodeToByteArray()) {
-            val c = b.toInt()
+            val c = b.toInt() and 0xFF
             if (c in 'A'.code..'Z'.code || c in 'a'.code..'z'.code || c in '0'.code..'9'.code ||
                 c == '_'.code || c == '.'.code || c == '~'.code || c == '-'.code
             ) out.append(c.toChar())
@@ -243,7 +243,12 @@ data object LandscapeNavigation {
                     bytes += ((s[i + 1].digitToInt(16) shl 4) or s[i + 2].digitToInt(16)).toByte()
                     i += 3
                 }
-                else -> { bytes += c.code.toByte(); i++ }
+                else -> {
+                    // a character the text carries unescaped is its UTF-8 bytes, a surrogate pair together
+                    val n = if (c.isHighSurrogate() && i + 1 < s.length && s[i + 1].isLowSurrogate()) 2 else 1
+                    for (b in s.substring(i, i + n).encodeToByteArray()) bytes += b
+                    i += n
+                }
             }
         }
         return bytes.toByteArray().decodeToString()

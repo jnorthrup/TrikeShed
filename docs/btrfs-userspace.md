@@ -185,13 +185,20 @@ Install `btrfs-progs` to run the native oracle tests. Set
 ./gradlew -PkotlinJsApps= btrfsStorageCheck
 ```
 
-The checks cover native-tool interoperability, large trees, corrupt checksums,
-codec interoperability, metadata reconstruction, generation publication and
-reopen, file operations across migration, cancellation/drain, overwrite refusal
-and FFM callbacks. Missing native tools are reported as unavailable test
+`btrfsStorageCheck` runs the tests that need no volume and no `btrfs-progs`: the
+reader against an image `mkfs.btrfs` made (`BtrfsNativeImageTest`), the durable
+todo queue, the ISAM round trip and metadata codec, the Graal VFS channels and
+the JVM channel backend (25 tests in 7 classes at `2f25f906d`). The tests that
+once covered native-tool interoperability, large trees, corrupt checksums, codec
+interoperability, metadata reconstruction, generation publication and reopen,
+file operations across migration, cancellation/drain, overwrite refusal and FFM
+callbacks were deleted in `75eda0bad`; `BtrfsStoreHarness`,
+`BtrfsIntegrityHarness` and `BtrfsProgsOracle` stand for them and need a live
+volume and `btrfs-progs`. Missing native tools are reported as unavailable test
 prerequisites, not as evidence of native compatibility.
 
-The Linux validation run executed all 189 Btrfs tests successfully, with no
+At `8949dc914`, before those tests were deleted, the Linux validation run
+executed all 189 Btrfs tests successfully, with no
 skips. The broader storage check ran 292 tests and retained one pre-existing
 failure: `TrikeShedGraalVfsTest.graalPythonExplicitUtimeRetainsNanoseconds`.
 Pinned GraalPy 25.3.4.1 discards nanoseconds in its `SetUTimeNode.toFileTime`

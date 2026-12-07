@@ -152,28 +152,40 @@ object LineCas {
     }
 
     /**
-     * Count spine-to-spine overlap by match grade. Returns counts for
-     * LINKED / PARTIAL / CONTENT_ONLY (partial = prev or next alone).
+     * Count spine-to-spine overlap by match grade: how many pairs of lines, one of [a] and one of [b], grade LINKED,
+     * PARTIAL (prev or next alone) and CONTENT_ONLY.
      *
-     * O(n·m) naive; for large docs use [LineCasIndex].
+     * The pairs are counted, not visited. Of the lines of [b] with one content, [StampTally] holds how many carry each
+     * stamp, each previous half and each next half, so a line of [a] meets all of them in three lookups: O(n + m)
+     * however often a line repeats (a closing brace repeats thousands of times), and each spine is read once.
+     * A count that does not fit an Int is an [ArithmeticException], never a wrapped number.
      */
     fun overlapCounts(a: LineSpine, b: LineSpine): OverlapCounts {
         if (a.size == 0 || b.size == 0) return OverlapCounts.ZERO
-        var linked = 0
-        var partial = 0
-        var content = 0
+        val held = HashMap<ContentId, StampTally>()
+        for (j in 0 until b.size) {
+            val nb = b[j]
+            held.getOrPut(nb.contentCid) { StampTally() }.add(nb)
+        }
+        var linked = 0L
+        var partial = 0L
+        var content = 0L
         for (i in 0 until a.size) {
             val na = a[i]
-            for (j in 0 until b.size) {
-                when (matchGrade(na, b[j])) {
-                    MatchGrade.LINKED -> linked++
-                    MatchGrade.PARTIAL_PREV, MatchGrade.PARTIAL_NEXT -> partial++
-                    MatchGrade.CONTENT_ONLY -> content++
-                    null -> Unit
-                }
-            }
+            val t = held[na.contentCid] ?: continue
+            val both = t.byStamp[na.stamp.hex] ?: 0
+            val prev = t.byPrev[na.prevHex] ?: 0
+            val next = t.byNext[na.nextHex] ?: 0
+            linked += both
+            partial += (prev - both) + (next - both)
+            content += t.same - prev - next + both
         }
-        return OverlapCounts(linked, partial, content)
+        return OverlapCounts(linked.asCount(), partial.asCount(), content.asCount())
+    }
+
+    private fun Long.asCount(): Int {
+        if (this > Int.MAX_VALUE) throw ArithmeticException("an overlap of $this pairs does not fit an Int count")
+        return toInt()
     }
 
     /**
@@ -190,6 +202,21 @@ object LineCas {
 
     private fun emptySpine(): LineSpine = 0 j { _: Int ->
         error("empty LineSpine has no elements")
+    }
+}
+
+/** The lines of one content in a spine: how many, and how many carry each stamp, each previous half and each next half. */
+private class StampTally {
+    var same = 0
+    val byStamp = HashMap<String, Int>()
+    val byPrev = HashMap<String, Int>()
+    val byNext = HashMap<String, Int>()
+
+    fun add(node: LineNode) {
+        same++
+        byStamp[node.stamp.hex] = (byStamp[node.stamp.hex] ?: 0) + 1
+        byPrev[node.prevHex] = (byPrev[node.prevHex] ?: 0) + 1
+        byNext[node.nextHex] = (byNext[node.nextHex] ?: 0) + 1
     }
 }
 
@@ -325,6 +352,9 @@ class LineCasIndex {
     /** Ingest a pre-built spine; returns spineCid. */
     fun ingestSpine(spine: LineSpine): ContentId {
         val doc = LineCas.spineCid(spine)
+        // A document the index already holds is not new lines: its postings went in when it first arrived, and a second
+        // ingest would count every line twice (categorical idempotency; MemoryStore.put guards the same at its call site).
+        if (doc.hex in docs) return doc
         docs[doc.hex] = spine
         for (i in 0 until spine.size) {
             val n = spine[i]

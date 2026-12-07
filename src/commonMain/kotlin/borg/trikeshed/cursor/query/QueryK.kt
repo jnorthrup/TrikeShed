@@ -52,7 +52,7 @@ sealed class QueryK<out R> : OpK<R>() {
      * planner binds a correlated row's cells first); the one cell of its one column (NULL for no row, pg's 21000
      * for more) or, with [array], the column's values as one array cell. Every row's value is computed once.
      */
-    class Subquery(val name: String, val array: Boolean, val rows: (RowVec) -> Cursor) : QueryK<Cursor>()
+    class Subquery(val name: String, val array: Boolean, val rows: (RowVec) -> Cursor, val exists: Boolean = false) : QueryK<Cursor>()
 
     /** `UNION ALL`: the input's rows then each of [arms]', which must answer the same column count. */
     class Combine(val arms: Series<Cursor>) : QueryK<Cursor>()
@@ -125,8 +125,8 @@ val QueryK<*>.stageName: String
 
 enum class Reduce { COUNT, SUM, MIN, MAX, AVG }
 
-/** [reducer] over [column] (null: every row, `COUNT(*)`), answered as column [name]. */
-data class Reduction(val reducer: Reduce, val column: String?, val name: String)
+/** [reducer] over [column] (null: every row, `COUNT(*)`), answered as column [name]; [distinct] reduces the column's distinct values. */
+data class Reduction(val reducer: Reduce, val column: String?, val name: String, val distinct: Boolean = false)
 
 typealias QueryPlan = Series<QueryK<Cursor>>
 

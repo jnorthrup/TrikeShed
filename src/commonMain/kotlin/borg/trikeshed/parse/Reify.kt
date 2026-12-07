@@ -126,12 +126,12 @@ private fun conform(src: CharSequence) {
     fun string() {
         expect('"')
         while (true) {
-            val char = peek() ?: error("Unterminated JSON string at offset $offset")
+            val char = peek() ?: throw IllegalArgumentException("Unterminated JSON string at offset $offset")
             offset++
             when {
                 char == '"' -> return
                 char == '\\' -> {
-                    val escape = peek() ?: error("Unterminated JSON escape at offset $offset")
+                    val escape = peek() ?: throw IllegalArgumentException("Unterminated JSON escape at offset $offset")
                     offset++
                     if (escape == 'u') repeat(4) {
                         val hex = peek()
@@ -139,7 +139,7 @@ private fun conform(src: CharSequence) {
                         offset++
                     } else require(escape in "\"\\/bfnrt") { "Invalid JSON escape at offset ${offset - 1}" }
                 }
-                char.code < 0x20 -> error("Unescaped JSON control character at offset ${offset - 1}")
+                char.code < 0x20 -> throw IllegalArgumentException("Unescaped JSON control character at offset ${offset - 1}")
             }
         }
     }
@@ -168,7 +168,7 @@ private fun conform(src: CharSequence) {
             '"' -> string()
             't', 'f', 'n' -> for (char in when (peek()) { 't' -> "true"; 'f' -> "false"; else -> "null" }) expect(char)
             '-', in '0'..'9' -> number()
-            else -> error("Expected JSON value at offset $offset")
+            else -> throw IllegalArgumentException("Expected JSON value at offset $offset")
         }
     }
     value(0); whitespace()

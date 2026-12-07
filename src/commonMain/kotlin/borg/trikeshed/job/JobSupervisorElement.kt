@@ -13,6 +13,7 @@ import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.launch
 import kotlin.coroutines.CoroutineContext
+import borg.trikeshed.isam.synchronizedLock
 import borg.trikeshed.lib.isEmpty
 
 /**
@@ -72,6 +73,10 @@ class JobSupervisorElement private constructor(
     private val receipts = mutableMapOf<String, ContentId>()
     private val factLog = mutableMapOf<JobId, MutableList<String>>()
 
+    /** The four maps above are written by the reactor and read from any thread (the Rete consumer, `lcnc`): every access holds this lock, none suspends inside it, and only the replay in `init`, which runs before a coroutine starts, goes without. */
+    private val mapsLock = Any()
+    private inline fun <R> maps(block: () -> R): R = synchronizedLock(mapsLock, block)
+
     val rootJob: Job get() = _rootJob
 
     val commandCapacity: Int get() = capacity
@@ -110,7 +115,7 @@ class JobSupervisorElement private constructor(
         reteProducerJob = parentScope.launch(coroutineContext) { reteNetwork.run(_commands) }
         reteConsumerJob = parentScope.launch(coroutineContext) {
             for (fact in _facts) {
-                val snap = snapshots[fact.jobId] ?: continue
+                val snap = maps { snapshots[fact.jobId] } ?: continue
                 val factId = borg.trikeshed.dag.FactId("job-board", fact.jobId.value)
                 val fields = mapOf(
                     "jobId" to snap.jobId.value,
@@ -192,9 +197,11 @@ class JobSupervisorElement private constructor(
             result.snapshot?.let {
                 val snapshotCid = retain(CanonicalCbor.encode(it))
                 it.stateCid?.let { stateCid -> casStore.verifyState(stateCid) }
-                snapshots[it.jobId] = it
-                snapshotCids[it.jobId] = snapshotCid
-                receipts[cmd.idempotencyKey] = snapshotCid
+                maps {
+                    snapshots[it.jobId] = it
+                    snapshotCids[it.jobId] = snapshotCid
+                    receipts[cmd.idempotencyKey] = snapshotCid
+                }
             }
             committedSequence++
             // Receiving Accepted is a visibility boundary, not merely a signal
@@ -202,7 +209,7 @@ class JobSupervisorElement private constructor(
             result.event?.let { _committed.send(it) }
             result.fact?.let {
                 _facts.send(it)
-                factLog.getOrPut(cmd.jobId) { mutableListOf() }.add(canonicalBytes.decodeToString())
+                maps { factLog.getOrPut(cmd.jobId) { mutableListOf() }.add(canonicalBytes.decodeToString()) }
             }
         } else {
             result.event?.let { _committed.send(it) }
@@ -274,15 +281,16 @@ class JobSupervisorElement private constructor(
         _rootJob.cancel()
     }
 
-    fun snapshot(jobId: JobId): JobSnapshot? = snapshots[jobId]
+    fun snapshot(jobId: JobId): JobSnapshot? = maps { snapshots[jobId] }
     /** Original accepted snapshot for a command, restored from the authoritative log on open. */
-    fun receipt(idempotencyKey: String): ContentId? = receipts[idempotencyKey]
-    fun snapshots(): List<JobSnapshot> = snapshots.values.toList()
+    fun receipt(idempotencyKey: String): ContentId? = maps { receipts[idempotencyKey] }
+    fun snapshots(): List<JobSnapshot> = maps { snapshots.values.toList() }
 
-    fun snapshot(jobId: String): JobSnapshot? = snapshots[JobId.of(jobId)]
-    fun snapshotCid(jobId: String): ContentId? = snapshotCids[JobId.of(jobId)]
+    fun snapshot(jobId: String): JobSnapshot? = maps { snapshots[JobId.of(jobId)] }
+    fun snapshotCid(jobId: String): ContentId? = maps { snapshotCids[JobId.of(jobId)] }
 
-    fun facts(jobId: String): List<String> = factLog[JobId.of(jobId)] ?: emptyList()
+    /** The facts of a job so far, as a copy: the reactor goes on appending to the list it keeps. */
+    fun facts(jobId: String): List<String> = maps { factLog[JobId.of(jobId)]?.toList() } ?: emptyList()
 
     fun setWipLimit(limit: Int) { }
     fun setInstrumentation(inst: Instrumentation) { }

@@ -70,16 +70,19 @@ fun Cursor.subquery(stage: QueryK.Subquery): Cursor {
     val cells: Array<Any?> by lazy {
         Array(size) { r ->
             val result = stage.rows(this[r])
-            if (result.size > 0) require(result[0].size == 1) { "subquery must return only one column" }
-            if (stage.array) Array<Any?>(result.size) { i -> result[i].values[0] }
-            else when (result.size) {
-                0 -> null
-                1 -> result[0].values[0]
-                else -> error("more than one row returned by a subquery used as an expression")
+            if (stage.exists) result.size > 0
+            else {
+                if (result.size > 0) require(result[0].size == 1) { "subquery must return only one column" }
+                if (stage.array) Array<Any?>(result.size) { i -> result[i].values[0] }
+                else when (result.size) {
+                    0 -> null
+                    1 -> result[0].values[0]
+                    else -> error("more than one row returned by a subquery used as an expression")
+                }
             }
         }
     }
-    val meta: `ColumnMeta↻` = { ColumnMeta(stage.name, if (stage.array) IOMemento.IoArray else mementoOf(cells.firstOrNull { it != null })) }
+    val meta: `ColumnMeta↻` = { ColumnMeta(stage.name, if (stage.exists) IOMemento.IoBoolean else if (stage.array) IOMemento.IoArray else mementoOf(cells.firstOrNull { it != null })) }
     val metas = this[0].metas
     val width = metas.size
     val widened: Series<`ColumnMeta↻`> = width + 1 j { c: Int -> if (c < width) metas[c] else meta }
@@ -199,7 +202,7 @@ fun Cursor.aggregate(stage: QueryK.Aggregate): Cursor {
     val exemplar = this[0].metas
     val results = Array(groups.size) { g ->
         val rows = groups[g]
-        Array(reductions.size) { i -> reduce(reductions[i].reducer, columns[i], rows) }
+        Array(reductions.size) { i -> reduce(reductions[i].reducer, columns[i], rows, reductions[i].distinct) }
     }
     val metas = Array(axis.size + reductions.size) { c ->
         if (c < axis.size) exemplar[axis[c]]()
@@ -218,11 +221,16 @@ fun Cursor.aggregate(stage: QueryK.Aggregate): Cursor {
     }
 }
 
-fun Cursor.reduce(reducer: Reduce, column: Int, rows: IntArray): Any? {
+fun Cursor.reduce(reducer: Reduce, column: Int, rows: IntArray, distinct: Boolean = false): Any? {
     if (reducer == Reduce.COUNT) {
         if (column < 0) return rows.size.toLong()
         var n = 0L
-        for (r in rows) if (this[r].values[column] != null) n++
+        val seen = if (distinct) ArrayList<Any>() else null
+        for (r in rows) {
+            val value = this[r].values[column] ?: continue
+            if (seen != null) { if (seen.any { compareCells(it, value) == 0 }) continue; seen += value }
+            n++
+        }
         return n
     }
     var count = 0L
@@ -230,8 +238,10 @@ fun Cursor.reduce(reducer: Reduce, column: Int, rows: IntArray): Any? {
     var fraction = 0.0
     var exact = true
     var best: Any? = null
+    val seen = if (distinct) ArrayList<Any>() else null
     for (r in rows) {
         val value = this[r].values[column] ?: continue
+        if (seen != null) { if (seen.any { compareCells(it, value) == 0 }) continue; seen += value }
         count++
         when (reducer) {
             Reduce.SUM, Reduce.AVG -> {
@@ -324,7 +334,7 @@ fun Cursor.valueAt(row: Int, column: Int, element: Int): Any? {
 fun mementoOf(value: Any?): TypeMemento = when (value) {
     null -> IOMemento.IoNothing
     is Boolean -> IOMemento.IoBoolean
-    is Int, is Short, is Byte -> IOMemento.IoInt
+    is Int, is Short, is Byte -> if (cutByInt(value)) IOMemento.IoDouble else IOMemento.IoInt
     is Long -> IOMemento.IoLong
     is Float -> IOMemento.IoFloat
     is Double -> IOMemento.IoDouble

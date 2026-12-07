@@ -5,11 +5,9 @@ import borg.trikeshed.lib.Join
 import borg.trikeshed.lib.Series
 import borg.trikeshed.lib.j
 import borg.trikeshed.lib.iterator
-import borg.trikeshed.lib.size
-import borg.trikeshed.lib.filter
-import borg.trikeshed.lib.view
 import borg.trikeshed.lib.α
 import borg.trikeshed.lib.toList
+import borg.trikeshed.lib.toSeries
 import borg.trikeshed.lib.s_
 import borg.trikeshed.lib.plus
 import borg.trikeshed.lib.emptySeriesOf
@@ -26,6 +24,10 @@ class JobDependencyProduction : ReteProduction {
     companion object {
         const val START_RULE = "start-job"
         const val BLOCK_RULE = "block-job"
+
+        /** The ids of the two rule versions: digests of constants, taken once and not for every activation of every op. */
+        private val START_VERSION = borg.trikeshed.job.ContentId.of("rule-start-v1".encodeToByteArray())
+        private val BLOCK_VERSION = borg.trikeshed.job.ContentId.of("rule-block-v1".encodeToByteArray())
     }
 
     override val ruleId: String = "job-dependency"
@@ -35,7 +37,6 @@ class JobDependencyProduction : ReteProduction {
 
     override fun evaluate(net: ReteNetwork, partitionId: String, fire: (Activation) -> Unit) {
         val jobs = net.workingMemory.query(BlackboardContext(partitionId), "lifecycle" j "submitted")
-        val tokens = net.betaMemory.tokens().filter { it.a.factId.a == partitionId }
 
         for (jobFact in jobs) {
             @Suppress("UNUSED_VARIABLE")
@@ -48,18 +49,19 @@ class JobDependencyProduction : ReteProduction {
                 continue
             }
 
-            val jobTokens = tokens.filter { it.a.factId.a == jobFact.factId.a && it.a.factId.b == jobFact.factId.b }
-            if (jobTokens.size < deps.size) continue // Wait until all dependencies are available in tokens
+            // A dependency is the job fact of that id on the same board: the supervisor asserts a job as FactId(board, jobId).
+            // Its `dependencies` list names them; no fact holds a `dependsOn` for a beta memory to join.
+            val found = ArrayList<ReteStoredFact>(deps.size)
+            for (dep in deps) for (fact in net.workingMemory.facts(FactId(partitionId, dep))) found += fact
 
-            val anyFailed = jobTokens.view.firstOrNull { it.b.fields["lifecycle"] == "failed" }
+            val anyFailed = found.firstOrNull { it.fields["lifecycle"] == "failed" }
             if (anyFailed != null) {
-                fire(block(jobFact, s_[anyFailed.b]))
+                fire(block(jobFact, s_[anyFailed]))
                 continue
             }
 
-            val allClosed = jobTokens.view.all { it.b.fields["lifecycle"] == "closed" }
-            if (allClosed && jobTokens.size == deps.size) {
-                fire(start(jobFact, jobTokens.α { it.b }))
+            if (found.size == deps.size && found.all { it.fields["lifecycle"] == "closed" }) {
+                fire(start(jobFact, found.toSeries()))
             }
         }
     }
@@ -67,7 +69,7 @@ class JobDependencyProduction : ReteProduction {
     private fun start(jobFact: ReteStoredFact, supportFacts: Series<ReteStoredFact>): Activation = Activation(
         activationId = "start-${jobFact.factId.b}",
         ruleId = START_RULE,
-        ruleVersionCid = borg.trikeshed.job.ContentId.of("rule-start-v1".encodeToByteArray()),
+        ruleVersionCid = START_VERSION,
         salience = 100,
         sequence = (jobFact.fields["revision"] as? Long) ?: 0L,
         supportCids = (s_[jobFact.versionCid] + supportFacts.α { it.versionCid }).toList(),
@@ -77,7 +79,7 @@ class JobDependencyProduction : ReteProduction {
     private fun block(jobFact: ReteStoredFact, supportFacts: Series<ReteStoredFact>): Activation = Activation(
         activationId = "block-${jobFact.factId.b}",
         ruleId = BLOCK_RULE,
-        ruleVersionCid = borg.trikeshed.job.ContentId.of("rule-block-v1".encodeToByteArray()),
+        ruleVersionCid = BLOCK_VERSION,
         salience = 100,
         sequence = (jobFact.fields["revision"] as? Long) ?: 0L,
         supportCids = (s_[jobFact.versionCid] + supportFacts.α { it.versionCid }).toList(),

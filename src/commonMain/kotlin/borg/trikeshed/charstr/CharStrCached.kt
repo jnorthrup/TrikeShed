@@ -204,9 +204,9 @@ class CharStrCached(
         TextK.SizeK.UTF16Units -> witness.length
         TextK.SizeK.Graphemes  -> computeGraphemes()
         TextK.HashK.XXH3       -> xxh3()
-        TextK.HashK.FNV1a      -> computeHash(op as TextK.HashK)
-        TextK.HashK.SipHash13  -> computeHash(op as TextK.HashK)
-        TextK.HashK.CRC32C     -> computeHash(op as TextK.HashK)
+        TextK.HashK.FNV1a      -> computeHash(op as TextK.HashK, witness)
+        TextK.HashK.SipHash13  -> computeHash(op as TextK.HashK, witness)
+        TextK.HashK.CRC32C     -> computeHash(op as TextK.HashK, witness)
         is TextK.NormK         -> warmCache.getOrPut(op) { computeNorm(op) }
         TextK.CaseFold         -> warmCache.getOrPut(op) { computeCaseFold() }
         is TextK.RopeK         -> warmCache.getOrPut(op) { computeRope(op) }
@@ -254,8 +254,9 @@ class CharStrCached(
         if (other !is CharStrCached) return false
         // Fast path: hash compare
         if (xxh3() != other.xxh3()) return false
-        // Slow path: NFC-normalized content compare
-        return normalizedContent() == other.normalizedContent()
+        // Slow path: NFC-normalized content compare, character by character: `==` of two CharSequences is
+        // reference equality for any that is not a String (a StringBuilder, a view over a Series of Char)
+        return sameChars(normalizedContent(), other.normalizedContent())
     }
 
     override fun hashCode(): Int = xxh3().toInt()
@@ -270,6 +271,15 @@ class CharStrCached(
 
 // ── Platform-hookable compute functions ─────────────────────────
 // These are expect/actual candidates for KMP. Stubs for now.
+
+/** The same characters in the same order: `==` of two CharSequences is reference equality for any that is not a String. */
+internal fun sameChars(a: CharSequence, b: CharSequence): Boolean {
+    if (a === b) return true
+    val n = a.length
+    if (n != b.length) return false
+    for (i in 0 until n) if (a[i] != b[i]) return false
+    return true
+}
 
 internal fun computeSizeBytes(seq: CharSequence): Int =
     seq.toString().encodeToByteArray().size
@@ -292,21 +302,33 @@ internal fun computeGraphemes(): Int {
     return -1
 }
 
-internal fun computeXXH3(seq: CharSequence): Long {
-    // XXH3 stub — proper impl is a platform expect/actual.
-    // Uses FNV1a-64 as interim stand-in.
-    var hash = -3750763034362895579L // FNV offset basis
-    val bytes = seq.toString().encodeToByteArray()
-    for (byte in bytes) {
-        hash = hash xor byte.toLong()
-        hash *= 1099511628211L // FNV prime
-    }
+internal fun computeXXH3(seq: CharSequence): Long = Xxh3.hash64(seq.toString().encodeToByteArray())
+
+internal fun computeHash(op: TextK.HashK, seq: CharSequence): Long = when (op) {
+    TextK.HashK.XXH3 -> computeXXH3(seq)
+    TextK.HashK.FNV1a -> computeFnv1a(seq)
+    TextK.HashK.CRC32C -> computeCrc32c(seq)
+    TextK.HashK.SipHash13 -> 0L // its key is named nowhere: C121
+}
+
+/** FNV-1a 64 of the UTF-8 bytes: each byte xored in as the unsigned value it is, then the prime. */
+internal fun computeFnv1a(seq: CharSequence): Long {
+    var hash = -3750763034362895579L // 0xcbf29ce484222325, the offset basis
+    for (byte in seq.toString().encodeToByteArray()) hash = (hash xor (byte.toLong() and 0xFF)) * 1099511628211L
     return hash
 }
 
-internal fun computeHash(op: TextK.HashK): Long {
-    // Dispatch to the right hash family — platform expect/actual.
-    return 0L
+private val crc32cTable: IntArray = IntArray(256) { index ->
+    var crc = index
+    repeat(8) { crc = if (crc and 1 != 0) (crc ushr 1) xor -2097792136 else crc ushr 1 } // 0x82F63B78, the reflected Castagnoli polynomial
+    crc
+}
+
+/** CRC-32C (Castagnoli) of the UTF-8 bytes, as the unsigned 32-bit value in a Long; its check value for "123456789" is 0xE3069283. */
+internal fun computeCrc32c(seq: CharSequence): Long {
+    var crc = -1
+    for (byte in seq.toString().encodeToByteArray()) crc = crc32cTable[(crc xor byte.toInt()) and 0xFF] xor (crc ushr 8)
+    return (crc.inv()).toLong() and 0xFFFFFFFFL
 }
 
 internal fun CharStrCached.computeNorm(op: TextK.NormK): CharStr {
@@ -405,9 +427,11 @@ internal fun CharStrCached.computeEvidence(op: TextK.EvidenceK): UShort {
 private fun CharStrCached.runEvidenceScan(w: CharSequence) {
     val n = w.length
     val counts = IntArray(CharCategory.entries.size)
+    var linefeeds = 0
     val catTable = CharCategory.CHAR_CAT
     for (i in 0 until n) {
         val code = w[i].code
+        if (code == 10) linefeeds++
         val mask = if (code < 128) catTable[code] else CharCategory.SPECIAL.mask
         // mask = 1 shl ordinal → ordinal = trailingZeroBits(mask)
         val catIdx = mask.toInt().countTrailingZeroBits()
@@ -426,7 +450,7 @@ private fun CharStrCached.runEvidenceScan(w: CharSequence) {
     evidenceCounts[9]  = counts[6].toShort()   // DQUOTE
     evidenceCounts[10] = counts[9].toShort()   // WHITESPACE
     evidenceCounts[11] = counts[8].toShort()   // BACKSLASH
-    evidenceCounts[12] = 0                     // linefeed
+    evidenceCounts[12] = linefeeds.toShort()   // linefeed
     evidenceCounts[13] = n.toShort()
     evidenceCounts[14] = n.toShort()
 }

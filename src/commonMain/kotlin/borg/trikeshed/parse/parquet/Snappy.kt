@@ -49,6 +49,7 @@ object Snappy {
                     p += 4
                 }
             }
+            check(back in 1..o) { "snappy: a copy of offset $back at byte $o" }
             for (k in 0 until n) out[o + k] = out[o - back + k]
             o += n
         }

@@ -31,6 +31,25 @@ class SqlNumberLiteralTest {
     }
 
     @Test
+    fun anExponentIsPartOfTheNumber() {
+        assertEquals(1000.0, literal("SELECT 1e3").value)
+        assertEquals(150.0, literal("SELECT 1.5e2").value)
+        assertEquals(0.01, literal("SELECT 1e-2").value)
+        assertEquals(2000.0, literal("SELECT 2E3").value)
+        assertEquals(1000.0, literal("SELECT 1e+3").value)
+        assertEquals(100.0, literal("SELECT 1.e2").value)
+        assertEquals(5.0, literal("SELECT .5e1").value)
+        assertEquals(null, literal("SELECT 1e3").text)
+    }
+
+    @Test
+    fun anEWithNoDigitsAfterItIsNotAnExponent() {
+        // `1e` stays the integer 1 followed by the alias `e`, as it was
+        val statement = SqlParser.parse("SELECT 1e".toSeries()) ?: error("not a statement")
+        assertEquals(1, ((statement.columns[0].expr as LitExpr).lit as NumericLiteral).value)
+    }
+
+    @Test
     fun anIntegerPastALongIsNotWrapped() {
         val past = literal("SELECT 9223372036854775808")
         assertEquals(9.223372036854775808E18, past.value)

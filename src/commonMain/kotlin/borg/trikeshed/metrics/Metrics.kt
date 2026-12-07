@@ -1,7 +1,9 @@
 package borg.trikeshed.metrics
 
 import kotlin.time.Duration
+import kotlin.time.DurationUnit
 import kotlin.time.TimeSource
+import kotlin.time.toDuration
 
 interface Metric {
     val name: String
@@ -112,8 +114,5 @@ class DefaultTimer(override val name: String, override val tags: Map<String, Str
     }
 
     override fun getCount(): Long = histogram.getCount()
-    override fun getTotalTime(): Duration {
-        val totalSeconds = histogram.getSum()
-        return kotlin.time.Duration.parse("${totalSeconds}s")
-    }
+    override fun getTotalTime(): Duration = histogram.getSum().toDuration(DurationUnit.SECONDS)
 }

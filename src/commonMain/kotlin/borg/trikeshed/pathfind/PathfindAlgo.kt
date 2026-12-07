@@ -71,7 +71,8 @@ internal class PriorityQueue<T>(private val comparator: Comparator<T>) {
 
 /**
  * Runs Dijkstra's algorithm from `start` to `end` on the given graph.
- * @param weightFn function extracting the numeric weight (cost) of an edge.
+ * @param weightFn function extracting the numeric weight (cost) of an edge: not negative, and not NaN. The search refuses (IllegalArgumentException)
+ *   an edge of any other weight when it weighs it; an edge it never reaches is not looked at.
  * @return the shortest path and its cost, or null if no path exists.
  */
 fun <N, E> Graph<N, E>.dijkstra(start: N, end: N, weightFn: (E) -> Double): PathResult<N>? {
@@ -80,7 +81,7 @@ fun <N, E> Graph<N, E>.dijkstra(start: N, end: N, weightFn: (E) -> Double): Path
 
 /**
  * Runs A* search algorithm from `start` to `end`.
- * @param weightFn function extracting the edge cost.
+ * @param weightFn function extracting the edge cost: not negative, and not NaN (see [dijkstra]).
  * @param heuristicFn admissible heuristic estimating cost from node N to end.
  * @return the shortest path and its cost, or null if no path exists.
  */
@@ -112,7 +113,9 @@ fun <N, E> Graph<N, E>.aStar(start: N, end: N, weightFn: (E) -> Double, heuristi
         }
 
         for ((neighbor, edge) in outEdges(current)) {
-            val tentativeGScore = gScore.getValue(current) + weightFn(edge)
+            val weight = weightFn(edge)
+            require(weight >= 0.0) { "an edge weight is a number that is not negative, and $weight is not (edge $current to $neighbor)" }
+            val tentativeGScore = gScore.getValue(current) + weight
             if (tentativeGScore < gScore.getValue(neighbor)) {
                 cameFrom[neighbor] = current
                 gScore[neighbor] = tentativeGScore

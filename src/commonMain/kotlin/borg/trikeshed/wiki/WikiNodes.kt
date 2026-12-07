@@ -1,6 +1,6 @@
 package borg.trikeshed.wiki
 
-import borg.trikeshed.parse.reify
+import borg.trikeshed.parse.reifyStrict
 import borg.trikeshed.parse.jsonOf
 
 import borg.trikeshed.job.ContentId
@@ -778,13 +778,25 @@ object WikiNodes {
     private fun isoish(ms: Long): String =
         borg.trikeshed.platform.InstantShim.ofEpochMilli(ms)
 
-    /** The LAST balanced `{…}` object in [text] that parses as a JSON map. */
+    /**
+     * The LAST balanced `{…}` object in [text] that is, strictly, one JSON object. A reply is prose around code, and code holds braces in
+     * strings: walking back from a closing brace, a brace between quotes is data, and a quote is not one that an odd number of backslashes
+     * precedes.
+     */
     internal fun lastBalancedObject(text: String): Map<String, Any?>? {
         var end = text.lastIndexOf('}')
         while (end >= 0) {
             var depth = 0
             var start = -1
+            var quoted = false
             for (j in end downTo 0) {
+                if (text[j] == '"') {
+                    var prior = j - 1
+                    while (prior >= 0 && text[prior] == '\\') prior--
+                    if ((j - prior - 1) % 2 == 0) quoted = !quoted
+                    continue
+                }
+                if (quoted) continue
                 when (text[j]) {
                     '}' -> depth++
                     '{' -> depth--
@@ -792,7 +804,7 @@ object WikiNodes {
                 if (depth == 0) { start = j; break }
             }
             if (start >= 0) {
-                val parsed = runCatching { reify(text.substring(start, end + 1)) }.getOrNull()
+                val parsed = runCatching { reifyStrict(text.substring(start, end + 1)) }.getOrNull()
                 if (parsed is Map<*, *>) {
                     @Suppress("UNCHECKED_CAST")
                     return parsed.entries.associate { (k, v) -> k.toString() to v } as Map<String, Any?>

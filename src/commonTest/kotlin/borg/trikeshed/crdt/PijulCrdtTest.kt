@@ -79,7 +79,7 @@ class PijulCrdtTest {
         val expected = patches.sortedWith { a, b -> unsigned(a.id.bytes, b.id.bytes) }.joinToString("") { (it.changes[0] as Change.Insert).content }
         for (order in permutations(patches)) {
             val text = render(base(lines), order)
-            assertEquals(expected, text.lines().joinToString("") { it }.let { flat -> Regex("\\[\\d]").findAll(flat).joinToString("") { m -> m.value } }, "the five inserts after the same line, applied in order ${order.map { (it.changes[0] as Change.Insert).content }}")
+            assertEquals(expected, text.lines().joinToString("") { it }.let { flat -> Regex("\\[\\d\\]").findAll(flat).joinToString("") { m -> m.value } }, "the five inserts after the same line, applied in order ${order.map { (it.changes[0] as Change.Insert).content }}")
         }
     }
 

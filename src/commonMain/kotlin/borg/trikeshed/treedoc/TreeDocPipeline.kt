@@ -26,14 +26,18 @@ class TreeDocPipeline(
     }
 
     private fun createDocRow(values: Series<Any?>): RowVec {
-        val metaString: `ColumnMeta↻` = { ColumnMeta("path", borg.trikeshed.isam.meta.IOMemento.IoString) }
+        val metaPath: `ColumnMeta↻` = { ColumnMeta("path", borg.trikeshed.isam.meta.IOMemento.IoString) }
+        val metaMediaType: `ColumnMeta↻` = { ColumnMeta("mediaType", borg.trikeshed.isam.meta.IOMemento.IoString) }
         val metaId: `ColumnMeta↻` = { ColumnMeta("cid", borg.trikeshed.isam.meta.IOMemento.IoByteArray) }
-        val metaInt: `ColumnMeta↻` = { ColumnMeta("frameInfo", borg.trikeshed.isam.meta.IOMemento.IoInt) }
+        val metaFirstFrame: `ColumnMeta↻` = { ColumnMeta("firstFrame", borg.trikeshed.isam.meta.IOMemento.IoInt) }
+        val metaFrameCount: `ColumnMeta↻` = { ColumnMeta("frameCount", borg.trikeshed.isam.meta.IOMemento.IoInt) }
         val metas: Series<`ColumnMeta↻`> = values.size j { i: Int ->
-            when {
-                i < 2 -> metaString
-                i == 2 -> metaId
-                else -> metaInt
+            when (i) {
+                0 -> metaPath
+                1 -> metaMediaType
+                2 -> metaId
+                3 -> metaFirstFrame
+                else -> metaFrameCount
             }
         }
         return borg.trikeshed.cursor.ReifiedSplitSeries2<Any?, `ColumnMeta↻`>(values, metas)
@@ -77,10 +81,12 @@ class TreeDocPipeline(
         }
 
         val frames: Cursor = framesList.size j { framesList[it] }
-        val docsCursor = buildDocsCursor(documents, docFirstFrame, docFrameCount)
+        // the cid of each document, taken now: the rows must not follow a caller who reuses its array afterwards
+        val docCids = Array(documents.size) { ContentId.of(documents.b(it).bytes) }
+        val docsCursor = buildDocsCursor(documents, docCids, docFirstFrame, docFrameCount)
 
         // Encode the structured manifest, not the Confix parser's lazy child-row views.
-        val manifestCid = cas.put(CanonicalCbor.encodeMap(buildManifest(documents, framesList)))
+        val manifestCid = cas.put(CanonicalCbor.encodeMap(buildManifest(documents, docCids, framesList)))
 
         return TreeDocK.entries.size j { i ->
             when (TreeDocK.entries[i]) {
@@ -135,9 +141,11 @@ class TreeDocPipeline(
         }
 
         val frames: Cursor = framesList.size j { framesList[it] }
-        val docsCursor = buildDocsCursor(documents, docFirstFrame, docFrameCount)
+        // the cid of each document, taken now: the rows must not follow a caller who reuses its array afterwards
+        val docCids = Array(documents.size) { ContentId.of(documents.b(it).bytes) }
+        val docsCursor = buildDocsCursor(documents, docCids, docFirstFrame, docFrameCount)
 
-        val manifestCid = cas.put(CanonicalCbor.encodeMap(buildManifest(documents, framesList)))
+        val manifestCid = cas.put(CanonicalCbor.encodeMap(buildManifest(documents, docCids, framesList)))
 
         return TreeDocK.entries.size j { i ->
             when (TreeDocK.entries[i]) {
@@ -153,12 +161,13 @@ class TreeDocPipeline(
 
     private fun buildDocsCursor(
         documents: Series<TreeDocument>,
+        docCids: Array<ContentId>,
         docFirstFrame: IntArray,
         docFrameCount: IntArray
     ): Cursor =
         documents.size j { i ->
             val doc = documents.b(i)
-            val expectedCid = ContentId.of(doc.bytes)
+            val expectedCid = docCids[i]
             val rowValues: Series<Any?> = 5 j { j: Int ->
                 when (j) {
                     0 -> doc.path
@@ -172,10 +181,10 @@ class TreeDocPipeline(
             createDocRow(rowValues)
         }
 
-    private fun buildManifest(documents: Series<TreeDocument>, frames: List<RowVec>): Map<String, Any?> {
+    private fun buildManifest(documents: Series<TreeDocument>, docCids: Array<ContentId>, frames: List<RowVec>): Map<String, Any?> {
         val docs = (0 until documents.size).map { i ->
             val doc = documents.b(i)
-            mapOf("path" to doc.path, "mediaType" to doc.mediaType, "cid" to ContentId.of(doc.bytes).value)
+            mapOf("path" to doc.path, "mediaType" to doc.mediaType, "cid" to docCids[i].value)
         }
         val chunks = frames.map { r ->
             val vals = (r as borg.trikeshed.cursor.ReifiedSplitSeries2<Any?, `ColumnMeta↻`>).leftSeries

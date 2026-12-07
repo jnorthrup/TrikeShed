@@ -55,7 +55,7 @@ internal fun ColumnCursor.routeFilter(where: Expr, ops: ColumnOperations): Curso
                 if (first) ops.whereF64(data, rows, op.ordinal, x, sel) else ops.refineF64(data, sel, m, op.ordinal, x, sel)
             }
             is LongArray -> {
-                if (operand !is Long && operand !is Int) return null
+                if (!borg.trikeshed.parse.kursive.sql.integral(operand)) return null
                 val x = (operand as Number).toLong()
                 if (first) ops.whereI64(data, rows, op.ordinal, x, sel) else ops.refineI64(data, sel, m, op.ordinal, x, sel)
             }
@@ -166,6 +166,8 @@ internal fun ColumnCursor.routeDerive(stage: QueryK.Derive, ops: ColumnOperation
 
 internal fun ColumnCursor.routeAggregate(stage: QueryK.Aggregate, ops: ColumnOperations): Cursor? {
     if (rows == 0) return null
+    // a distinct reduction is not a kernel: the row path counts or sums each value once
+    if (stage.reductions.view.any { it.distinct }) return null
     val names = ordinals()
     val axis = IntArray(stage.axis.size) { names.ordinalOf(stage.axis[it]) }
     val reductions = stage.reductions

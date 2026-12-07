@@ -110,21 +110,46 @@ data class Is(val expr: Expr, val value: Boolean?, val negated: Boolean = false)
 data class InList(val expr: Expr, val items: Series<Expr>, val negated: Boolean = false) : Expr
 /**
  * `(SELECT …)` as a value: one column, one row (NULL for none, pg's 21000 for more); with [array],
- * `ARRAY(SELECT …)`: the column's values as one array cell. A reference qualified by an outer FROM
+ * `ARRAY(SELECT …)`: the column's values as one array cell; with [exists], `EXISTS (SELECT …)`: whether the
+ * statement answers any row at all (its select list is not read, as pg). A reference qualified by an outer FROM
  * item makes it correlated: the planner binds that row's cell before planning it.
  */
-data class Subselect(val select: SelectStmt, val array: Boolean = false) : Expr
+data class Subselect(val select: SelectStmt, val array: Boolean = false, val exists: Boolean = false) : Expr
 /** `left op ANY|SOME (right)` or `left op ALL (right)`: [right] is array-valued, an `ARRAY(SELECT …)`, a subselect read as its column, or an array cell. */
 data class Quantified(val left: Expr, val op: String, val right: Expr, val all: Boolean = false) : Expr
 /** A cell the planner bound into a statement (an outer row's value inside a correlated subselect); it has no source text of its own. */
 class CellLiteral(val value: Any?) : SqlNode
 data class Column(val expr: Expr, val alias: Identifier? = null) : SqlNode
-/** A FROM item: a table, or with [args] a table function `name(args) [AS] alias` (pg's shape; `evoke_query(index, query, k)` and `unnest(array)` here). */
-data class TableRef(val name: Identifier, val alias: Identifier? = null, val args: Series<Expr>? = null) : SqlNode
+/**
+ * A FROM item: a table, or with [args] a table function `name(args) [AS] alias` (pg's shape; `evoke_query(index, query, k)` and
+ * `unnest(array)` here); with [select] a subquery `(SELECT …) [AS] alias`; with [values] `(VALUES …) [AS] alias` and
+ * [columnAliases] the `(a, b)` list that names its columns (`v(n, c)`).
+ */
+data class TableRef(
+    val name: Identifier,
+    val alias: Identifier? = null,
+    val args: Series<Expr>? = null,
+    val select: SelectStmt? = null,
+    val values: Series<Series<Expr>>? = null,
+    val columnAliases: Series<Identifier>? = null,
+) : SqlNode
 /** `[LEFT [OUTER] | INNER] JOIN table ON expr`; [on] null is `CROSS JOIN table` or the comma form, a Cartesian product. */
 data class JoinClause(val table: TableRef, val on: Expr?, val outer: Boolean) : SqlNode
 /** [nullsFirst] null is pg's default: NULLS LAST ascending, NULLS FIRST descending. */
 data class OrderItem(val expr: Expr, val descending: Boolean, val nullsFirst: Boolean? = null) : SqlNode
+
+/**
+ * One `INTERSECT [ALL]` or `EXCEPT [ALL]` arm of a SELECT: the rows common to both sides, or the left's that the
+ * right lacks (a grouping per side, see `planSetOps`). [intersect] distinguishes the two; [all] keeps duplicates.
+ */
+data class SetOp(val intersect: Boolean, val all: Boolean, val select: SelectStmt) : SqlNode
+
+/**
+ * One `WITH` item: [name] is the relation the statement's FROM may scan, [select] its rows. Not recursive
+ * (`WITH RECURSIVE` is refused), and the name is not visible inside its own definition, as pg's is not.
+ */
+data class Cte(val name: Identifier, val select: SelectStmt) : SqlNode
+
 /** A SELECT; [union] holds the `UNION [ALL]` arms (ALL as the flag), whose ORDER BY, LIMIT and OFFSET are this statement's. */
 data class SelectStmt(
     val columns: Series<Column>,
@@ -137,6 +162,12 @@ data class SelectStmt(
     val limit: Int? = null,
     val offset: Int? = null,
     val union: Series<Join<Boolean, SelectStmt>> = emptySeriesOf(),
+    /** `SELECT DISTINCT`: one row per distinct output row, before this statement's ORDER BY, LIMIT and OFFSET. */
+    val distinct: Boolean = false,
+    /** `INTERSECT` / `EXCEPT` arms, read left to right; a statement with these has no [union] arms (pg's precedence is not modelled). */
+    val setOps: Series<SetOp> = emptySeriesOf(),
+    /** The `WITH` items, in order; a later one may read an earlier one. */
+    val ctes: Series<Cte> = emptySeriesOf(),
 ) : SqlNode
 
 /**
@@ -146,10 +177,11 @@ data class SelectStmt(
 class SqlParser(private val cs: CharSeries) {
     companion object {
         val RESERVED = setOf(
-            "FROM", "WHERE", "GROUP", "ORDER", "HAVING", "LIMIT", "OFFSET", "JOIN", "ON", "AS", "UNION", "DISTINCT",
+            "FROM", "WHERE", "GROUP", "ORDER", "HAVING", "LIMIT", "OFFSET", "JOIN", "ON", "AS", "UNION", "DISTINCT", "WITH",
+            "INTERSECT", "EXCEPT", "FETCH",
             "LEFT", "RIGHT", "INNER", "OUTER", "FULL", "CROSS", "ASC", "DESC", "AND", "OR",
             "NOT", "IN", "IS", "NULL", "TRUE", "FALSE", "LIKE", "ILIKE", "CASE", "WHEN", "THEN", "ELSE", "END",
-            "ANY", "SOME", "ALL", "ARRAY",
+            "ANY", "SOME", "ALL", "ARRAY", "EXISTS",
         )
 
         /** pg's bare session words: a zero-argument call without parentheses. */
@@ -172,8 +204,32 @@ class SqlParser(private val cs: CharSeries) {
         private val COMPARE_OPS = arrayOf("!=", "<>", ">=", "<=", "=", ">", "<", "@@")
     }
 
+    /** Whitespace and comments: `--` to the end of the line, and `/* ... */`, which nests as in pg; a block comment that never closes is left unread. */
     fun skipWs() {
-        while (cs.pos < cs.limit && cs[cs.pos].isWhitespace()) cs.pos++
+        while (cs.pos < cs.limit) {
+            val c = cs[cs.pos]
+            when {
+                c.isWhitespace() -> cs.pos++
+                c == '-' && cs.pos + 1 < cs.limit && cs[cs.pos + 1] == '-' -> while (cs.pos < cs.limit && cs[cs.pos] != '\n') cs.pos++
+                c == '/' && cs.pos + 1 < cs.limit && cs[cs.pos + 1] == '*' -> if (!skipBlockComment()) return
+                else -> return
+            }
+        }
+    }
+
+    /** From a `/*`: past the `*/` that closes it, true; false with the position kept when none does. */
+    private fun skipBlockComment(): Boolean {
+        var at = cs.pos + 2
+        var depth = 1
+        while (at < cs.limit) {
+            val two = at + 1 < cs.limit
+            when {
+                two && cs[at] == '/' && cs[at + 1] == '*' -> { depth++; at += 2 }
+                two && cs[at] == '*' && cs[at + 1] == '/' -> { at += 2; if (--depth == 0) { cs.pos = at; return true } }
+                else -> at++
+            }
+        }
+        return false
     }
 
     fun peek(): Char = if (cs.pos < cs.limit) cs[cs.pos] else '\u0000'
@@ -297,14 +353,33 @@ class SqlParser(private val cs: CharSeries) {
         if (!seen) {
             cs.pos = start; return null
         }
+        // An exponent needs a digit (`1e3`, `1.5E-2`); an `e` with none after it is not the number's, as before.
+        var exponent = false
+        if (cs.pos < cs.limit && (cs[cs.pos] == 'e' || cs[cs.pos] == 'E')) {
+            var at = cs.pos + 1
+            if (at < cs.limit && (cs[at] == '+' || cs[at] == '-')) at++
+            if (at < cs.limit && cs[at].isDigit()) {
+                while (at < cs.limit && cs[at].isDigit()) at++
+                cs.pos = at
+                exponent = true
+            }
+        }
         val slice: Series<Char> = cs[start until cs.pos]
 
-        // An integer that fits a Long stays one; a fraction, or an integer past a Long, is a Double with its canonical lexeme in
-        // the text (as PostgreSQL reads the latter as a numeric): it is never wrapped.
-        val whole = if (fraction) null else slice.parseLongOrNull()
+        // An integer that fits a Long stays one; a fraction, an exponent, or an integer past a Long, is a Double (with its canonical
+        // lexeme in the text when it is a plain decimal, as PostgreSQL reads a numeric): it is never wrapped.
+        val whole = if (fraction || exponent) null else slice.parseLongOrNull()
         val num: Number = whole ?: slice.parseDoubleOrNull() ?: return null.also { cs.pos = start }
         val value = if (num is Long && num in Int.MIN_VALUE..Int.MAX_VALUE) num.toInt() else num
         return NumericLiteral(value, if (num is Double) numberText(slice) else null)
+    }
+
+    /** Whether the cursor is at the start of a SELECT body: `SELECT`, or `WITH` for a statement with CTEs. */
+    fun atSelectStart(): Boolean {
+        val save = cs.pos
+        val yes = matchKeyword("SELECT") || matchKeyword("WITH")
+        cs.pos = save
+        return yes
     }
 
     fun parseTerm(): Expr? {
@@ -313,8 +388,7 @@ class SqlParser(private val cs: CharSeries) {
             cs.pos++
             skipWs()
             // `(SELECT …)`: a scalar subselect; anything else in parentheses is an expression
-            val save = cs.pos
-            if (matchKeyword("SELECT")) { cs.pos = save; return parsePostfix(Subselect(parseParenthesisedSelect() ?: return null)) }
+            if (atSelectStart()) return parsePostfix(Subselect(parseParenthesisedSelect() ?: return null))
             val e = parseExpr()
             skipWs()
             if (peek() == ')') cs.pos++
@@ -327,8 +401,40 @@ class SqlParser(private val cs: CharSeries) {
             cs.pos++
             return parsePostfix(Subselect(parseParenthesisedSelect() ?: return null, array = true))
         }
+        // `CAST(expr AS type)`, the standard spelling of `expr::type`; a column that happens to be named cast is not followed by `(`
+        val beforeCast = cs.pos
+        if (matchKeyword("CAST")) {
+            skipWs()
+            if (peek() == '(') {
+                cs.pos++
+                val operand = parseExpr() ?: return null
+                skipWs()
+                if (!matchKeyword("AS")) return null
+                val type = parseTypeName() ?: return null
+                skipWs()
+                if (peek() != ')') return null
+                cs.pos++
+                return parsePostfix(Cast(operand, type))
+            }
+            cs.pos = beforeCast
+        }
+        // `EXISTS (SELECT …)`: a subselect read as whether it answers any row
+        if (matchKeyword("EXISTS")) {
+            skipWs()
+            if (peek() != '(') return null
+            cs.pos++
+            return parsePostfix(Subselect(parseParenthesisedSelect() ?: return null, exists = true))
+        }
         parseStringLiteral()?.let { return parsePostfix(LitExpr(it)) }
         parseNumberLit()?.let { return parsePostfix(LitExpr(it)) }
+        // A sign before anything but a digit: `-a`, `-(a + 1)`, `- 1`. `+x` is `x`; `-x` is `0 - x`, so a null stays null and
+        // Long.MIN_VALUE still overflows, as bigint does. The operand is a term, so the sign binds tighter than `*` and looser than `::`.
+        if (peek() == '-' || peek() == '+') {
+            val negative = peek() == '-'
+            cs.pos++
+            val operand = parseTerm() ?: return null
+            return if (negative) BinaryExpr(LitExpr(NumericLiteral(0)), "-", operand) else operand
+        }
         if (matchKeyword("NULL")) return parsePostfix(LitExpr(NullLiteral))
         if (matchKeyword("TRUE")) return parsePostfix(LitExpr(BooleanLiteral(true)))
         if (matchKeyword("FALSE")) return parsePostfix(LitExpr(BooleanLiteral(false)))
@@ -336,7 +442,30 @@ class SqlParser(private val cs: CharSeries) {
         val quoted = peek() == '"'
         val id = parseIdentifier() ?: return null
         skipWs()
-        if (peek() == '(') return parsePostfix(Call(id.name.catalogName(), parseArgs() ?: return null))
+        // `t.*`: the identifier reader takes the dot, so the star after it belongs to this item; the name `t.*` is the marker
+        // (no new Expr subtype, which would break every exhaustive `when` over the sealed hierarchy in other tracks)
+        if (peek() == '*' && id.name.size > 1 && id.name[id.name.size - 1] == '.') {
+            cs.pos++
+            return ColumnRef(Identifier((id.name.asString() + "*").toSeries()))
+        }
+        if (peek() == '(') {
+            val name = id.name.catalogName()
+            // `POSITION(substring IN string)`, the standard spelling of position(); its separator is not the IN of a list
+            if (name == "position") {
+                cs.pos++
+                skipWs()
+                val needle = parseExpr() ?: return null
+                skipWs()
+                if (!matchKeyword("IN")) return null
+                skipWs()
+                val haystack = parseExpr() ?: return null
+                skipWs()
+                if (peek() != ')') return null
+                cs.pos++
+                return parsePostfix(Call(name, s_[needle, haystack]))
+            }
+            return parsePostfix(Call(name, parseArgs() ?: return null))
+        }
         // every unquoted column reference lands here: the length gate keeps the common case free of the word scan
         if (!quoted && id.name.size in 12..15) for (word in SESSION_WORDS) if (id.name.eqFold(word)) return parsePostfix(Call(word, emptySeriesOf()))
         if (peek() == ':' && !(cs.pos + 1 < cs.limit && cs[cs.pos + 1] == ':')) {
@@ -350,6 +479,15 @@ class SqlParser(private val cs: CharSeries) {
     fun parseArgs(): Series<Expr>? {
         cs.pos++
         skipWs()
+        // `count(DISTINCT x)`: the argument carries the marker as a call, so no new Expr subtype is needed
+        if (matchKeyword("DISTINCT")) {
+            skipWs()
+            val e = parseExpr() ?: return null
+            skipWs()
+            if (peek() != ')') return null
+            cs.pos++
+            return s_[Call("distinct", s_[e])]
+        }
         val args = SeriesBuffer<Expr>()
         if (peek() == '*') { cs.pos++; args += Star }
         else while (peek() != ')') {
@@ -379,8 +517,23 @@ class SqlParser(private val cs: CharSeries) {
             }
             if (!matchSymbol("::")) { cs.pos = save; return left }
             skipWs()
-            val type = parseIdentifier() ?: run { cs.pos = save; return left }
-            left = parsePath(Cast(left, type.name.catalogName()))
+            val type = parseTypeName() ?: run { cs.pos = save; return left }
+            left = parsePath(Cast(left, type))
+        }
+    }
+
+    /**
+     * A type name as the cast knows it: one word, or pg's two-word spellings `double precision` and `character varying`
+     * (as `float8` and `varchar`). A modifier such as `(10)` is not read, so `varchar(2)` is refused rather than taken for `varchar`.
+     */
+    fun parseTypeName(): String? {
+        val name = (parseIdentifier() ?: return null).name.catalogName()
+        val save = cs.pos
+        skipWs()
+        return when {
+            name == "double" && matchKeyword("PRECISION") -> "float8"
+            (name == "character" || name == "char") && matchKeyword("VARYING") -> "varchar"
+            else -> { cs.pos = save; name }
         }
     }
 
@@ -545,10 +698,28 @@ class SqlParser(private val cs: CharSeries) {
         val save = cs.pos
         skipWs()
         val negated = matchKeyword("NOT").also { skipWs() }
+        // `x [NOT] BETWEEN lo AND hi` is `x >= lo AND x <= hi`, as pg's parser writes it; the bounds are `+ - * /` expressions, so the AND is this one's
+        if (matchKeyword("BETWEEN")) {
+            skipWs()
+            val low = parseVector() ?: run { cs.pos = save; return left }
+            skipWs()
+            if (!matchKeyword("AND")) { cs.pos = save; return left }
+            skipWs()
+            val high = parseVector() ?: run { cs.pos = save; return left }
+            val both = BinaryExpr(BinaryExpr(left, ">=", low), "AND", BinaryExpr(left, "<=", high))
+            return if (negated) Not(both) else both
+        }
         if (matchKeyword("IN")) {
             skipWs()
             if (peek() != '(') { cs.pos = save; return left }
             cs.pos++
+            skipWs()
+            // `x IN (SELECT …)` is `x = ANY (…)` and `x NOT IN` is `x <> ALL (…)`, NULLs and all
+            if (atSelectStart()) {
+                val sel = parseParenthesisedSelect() ?: run { cs.pos = save; return left }
+                val sub = Subselect(sel, array = true)
+                return if (negated) Quantified(left, "<>", sub, all = true) else Quantified(left, "=", sub)
+            }
             val items = SeriesBuffer<Expr>()
             while (true) {
                 items += parseExpr() ?: run { cs.pos = save; return left }
@@ -583,7 +754,7 @@ class SqlParser(private val cs: CharSeries) {
                 cs.pos++
                 skipWs()
                 val mark = cs.pos
-                val right = if (matchKeyword("SELECT")) { cs.pos = mark; Subselect(parseParenthesisedSelect() ?: run { cs.pos = save; return left }, array = true) }
+                val right = if (atSelectStart()) Subselect(parseParenthesisedSelect() ?: run { cs.pos = save; return left }, array = true)
                 else parseExpr()?.also { skipWs(); if (peek() != ')') { cs.pos = save; return left }; cs.pos++ } ?: run { cs.pos = save; return left }
                 return Quantified(left, op, right, all)
             }
@@ -699,15 +870,72 @@ class SqlParser(private val cs: CharSeries) {
         return cols.drain()
     }
 
-    /** `table [[AS] alias]` or the table function `name(args) [[AS] alias]`. */
+    /** `table [[AS] alias]`, the table function `name(args) [[AS] alias]`, or a parenthesised `(SELECT …)` / `(VALUES …)` [AS] alias (cols). */
     fun parseTableRef(): TableRef? {
         skipWs()
+        if (peek() == '(') {
+            cs.pos++
+            skipWs()
+            if (matchKeyword("VALUES")) return parseValuesRef()
+            val select = parseParenthesisedSelect() ?: return null
+            skipWs()
+            val alias = parseAlias()
+            return TableRef(Identifier("".toSeries()), alias, null, select, null, if (alias == null) null else parseColumnAliases())
+        }
         val name = parseIdentifier() ?: return null
         skipWs()
         val args = if (peek() == '(') parseArgs() ?: return null else null
         skipWs()
         val alias = parseAlias()
-        return TableRef(name, alias, args)
+        return TableRef(name, alias, args, columnAliases = if (args == null || alias == null) null else parseColumnAliases())
+    }
+
+    /** The rows of `(VALUES (expr, …), …)`, after VALUES and before the item's closing parenthesis, then `[AS] alias (col, …)`. */
+    fun parseValuesRef(): TableRef? {
+        val rows = SeriesBuffer<Series<Expr>>()
+        while (true) {
+            skipWs()
+            if (peek() != '(') return null
+            cs.pos++
+            val row = SeriesBuffer<Expr>()
+            while (true) {
+                skipWs()
+                row += parseExpr() ?: return null
+                skipWs()
+                if (peek() == ',') { cs.pos++; continue }
+                break
+            }
+            if (peek() != ')') return null
+            cs.pos++
+            rows += row.drain()
+            skipWs()
+            if (peek() == ',') { cs.pos++; continue }
+            break
+        }
+        skipWs()
+        if (peek() != ')') return null
+        cs.pos++
+        skipWs()
+        val alias = parseAlias()
+        return TableRef(Identifier("".toSeries()), alias, null, null, rows.drain(), parseColumnAliases())
+    }
+
+    /** `(a, b, …)` after a FROM item's alias: its columns' names; null when absent. */
+    fun parseColumnAliases(): Series<Identifier>? {
+        skipWs()
+        if (peek() != '(') return null
+        cs.pos++
+        val cols = SeriesBuffer<Identifier>()
+        while (true) {
+            skipWs()
+            cols += parseIdentifier() ?: return null
+            skipWs()
+            if (peek() == ',') { cs.pos++; continue }
+            break
+        }
+        if (peek() != ')') return null
+        cs.pos++
+        return cols.drain()
     }
 
     /** The whole input as one statement: a SELECT, an optional `;`, nothing after. */
@@ -726,8 +954,30 @@ class SqlParser(private val cs: CharSeries) {
      */
     fun parseSelectBody(tail: Boolean): SelectStmt? {
         skipWs()
+        // `WITH name AS (SELECT …), … SELECT …`: the names are read by the planner's resolve, not here
+        val ctes = SeriesBuffer<Cte>()
+        if (matchKeyword("WITH")) {
+            if (matchKeyword("RECURSIVE")) return null
+            while (true) {
+                skipWs()
+                val name = parseIdentifier() ?: return null
+                skipWs()
+                if (!matchKeyword("AS")) return null
+                skipWs()
+                if (peek() != '(') return null
+                cs.pos++
+                ctes += Cte(name, parseParenthesisedSelect() ?: return null)
+                skipWs()
+                if (peek() == ',') { cs.pos++; continue }
+                break
+            }
+            skipWs()
+        }
         if (!matchKeyword("SELECT")) return null
         skipWs()
+        // `SELECT DISTINCT`; pg's `DISTINCT ON (...)` is not read
+        val distinct = matchKeyword("DISTINCT")
+        if (distinct) { skipWs(); if (matchKeyword("ON")) return null }
         val cols = parseSelectList()
         skipWs()
         var from: TableRef? = null
@@ -775,16 +1025,23 @@ class SqlParser(private val cs: CharSeries) {
         val having = if (matchKeyword("HAVING")) { skipWs(); parseExpr() } else null
         skipWs()
         val union = SeriesBuffer<Join<Boolean, SelectStmt>>()
+        val setOps = SeriesBuffer<SetOp>()
         if (tail) while (true) {
             val save = cs.pos
-            if (!matchKeyword("UNION")) { cs.pos = save; break }
+            val op = when {
+                matchKeyword("UNION") -> "UNION"
+                matchKeyword("INTERSECT") -> "INTERSECT"
+                matchKeyword("EXCEPT") -> "EXCEPT"
+                else -> { cs.pos = save; break }
+            }
             skipWs()
             val all = matchKeyword("ALL")
             skipWs()
-            union += all j (parseSelectBody(tail = false) ?: return null)
+            val arm = parseSelectBody(tail = false) ?: return null
+            if (op == "UNION") union += all j arm else setOps += SetOp(op == "INTERSECT", all, arm)
             skipWs()
         }
-        if (!tail) return SelectStmt(cols, from, where, joins.drain(), groupBy.drain(), having)
+        if (!tail) return SelectStmt(cols, from, where, joins.drain(), groupBy.drain(), having, distinct = distinct, ctes = ctes.drain())
         val orderBy = SeriesBuffer<OrderItem>()
         if (matchKeyword("ORDER")) {
             skipWs()
@@ -808,9 +1065,46 @@ class SqlParser(private val cs: CharSeries) {
             }
         }
         skipWs()
-        val limit = if (matchKeyword("LIMIT")) { skipWs(); parseNumberLit()?.value?.toInt() } else null
-        skipWs()
-        val offset = if (matchKeyword("OFFSET")) { skipWs(); parseNumberLit()?.value?.toInt() } else null
-        return SelectStmt(cols, from, where, joins.drain(), groupBy.drain(), having, orderBy.drain(), limit, offset, union.drain())
+        var limit: Int? = null
+        var offset: Int? = null
+        var sawLimit = false
+        var sawOffset = false
+        // LIMIT, OFFSET and FETCH in any order and each once, as pg's select_limit reads them
+        while (true) {
+            when {
+                matchKeyword("LIMIT") -> {
+                    if (sawLimit) return null
+                    sawLimit = true
+                    skipWs()
+                    // `LIMIT ALL` is no limit, as pg reads it
+                    limit = if (matchKeyword("ALL")) null else parseNumberLit()?.value?.toInt()
+                }
+                matchKeyword("OFFSET") -> {
+                    if (sawOffset) return null
+                    sawOffset = true
+                    skipWs()
+                    offset = parseNumberLit()?.value?.toInt()
+                    skipWs()
+                    // the optional `ROW`/`ROWS` of the standard spelling
+                    if (!matchKeyword("ROW")) matchKeyword("ROWS")
+                }
+                // `FETCH FIRST|NEXT [n] ROW|ROWS ONLY`, the standard spelling of LIMIT n (n is 1 when absent); WITH TIES is not read
+                matchKeyword("FETCH") -> {
+                    if (sawLimit) return null
+                    sawLimit = true
+                    skipWs()
+                    if (!matchKeyword("FIRST") && !matchKeyword("NEXT")) return null
+                    skipWs()
+                    limit = parseNumberLit()?.value?.toInt() ?: 1
+                    skipWs()
+                    if (!matchKeyword("ROWS")) { if (!matchKeyword("ROW")) return null; skipWs() }
+                    skipWs()
+                    if (!matchKeyword("ONLY")) return null
+                }
+                else -> break
+            }
+            skipWs()
+        }
+        return SelectStmt(cols, from, where, joins.drain(), groupBy.drain(), having, orderBy.drain(), limit, offset, union.drain(), distinct, setOps.drain(), ctes.drain())
     }
 }
