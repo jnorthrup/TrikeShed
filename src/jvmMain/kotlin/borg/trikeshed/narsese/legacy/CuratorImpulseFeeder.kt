@@ -1,6 +1,6 @@
 package borg.trikeshed.narsese.legacy
 
-import borg.trikeshed.parse.reify
+import borg.trikeshed.parse.reifyStrict
 
 import borg.trikeshed.narsese.CuratorImpulseElement
 import borg.trikeshed.narsese.CuratorLedger
@@ -72,7 +72,7 @@ class CuratorImpulseFeeder(
         val records = ArrayList<Map<String, Any?>>()
         for (line in ledger.readLines()) {
             if (line.isBlank()) continue
-            val parsed = runCatching { reify(line) }.getOrNull() as? Map<*, *> ?: continue
+            val parsed = runCatching { reifyStrict(line) }.getOrNull() as? Map<*, *> ?: continue
             @Suppress("UNCHECKED_CAST")
             records.add(parsed as Map<String, Any?>)
         }

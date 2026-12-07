@@ -201,8 +201,8 @@ object BrainMuxNodes {
         }),
 
         // ── credential.enter ────────────────────────────────────────
-        // Output carries manualKey/manualUrl so the panel's prefill lane
-        // can read the manual entry back without re-typing.
+        // The key is stored here and nowhere else: the output names the provider and the address, never the key
+        // (its contract says "stored, never shown again"), and a saved program holds it blank (LcncNode.publicParams).
         "credential.enter" to boundLcnc(CredentialStoreKey(credStore), LcncNodeRunner { node, _ ->
             val credStore = CredentialStoreKey.require()
             val keyType = node.params["key_type"] ?: ""
@@ -218,7 +218,6 @@ object BrainMuxNodes {
                 "key_type" to keyType,
                 "url" to url,
                 "api_type" to apiType,
-                "manualKey" to key,
                 "manualUrl" to url,
             ))
         }),

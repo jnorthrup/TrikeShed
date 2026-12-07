@@ -275,7 +275,7 @@ class BertWordPiece(vocabulary: Series<String>, val maxLength: Int = 512) {
             BertUnicode.contains(BertUnicode.punctuation, cp)
         fun chinese(cp: Int): Boolean = cp in 0x4e00..0x9fff || cp in 0x3400..0x4dbf ||
             cp in 0x20000..0x2a6df || cp in 0x2a700..0x2b73f || cp in 0x2b740..0x2b81f ||
-            cp in 0x2b820..0x2ceaf || cp in 0xf900..0xfaff || cp in 0x2f800..0x2fa1f
+            cp in 0x2b920..0x2ceaf || cp in 0xf900..0xfaff || cp in 0x2f800..0x2fa1f // tokenizers 0.23.2 begins Extension E at U+2B920, not BERT's U+2B820
         fun normalize(cp: Int): String {
             if (BertUnicode.contains(BertUnicode.removed, cp)) return ""
             if (cp in 0xac00..0xd7a3) {

@@ -149,7 +149,9 @@ object HermesConfigDefault {
      * Hermes `_host_derived_api_key`, as a NAME: the registrable label of the
      * hostname (after `api.` / `www.`) upper-cased + `_API_KEY`;
      * `https://api.deepseek.com/v1` → `DEEPSEEK_API_KEY`. Null for IPs,
-     * loopback, ports, single-label hosts.
+     * loopback, ports, single-label hosts, a label that does not begin with a letter, and for OPENAI, OPENROUTER
+     * and OLLAMA: those keys go to their own hosts only (the host-gated candidates of [resolve]; Hermes'
+     * GHSA-76xc-57q6-vm5m), never to whichever host's label happens to be the vendor's (`openai.xyz`).
      */
     internal fun hostDerivedKeyName(baseUrl: String): String? {
         val host = hostOf(baseUrl) ?: return null
@@ -158,15 +160,17 @@ object HermesConfigDefault {
         val labels = host.split('.').filter { it.isNotEmpty() }.toMutableList()
         while (labels.isNotEmpty() && labels.first() in setOf("api", "www")) labels.removeAt(0)
         if (labels.size < 2) return null
-        val vendor = labels[labels.size - 2]
-        val slug = vendor.uppercase().map { if (it.isLetterOrDigit()) it else '_' }.joinToString("")
-        return if (slug.isBlank()) null else "${slug}_API_KEY"
+        val slug = labels[labels.size - 2].map { if (it.isLetterOrDigit()) it else '_' }.joinToString("").uppercase()
+        if (slug.isEmpty() || !slug[0].isLetter() || slug in OWN_HOST_KEYS) return null
+        return "${slug}_API_KEY"
     }
+
+    private val OWN_HOST_KEYS = setOf("OPENAI", "OPENROUTER", "OLLAMA")
 
     /** The flat `model:` block: `key: value` scalars one indent deep. */
     internal fun parseModelBlock(yaml: String): Block? {
         val lines = yaml.lines()
-        val start = lines.indexOfFirst { it.trimEnd() == "model:" }
+        val start = lines.indexOfFirst { MODEL_KEY.matches(it) }
         if (start < 0) return null
         val kv = LinkedHashMap<String, String>()
         var indent = -1
@@ -207,23 +211,51 @@ object HermesConfigDefault {
         return bare.takeIf { it.isNotEmpty() && it != "null" && it != "~" }
     }
 
-    private fun hostOf(url: String): String? =
-        runCatching {
-            // Portable host extraction (no java.net in commonMain): strip the
-            // scheme, then the authority runs to the first /, ? or #.
-            val authority = url.trim().substringAfter("://", "").substringBefore("/").substringBefore("?").substringBefore("#")
-            val host = authority.substringAfterLast("@").substringBefore(":")
-            host.lowercase()
-        }.getOrNull()?.takeIf { it.isNotBlank() }
+    /**
+     * Hermes `base_url_hostname`: the lower-cased host of `scheme://[user@]host[:port]/path` or of a bare `host[:port][/path]`,
+     * without its trailing dot and, for an IPv6 literal, without its brackets. No java.net in commonMain.
+     */
+    private fun hostOf(url: String): String? {
+        val raw = url.trim()
+        if (raw.isEmpty()) return null
+        val authority = (if ("://" in raw) raw.substringAfter("://") else raw)
+            .substringBefore('/').substringBefore('?').substringBefore('#')
+        val hostPort = authority.substringAfterLast('@')
+        val host = if (hostPort.startsWith("[")) hostPort.substring(1).substringBefore(']') else hostPort.substringBefore(':')
+        return host.lowercase().trimEnd('.').takeIf { it.isNotBlank() }
+    }
 
-    private fun hostMatches(url: String, domain: String): Boolean {
+    internal fun hostMatches(url: String, domain: String): Boolean {
         val host = hostOf(url) ?: return false
         return host == domain || host.endsWith(".$domain")
     }
 
-    /** Hermes `has_usable_secret`: non-blank and not a placeholder. */
-    private fun usableSecret(s: String): Boolean =
-        s.isNotBlank() && s != "no-key-required" && !s.startsWith("\${") && !s.contains("PLACEHOLDER", ignoreCase = true)
+    /**
+     * Hermes `has_usable_secret` (four characters or more, not one of its placeholder values, not a placeholder shape), and three
+     * refusals of this reader's own: Hermes' runtime marker for "no key", an unexpanded `${ref}`, and a value that says PLACEHOLDER.
+     */
+    internal fun usableSecret(s: String): Boolean {
+        val v = s.trim()
+        return v.length >= 4 && v.lowercase() !in PLACEHOLDER_SECRETS && !placeholderShape(v) &&
+            v != "no-key-required" && !v.startsWith("\${") && !v.contains("PLACEHOLDER", ignoreCase = true)
+    }
+
+    private val PLACEHOLDER_SECRETS = setOf("*", "**", "***", "changeme", "your_api_key", "your_api_key_here", "your-api-key", "placeholder", "example", "dummy", "null", "none")
+
+    /** Hermes `_is_placeholder_shape`: `your_..._here`, `sk-`, `ghp_` and `hf_` followed by nothing but x, and a run of x with spaces, dashes and underscores. */
+    private fun placeholderShape(value: String): Boolean {
+        val lowered = value.lowercase()
+        if (lowered.startsWith("your_") && lowered.endsWith("_here")) return true
+        for (prefix in listOf("sk-", "ghp_", "hf_")) if (lowered.startsWith(prefix)) {
+            val tail = lowered.substring(prefix.length)
+            if (tail.isNotEmpty() && tail.all { it == 'x' }) return true
+        }
+        val stripped = lowered.replace(" ", "").replace("-", "").replace("_", "")
+        return stripped.isNotEmpty() && stripped.all { it == 'x' }
+    }
 
     private val REF = Regex("""\$\{([^}]+)}""")
+
+    /** The top-level `model:` key, alone on its line or followed by a comment (Hermes saves through ruamel, which keeps a person's comments). */
+    private val MODEL_KEY = Regex("""model:(\s+#.*)?\s*""")
 }

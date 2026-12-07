@@ -81,6 +81,12 @@ data class LcncPortContract(
         /** Executable source presentation; editing never grants evaluation authority. */
         val code: Boolean = false,
     ) {
+        /**
+         * Typed once and stored once: the panel draws a `secret:` placeholder as a password, and no saved document, fact,
+         * observed default or observation carries the value of the param ([LcncNode.publicParams]).
+         */
+        val secret: Boolean get() = ph.startsWith("secret:")
+
         /** A LIST's live columns: [optsFrom] once per field its last path segment names, in column order. */
         val colsFrom: Series<String> get() {
             val hash = optsFrom.indexOf('#')

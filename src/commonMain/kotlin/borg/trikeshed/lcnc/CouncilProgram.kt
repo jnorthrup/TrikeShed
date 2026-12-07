@@ -127,12 +127,15 @@ object CouncilProgram {
         "section 7.2 is unconscionable under Cal. Civ. Code 1670.5 and that the " +
         "damages sought are direct, not consequential."
 
+    /** Seats one panel may hold. */
+    const val MAX_PERSONAS: Int = 9
+
     fun build(config: CouncilConfig): LcncProgram {
         require(config.panels.size in 1..8) {
             "council panels out of bounds: ${config.panels.size} (allowed 1..8)"
         }
-        for (p in config.panels) require(p.personas.size in 1..9) {
-            "council personas out of bounds for panel '${p.name}': ${p.personas.size} (allowed 1..9)"
+        for (p in config.panels) require(p.personas.size in 1..MAX_PERSONAS) {
+            "council personas out of bounds for panel '${p.name}': ${p.personas.size} (allowed 1..$MAX_PERSONAS)"
         }
         require(config.rounds in 1..4) {
             "council rounds out of bounds: ${config.rounds} (allowed 1..4)"

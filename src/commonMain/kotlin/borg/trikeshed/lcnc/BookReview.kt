@@ -6,6 +6,7 @@ import borg.trikeshed.cli.htx.HtxAria2Engine
 import borg.trikeshed.lib.*
 import borg.trikeshed.parse.aac.*
 import borg.trikeshed.parse.reify
+import borg.trikeshed.parse.reifyStrict
 
 /**
  * What may supply a scenario's prerequisites, and how much of it: the sources by name, the files the work's own
@@ -35,7 +36,9 @@ data class Expectation(val author: String, val claim: String) {
          * neither field filled is passed over; any other author, or a claim left empty, is refused.
          */
         fun rows(value: Any?): List<Expectation> {
-            val rows = (if (value is CharSequence) value.takeIf { it.isNotBlank() }?.let { reify(it) } else value) ?: return emptyList()
+            val rows = (if (value is CharSequence) value.takeIf { it.isNotBlank() }?.let { text ->
+                try { reifyStrict(text) } catch (e: Exception) { throw IllegalArgumentException("expectations are a list of rows, as JSON text: ${e.message}") }
+            } else value) ?: return emptyList()
             require(rows is List<*>) { "expectations are a list of rows" }
             return rows.mapNotNull { row ->
                 require(row is Map<*, *>) { "an expectation is a row with an author and a claim" }

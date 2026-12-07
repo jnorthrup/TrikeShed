@@ -14,10 +14,15 @@ object PageColumns {
         val h get() = y1 - y0
     }
 
+    private const val MAX_WIDTH = 16_384.0
+
     /** The gutters of a page: x intervals no word covers across the text body. */
     fun gutters(words: List<Word>): List<ClosedFloatingPointRange<Double>> {
         if (words.size < 20) return emptyList()
         val left = words.minOf { it.x0 }; val right = words.maxOf { it.x1 }
+        // One bin per point across the page. A page is hundreds of points wide and a PDF's limit is 14,400; a word far outside any page
+        // (a malformed file's box: 2e9 raised OutOfMemoryError, an infinity NegativeArraySizeException) leaves the page without gutters.
+        if (!(right - left < MAX_WIDTH)) return emptyList()
         val bins = (right - left).toInt().coerceAtLeast(1)
         val cover = DoubleArray(bins + 1)
         for (w in words) for (b in ((w.x0 - left).toInt())..((w.x1 - left).toInt()).coerceAtMost(bins)) cover[b] += w.h

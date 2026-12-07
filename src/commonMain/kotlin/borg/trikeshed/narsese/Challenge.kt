@@ -4,6 +4,7 @@ import borg.trikeshed.lcnc.*
 import borg.trikeshed.lib.*
 import borg.trikeshed.parse.jsonOf
 import borg.trikeshed.parse.reify
+import borg.trikeshed.parse.reifyStrict
 
 /**
  * A claim about a passage whose outcome is known: whether the passage [states] it, the [confidence] in that outcome,
@@ -35,7 +36,9 @@ data class Challenge(val author: String, val claim: String, val states: Boolean,
          * "confidence": 0 < c ≤ 1}`, a list or its JSON text. A row lacking a field is refused.
          */
         fun rows(value: Any?): List<Challenge> {
-            val rows = (if (value is CharSequence) value.takeIf { it.isNotBlank() }?.let { reify(it) } else value) ?: return emptyList()
+            val rows = (if (value is CharSequence) value.takeIf { it.isNotBlank() }?.let { text ->
+                try { reifyStrict(text) } catch (e: Exception) { throw IllegalArgumentException("challenges are a list of rows, as JSON text: ${e.message}") }
+            } else value) ?: return emptyList()
             require(rows is List<*>) { "challenges are a list of rows" }
             return rows.map { row ->
                 require(row is Map<*, *>) { "a challenge is a row with an author, a claim, whether the passage states it and the confidence in that" }

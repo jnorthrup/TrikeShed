@@ -1,6 +1,8 @@
 package borg.trikeshed.agent.modelmux
 
 import borg.trikeshed.job.ContentId
+import borg.trikeshed.parse.jsonOf
+import borg.trikeshed.parse.reifyStrict
 import borg.trikeshed.lib.Series
 import borg.trikeshed.lib.get
 import borg.trikeshed.lib.size
@@ -260,14 +262,33 @@ class WhitespaceRelaxed(
     override val name = "ws-relaxed"
 
     override fun identity(canonicalJson: String): String {
-        val normalized = borg.trikeshed.agent.modelmux.WhitespaceNormalizer.normalize(canonicalJson, policy)
+        val normalized = relaxed(canonicalJson)
         // Namespace: identity is (policy, normalized bytes), never bytes alone.
         val stamped = "${policyTag()}\u0000$normalized"
         return ContentId.of(stamped.encodeToByteArray()).value
     }
 
+    /**
+     * The request as JSON with each string value normalized as the text it is: in the JSON a line break is the two characters `\n`, so
+     * normalizing the JSON text left blank-line runs, trailing newlines, line endings and the indentation after a line break
+     * out of reach (a CRLF request and an LF request differed under [WhitespacePolicy.LINE_ENDINGS_ONLY]) and collapsed
+     * the indentation [WhitespacePolicy.INDENT_SENSITIVE] keeps. Text that is not JSON is normalized as it stands.
+     */
+    private fun relaxed(canonicalJson: String): String {
+        val parsed = runCatching { reifyStrict(canonicalJson) }.getOrNull()
+        return if (parsed is Map<*, *> || parsed is List<*>) jsonOf(relax(parsed))
+        else borg.trikeshed.agent.modelmux.WhitespaceNormalizer.normalize(canonicalJson, policy)
+    }
+
+    private fun relax(value: Any?): Any? = when (value) {
+        is String -> borg.trikeshed.agent.modelmux.WhitespaceNormalizer.normalize(value, policy)
+        is Map<*, *> -> LinkedHashMap<String, Any?>().also { out -> for ((k, v) in value) out[k.toString()] = relax(v) }
+        is List<*> -> value.map { relax(it) }
+        else -> value
+    }
+
     private fun policyTag(): String = buildString {
-        append("ws:")
+        append("ws2:") // 2: string values are normalized as text; entries written under "ws:" (the JSON text normalized) are not read
         append(if (policy.collapseRuns) 'r' else '-')
         append(if (policy.normalizeLineEndings) 'l' else '-')
         append(if (policy.collapseBlankLines) 'b' else '-')

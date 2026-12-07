@@ -52,7 +52,8 @@ typealias PijulEdge = Join<PijulPatchId, Join<PijulPatchId, EdgeFlag>>
 @JvmInline
 value class PijulDependency(val id: PijulPatchId)
 
-typealias PijulVertexId = Join<PijulPatchId, Int>
+/** (patch, (offset, seq)): `PijulCrdt.VertexId`, where `seq` numbers a patch's inserts at one offset. */
+typealias PijulVertexId = Join<PijulPatchId, Join<Int, Int>>
 
 typealias PijulCrdtFile = Join<String, Series<PijulVertexId>>
 

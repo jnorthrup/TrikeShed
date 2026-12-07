@@ -24,6 +24,57 @@ object OAuth {
     /** The JWT's `exp` in epoch milliseconds; null for a token that is not a JWT or carries none. */
     fun expiresAtMs(token: String): Long? = (claims(token)?.get("exp") as? Number)?.toLong()?.times(1000)
 
+    /** `NOUS_INFERENCE_INVOKE_SCOPE` (hermes_cli/auth_constants.py): the scope a Nous token needs to be sent to the inference API. */
+    const val NOUS_INVOKE_SCOPE = "inference:invoke"
+
+    /** `NOUS_INVOKE_JWT_MIN_TTL_SECONDS`: a Nous token that dies within two minutes counts as dead already. */
+    const val NOUS_INVOKE_MIN_TTL_MS = 120_000L
+
+    /**
+     * `_nous_invoke_jwt_is_usable` (hermes_cli/auth_nous.py): may [token] be sent to Nous' inference API now? It must be a JWT (two
+     * dots, a JSON object payload) whose scope, in the row's own [rowScope], its `scope` claim or its `scp` claim, holds
+     * [NOUS_INVOKE_SCOPE], and whose deadline is more than [NOUS_INVOKE_MIN_TTL_MS] away. The deadline is `exp`, except that a token
+     * with `iat` whose arrival ([obtainedAt], the local clock) is recorded dies at the arrival plus its own lifetime, so that a clock
+     * running ahead of the issuer's does not refuse a fresh sign-in; a token with no `exp` has the row's [expiresAt], and none
+     * of the two is a token that may not be sent.
+     */
+    fun nousInvokeUsable(token: String, rowScope: Any?, expiresAt: Any?, obtainedAt: Any?, nowMs: Long): Boolean {
+        if (token.count { it == '.' } != 2) return false
+        val claims = claims(token)?.takeIf { it.isNotEmpty() } ?: return false
+        val scopes = HashSet<String>()
+        scopeValues(rowScope, scopes)
+        scopeValues(claims["scope"], scopes)
+        scopeValues(claims["scp"], scopes)
+        if (NOUS_INVOKE_SCOPE !in scopes) return false
+        val horizon = nowMs / 1000.0 + NOUS_INVOKE_MIN_TTL_MS / 1000.0
+        val exp = (claims["exp"] as? Number)?.toDouble()
+        if (exp != null) {
+            val iat = (claims["iat"] as? Number)?.toDouble()
+            val received = isoSeconds(obtainedAt)
+            val deadline = if (iat != null && received != null && exp > iat) received + (exp - iat) else exp
+            return deadline > horizon
+        }
+        val expires = isoSeconds(expiresAt)
+        return expires != null && expires > horizon
+    }
+
+    /** `_scope_values`: a scope string splits on blanks and commas, a list holds scope strings; anything else is none. */
+    private fun scopeValues(raw: Any?, into: MutableSet<String>) {
+        when (raw) {
+            is String -> raw.map { if (it == ',' || it.isWhitespace()) ' ' else it }.joinToString("").split(' ').filterTo(into) { it.isNotEmpty() }
+            is List<*> -> raw.forEach { if (it is String) scopeValues(it, into) }
+        }
+    }
+
+    /** `_parse_iso_timestamp`: an ISO-8601 string (`Z`, an offset, or none, which reads as UTC) in epoch seconds; null for anything else. */
+    private fun isoSeconds(value: Any?): Double? {
+        val text = (value as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val instant = runCatching { kotlin.time.Instant.parse(text) }.getOrNull()
+            ?: runCatching { kotlin.time.Instant.parse(text + "Z") }.getOrNull()
+            ?: return null
+        return instant.epochSeconds + instant.nanosecondsOfSecond / 1e9
+    }
+
     /**
      * `_is_oauth_token`: the Console key families (`sk-ant-api`, `-usr`, `-svc`, `-admin`) pay per token and authenticate as
      * x-api-key; any other `sk-ant-`, a JWT (`eyJ`) or `cc-` is a Claude Code bearer.

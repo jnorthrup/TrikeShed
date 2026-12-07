@@ -210,7 +210,7 @@ object ForgeGalleryCatalog {
             synopsis = "SHA-256 → path blob store; digest dedup; indexed attachments.",
             previewToken = "cas-blob-grid",
             supportTargets = setOf("JVM_DESKTOP", "JS_BROWSER", "JS_NODE", "WASM_JS_BROWSER", "WASM_JS_NODE"),
-            apiSignature = "class IndexedAttachmentStore / fun put(bytes): ContentId",
+            apiSignature = "class CasStore / fun put(bytes): ContentId",
         ),
         cas("cas.dedup", "Content Dedup",
             synopsis = "Identical blobs share a digest; reference-counted deletion.",

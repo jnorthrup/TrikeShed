@@ -2,8 +2,11 @@
 
 Truth values are (frequency, confidence). The functions follow `NalTruthFunctions.kt` (the evidence-domain
 definitions, horizon k = 1): deduction f = f1*f2, c = f1*f2*c1*c2; induction and abduction by evidence
-weights w+ and w; revision by adding evidence. The Kotlin code keeps evidence as fixed-point milli-units,
-so its numbers differ from these floats by rounding at 1e-3 or less.
+weights w+ and w; revision (adding evidence) follows `revise` of `TruthCoord.kt`; intersection and negation have
+no Kotlin function. The Kotlin code keeps evidence as fixed-point milli-units. Over 3,136 premise pairs per rule
+its confidence and expectation differ from these floats by at most 1e-3, and its frequency by at most 1e-3 only
+from one observation of derived evidence (w >= 1): below that the frequency is the milli-unit's, and 0 where the
+evidence rounds to nothing (this module gives 0.5). `fixtures/nal-truth.json` is read by both lanes.
 
 Terms are frozen and hashable. `WILD` ('_') in an Event slot is an unresolved role: the parse left it to
 inheritance or ellipsis. It matches anything, at a stated cost (`WILD_COST`).

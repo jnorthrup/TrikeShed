@@ -140,6 +140,26 @@ class SparqlUpdate(val text: String, val operations: List<Operation>) {
 val SPARQL_UNSUPPORTED = setOf("OPTIONAL", "UNION", "MINUS", "BIND", "VALUES", "SERVICE", "INSERT", "DELETE", "LOAD", "CLEAR", "CREATE", "DROP")
 val SPARQL_AGGREGATES = setOf("COUNT", "SUM", "MIN", "MAX", "AVG")
 
+/** The comparison operators whose answer depends on whether two reads are numbers. */
+val ORDERING_OPERATORS = setOf("<", "<=", ">", ">=")
+
+/** A needle as a LIKE pattern reads it literally: the backslash, which LIKE takes for its escape, and the two wildcards. */
+fun likeLiteral(lexical: String): String = lexical.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+/**
+ * Two reads whose kinds the store does not say (a number is the lexeme it was written with) order as numbers where both
+ * are numbers and as text where either is not; a lexeme compared as text puts 100 before 9.
+ */
+fun orderedReads(left: ColumnRef, op: String, right: ColumnRef): Expr {
+    val l = Cast(left, "float8"); val r = Cast(right, "float8")
+    val numbers = BinaryExpr(Is(l, null, negated = true), "AND", Is(r, null, negated = true))
+    return BinaryExpr(BinaryExpr(numbers, "AND", BinaryExpr(l, op, r)), "OR", BinaryExpr(Not(numbers), "AND", BinaryExpr(left, op, right)))
+}
+
+/** `min` or `max` of a read: the number where the reads are numbers, else the text, as [orderedReads] decides pairs. */
+fun extremumOf(name: String, read: ColumnRef): Expr =
+    Call("coalesce", s_[Call(name, s_[Cast(read, "float8")]), Call(name, s_[read])])
+
 enum class SparqlTokenKind { IRI, PNAME, VAR, STRING, NUMBER, WORD, PUNCT, EOF }
 class SparqlToken(val kind: SparqlTokenKind, val text: String, val line: Int) {
     override fun toString(): String = if (kind == SparqlTokenKind.EOF) "end of query" else "'$text'"
@@ -455,7 +475,12 @@ class SparqlParser(val src: String) {
         next()
         val right = additive()
         val numeric = left.isNumeric() || right.isNumeric()
-        return BinaryExpr(if (numeric) numeric(left) else stored(left), if (op == "!=") "<>" else op, if (numeric) numeric(right) else stored(right))
+        val sql = if (op == "!=") "<>" else op
+        return when {
+            numeric -> BinaryExpr(numeric(left), sql, numeric(right))
+            sql in ORDERING_OPERATORS && left is ColumnRef && right is ColumnRef -> orderedReads(left, sql, right)
+            else -> BinaryExpr(stored(left), sql, stored(right))
+        }
     }
 
     /** A boolean literal compares as the lexeme the store holds. */
@@ -508,14 +533,15 @@ class SparqlParser(val src: String) {
             in SPARQL_AGGREGATES -> {
                 if (word("DISTINCT")) fail("$upper(DISTINCT …) is not supported")
                 val arg: Expr = if (take("*")) { if (upper != "COUNT") fail("$upper(*) is not an aggregate"); Star } else expression()
-                Call(upper.lowercase(), s_[if (upper == "SUM" || upper == "AVG") numeric(arg) else arg])
+                if ((upper == "MIN" || upper == "MAX") && arg is ColumnRef) extremumOf(upper.lowercase(), arg)
+                else Call(upper.lowercase(), s_[if (upper == "SUM" || upper == "AVG") numeric(arg) else arg])
             }
             "BOUND" -> Is(expression(), null, negated = true)
             "CONTAINS", "STRSTARTS", "STRENDS" -> {
                 val subject = expression()
                 expectPunct(",")
                 val needle = ((expression() as? LitExpr)?.lit as? StringLiteral)?.asString() ?: fail("$upper needs a string literal")
-                val lexical = lexicalOf(needle).replace("%", "\\%").replace("_", "\\_")
+                val lexical = likeLiteral(lexicalOf(needle))
                 val pattern = when (upper) { "CONTAINS" -> "%$lexical%"; "STRSTARTS" -> "\"$lexical%"; else -> "%$lexical\"%" }
                 BinaryExpr(subject, "LIKE", LitExpr(StringLiteral(pattern.toSeries())))
             }

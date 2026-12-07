@@ -42,7 +42,17 @@ data class LcncNode(
     val children: Series<LcncNode> = emptySeriesOf(),
     /** Preview state — the result pane stays open before and across runs, so output fills it in place. */
     val preview: Boolean = false,
-)
+) {
+    /**
+     * [params] as a document, a fact, an observed default or an observation may carry them: the value of a param its contract
+     * draws as a password is blank, so a key a person typed lives in the credential store and nowhere else.
+     */
+    val publicParams: Map<String, String> get() {
+        val specs = LcncContracts.find(type)?.params ?: return params
+        if (params.none { specs[it.key]?.secret == true }) return params
+        return params.mapValues { if (specs[it.key]?.secret == true) "" else it.value }
+    }
+}
 
 /** Viewport (pan/zoom) persisted with the program so a reload restores the exact camera. */
 data class LcncView(

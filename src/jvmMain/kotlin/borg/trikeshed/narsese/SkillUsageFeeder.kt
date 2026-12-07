@@ -1,6 +1,6 @@
 package borg.trikeshed.narsese
 
-import borg.trikeshed.parse.reify
+import borg.trikeshed.parse.reifyStrict
 
 import borg.trikeshed.lib.Series
 import borg.trikeshed.lib.emptySeriesOf
@@ -30,7 +30,7 @@ class SkillUsageFeeder(private val profileDir: File) {
     suspend fun load(): Series<SkillUsageRecord> = withContext(Dispatchers.IO) {
         val f = File(profileDir, "skills/.usage.json")
         if (!f.isFile) return@withContext emptySeriesOf()
-        val parsed = runCatching { reify(f.readText()) }.getOrNull() as? Map<*, *>
+        val parsed = runCatching { reifyStrict(f.readText()) }.getOrNull() as? Map<*, *>
             ?: return@withContext emptySeriesOf()
         @Suppress("UNCHECKED_CAST")
         SkillUsageLedger.records(parsed as Map<String, Any?>)

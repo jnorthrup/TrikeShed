@@ -2,6 +2,7 @@ package borg.trikeshed.lcnc
 
 import borg.trikeshed.parse.reify
 import borg.trikeshed.parse.reifyMap
+import borg.trikeshed.parse.reifyStrict
 import borg.trikeshed.parse.jsonOf
 
 import borg.trikeshed.job.*
@@ -564,6 +565,10 @@ object CouncilNodes {
             (p as? Map<*, *>)?.let { pm ->
                 val personas = (pm["personas"] as? List<*>)?.map { it.toString() }
                     ?: (pm["experts"] as? Number)?.toInt()?.let { n ->
+                        // build() refuses a panel outside 1..MAX_PERSONAS; a count is refused here, before List(n) holds n of them.
+                        require(n in 1..CouncilProgram.MAX_PERSONAS) {
+                            "council personas out of bounds for panel '${pm["name"] ?: "panel"}': $n (allowed 1..${CouncilProgram.MAX_PERSONAS})"
+                        }
                         List(n) { i -> CouncilProgram.DEFAULT_PERSONAS[i % CouncilProgram.DEFAULT_PERSONAS.size] }
                     }
                     ?: CouncilProgram.DEFAULT_PERSONAS
@@ -631,7 +636,10 @@ object CouncilNodes {
         }
     }
 
-    /** The LAST balanced `{…}` object in [text] that parses as a JSON map. */
+    /**
+     * The LAST balanced `{…}` object in [text] that is a JSON object. A candidate is read strictly: `reify` answers an empty
+     * map for `{7.2}`, `{see above}` and `{{"a":1}}`, so a reply that ends in a brace pair of prose would take that for the verdict.
+     */
     private fun lastBalancedObject(text: String): Map<String, Any?>? {
         var end = text.lastIndexOf('}')
         while (end >= 0) {
@@ -658,7 +666,7 @@ object CouncilNodes {
                 }
             }
             if (start >= 0) {
-                val parsed = runCatching { reify(text.substring(start, end + 1)) }.getOrNull()
+                val parsed = runCatching { reifyStrict(text.substring(start, end + 1)) }.getOrNull()
                 if (parsed is Map<*, *>) {
                     @Suppress("UNCHECKED_CAST")
                     return parsed as Map<String, Any?>

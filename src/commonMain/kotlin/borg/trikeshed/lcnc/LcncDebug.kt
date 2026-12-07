@@ -121,7 +121,7 @@ class LcncDebug(stepping: Boolean = true, private val allowInterventions: Boolea
         val fields = if (ValueBudget(maxNodes = 128, maxChars = 4096).violation(address) == null)
             address.toMutableMap() else mutableMapOf<String, Any?>("locationOmitted" to "payload_limit")
         val observation = LcncInvocationLedger.Invocation(fields)
-        observation.capture("params", node.params)
+        observation.capture("params", node.publicParams)
         observation.capture("inputs", inputs)
         frame?.let {
             observation.capture("bindings", it.bindings)

@@ -60,6 +60,16 @@ def run_inference(sources_frames, sumo, lex):
 
 def write_outputs(out_dir, suffix, results, meta):
     groups = aggregate(results)
+    for stat in meta['sources']:  # sentences the frame rules raised on: a finding of the stage, grouped by what they raised
+        for r in stat.get('refused', ()):
+            g = groups[('refused', r['error'])]
+            g['count'] += 1
+            g['sources'][stat['id']] += 1
+            if len(g['examples']) < 6 and all(e['quote'] != r['quote'] for e in g['examples']):
+                g['examples'].append({'source': stat['id'], 'section': r['section'], 'rule': None, 'quote': r['quote'],
+                                      'u16Begin': r['u16Begin'], 'u16End': r['u16End'], 'span': None})
+            if len(g['details']) < 2:
+                g['details'].append({'kind': 'refused', 'key': r['error'], 'sentence': r['sentence']})
     gaps = []
     for (kind, key), g in sorted(groups.items(), key=lambda kv: (-kv[1]['count'], kv[0])):
         gaps.append({'kind': kind, 'key': key, 'count': g['count'], 'sources': dict(g['sources']),
@@ -96,7 +106,6 @@ def main():
     manifest = json.load(open(a.manifest))
     sumo_root, maps, nltk_dir = default_paths()
 
-    t0 = time.time()
     nlp = pipeline(use_gpu=not a.cpu)
     meta_parser = parser_metadata(nlp)
     sources_frames = []
@@ -108,28 +117,28 @@ def main():
         source = {k: v for k, v in src.items() if k not in ('text',)}
         source['textSha256'] = sha(src['text'])
         rec = parse_source(nlp, meta_parser, source, text, blocks, cache)
-        fs = []
-        prev = None
-        for s in rec['sentences']:
-            fs.extend(fr.leading_alias(s, prev, text))
-            fs.extend(fr.frames(s, text))
-            prev = s
+        fs, refused = fr.frames_of(rec['sentences'], text)
         sources_frames.append((source, fs))
         words = sum(len(s['words']) for s in rec['sentences'])
-        parse_stats.append({'id': src['id'], 'blocks': len(blocks), 'sentences': len(rec['sentences']), 'words': words,
-                            'parseSeconds': rec['seconds'], 'frames': len(fs)})
+        stat = {'id': src['id'], 'blocks': len(blocks), 'sentences': len(rec['sentences']), 'words': words,
+                'parseSeconds': rec['seconds'], 'frames': len(fs)}
+        if refused:
+            stat['refused'] = refused
+        parse_stats.append(stat)
         print(f"{src['id']}: {len(blocks)} blocks, {len(rec['sentences'])} sentences, {words} words, "
-              f"parse {rec['seconds']}s, {len(fs)} frames", flush=True)
+              f"parse {rec['seconds']}s, {len(fs)} frames" + (f", {len(refused)} sentences refused" if refused else ''),
+              flush=True)
 
     sumo = load_sumo(sumo_root, cache)
     lex = Lexicon(maps, nltk_dir)
+    t_inference = time.time()  # the stage the line below names: from here (parse and framing are done), not from the start of the process
     meta = {'parser': meta_parser, 'sources': parse_stats,
             'sumo': {'root': sumo_root, 'files': len(sumo.files), 'terms': len(sumo.known),
                      'pins': pin_lines(sumo_root)},
             'wordnet': lex.sources, 'generativeModels': 0}
     results = run_inference(sources_frames, sumo, lex)
     gaps, summary = write_outputs(a.out, '', results, meta)
-    print(f'inference: {len(results)} frames, {len(gaps)} gap groups, {time.time() - t0:.1f}s', flush=True)
+    print(f'inference: {len(results)} frames, {len(gaps)} gap groups, {time.time() - t_inference:.1f}s', flush=True)
 
     if a.overlay:
         extended = copy.deepcopy(sumo)

@@ -279,17 +279,43 @@ fun formulaTokens(formula: String): List<FormulaToken> {
     return tokens
 }
 
-/** `workbookNumber`: finite numbers pass, booleans are 1/0, blank is 0, numeric strings parse, else throw. */
+/**
+ * JS `Number(text)`: the text without its white space (JavaScript's, which includes the byte order mark) is `0` when empty, `Infinity`
+ * and `-Infinity` by name, a `0x`, `0o` or `0b` integer, or a decimal `[+-]digits[.digits][e[+-]digits]`, and `NaN` for anything else. Java's
+ * `toDouble` also reads `5d`, `1F`, `NaN`, `Infinity` and `0x1p3`, which JavaScript does not.
+ */
+fun jsNumber(text: String): Double {
+    val t = text.trim { it.isWhitespace() || it == '\uFEFF' }
+    if (t.isEmpty()) return 0.0
+    if (t.length > 2 && t[0] == '0') {
+        val radix = when (t[1]) { 'x', 'X' -> 16; 'o', 'O' -> 8; 'b', 'B' -> 2; else -> 0 }
+        if (radix != 0) {
+            var value = 0.0
+            for (c in t.substring(2)) {
+                val digit = if (c.code < 128) c.digitToIntOrNull(radix) else null
+                if (digit == null) return Double.NaN
+                value = value * radix + digit
+            }
+            return value
+        }
+    }
+    return when {
+        t == "Infinity" || t == "+Infinity" -> Double.POSITIVE_INFINITY
+        t == "-Infinity" -> Double.NEGATIVE_INFINITY
+        JS_DECIMAL.matches(t) -> t.toDouble()
+        else -> Double.NaN
+    }
+}
+
+private val JS_DECIMAL = Regex("[+-]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
+
+/** `workbookNumber`: finite numbers pass, booleans are 1/0, blank is 0, numeric strings parse as JavaScript parses them, else throw. */
 fun workbookNumber(value: Any?): Double = when (value) {
     is Double -> if (value.isFinite()) value else throw IllegalArgumentException("not numeric")
     is Number -> value.toDouble()
     is Boolean -> if (value) 1.0 else 0.0
     null -> 0.0
-    is String -> {
-        if (value.trim().isEmpty()) 0.0
-        else value.toDoubleOrNull() ?: throw IllegalArgumentException("not numeric")
-    }
-    else -> value.toString().toDoubleOrNull() ?: throw IllegalArgumentException("not numeric")
+    else -> jsNumber(value.toString()).takeIf { it.isFinite() } ?: throw IllegalArgumentException("not numeric")
 }
 
 /** `workbookTruthy`. */
@@ -308,8 +334,8 @@ fun workbookFunction(name: String, args: List<Any?>): Any? {
         when (value) {
             null -> null
             is Number -> value.toDouble().takeIf { it.isFinite() }
-            is String -> if (value.trim().isEmpty()) null else value.toDoubleOrNull()
-            else -> value.toString().toDoubleOrNull()
+            is String -> if (value.trim().isEmpty()) null else jsNumber(value).takeIf { it.isFinite() }
+            else -> jsNumber(value.toString()).takeIf { it.isFinite() }
         }
     }
     return when (name.uppercase()) {
@@ -472,10 +498,33 @@ object FormulaEvaluator {
     }
 }
 
-/** JS `String(number)`: integral doubles print without the fraction ("7", not "7.0"). */
-fun jsNumberString(value: Double): String =
-    if (value.isFinite() && value == floor(value) && kotlin.math.abs(value) < 1e15) value.toLong().toString()
-    else value.toString()
+/**
+ * JS `String(number)` (ECMAScript Number::toString): the platform's shortest digits, laid out as JavaScript lays them out. Plain digits
+ * from 1e-6 up to 1e21 (`0.0005`, `1000000000000000`, not `5.0E-4` and `1.0E15`), `e+21` and `e-7` beyond, no `.0` on an integral
+ * value, `0` for either zero, `NaN`, `Infinity` and `-Infinity` by name.
+ */
+fun jsNumberString(value: Double): String {
+    if (value.isNaN()) return "NaN"
+    if (value == 0.0) return "0"
+    if (value.isInfinite()) return if (value > 0) "Infinity" else "-Infinity"
+    val text = kotlin.math.abs(value).toString() // "123.45", "1.0E-5" or "1e-7": the digits are the shortest that round-trip
+    val e = text.indexOfFirst { it == 'e' || it == 'E' }
+    val mantissa = if (e < 0) text else text.substring(0, e)
+    val exponent = if (e < 0) 0 else text.substring(e + 1).removePrefix("+").toInt()
+    val whole = mantissa.substringBefore('.')
+    val all = whole + mantissa.substringAfter('.', "")
+    val lead = all.length - all.trimStart('0').length
+    val digits = all.trimStart('0').trimEnd('0')
+    val k = digits.length
+    val n = whole.length - lead + exponent // the value is 0.<digits> x 10^n
+    val body = when {
+        n in k..21 -> digits + "0".repeat(n - k)
+        n in 1..21 -> digits.substring(0, n) + "." + digits.substring(n)
+        n in -5..0 -> "0." + "0".repeat(-n) + digits
+        else -> (if (k == 1) digits else digits.substring(0, 1) + "." + digits.substring(1)) + "e" + (if (n - 1 < 0) "-" else "+") + kotlin.math.abs(n - 1)
+    }
+    return if (value < 0) "-$body" else body
+}
 
 /** `workbookDisplay`: the rendered cell — numbers trimmed to 10 decimal places, errors as #ERR. */
 fun workbookDisplay(sheet: WorkbookSheet, row: Int, col: Int): String = try {

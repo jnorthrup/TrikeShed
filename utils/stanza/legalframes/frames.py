@@ -276,7 +276,9 @@ def durations(s: Sentence):
         unit = UNITS.get(s.low(i)) or UNITS.get(s.lem(i))
         if not unit:
             continue
-        nums = s.ch(i, 'nummod')
+        # A number that follows its unit ("years 0": a checkbox read as a number) is not the unit's number: the span would
+        # be empty, and quote([]) ended the whole document.
+        nums = [k for k in s.ch(i, 'nummod') if k < i]
         if not nums:
             continue
         lo = min(nums + [k for k in s.ch(i, 'amod', 'compound') if k < i])
@@ -563,3 +565,25 @@ def frames(record: dict, text: str) -> list[dict]:
 
     _attach_durations(s, out, durations(s))
     return out
+
+
+def frames_of(sentences: list[dict], text: str) -> tuple[list[dict], list[dict]]:
+    """A source's frames in sentence order, and the sentences that could not be framed.
+
+    A sentence the rules raise on is a finding, not the end of the run (one such sentence in 63,656 ended a layer of
+    2,987 and wrote nothing): it contributes no frame, it is listed with its index, section, UTF-16 span, quote and the
+    exception, and every other sentence is framed as it would have been. A sentence is framed whole or refused whole."""
+    out: list[dict] = []
+    refused: list[dict] = []
+    prev = None
+    for s in sentences:
+        try:
+            got = [*leading_alias(s, prev, text), *frames(s, text)]
+        except Exception as failure:
+            refused.append({'sentence': s.get('index'), 'section': s.get('section'), 'u16Begin': s.get('u16Begin'),
+                            'u16End': s.get('u16End'), 'quote': s.get('quote'),
+                            'error': f'{type(failure).__name__}: {failure}'})
+        else:
+            out.extend(got)
+        prev = s
+    return out, refused

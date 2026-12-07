@@ -1,7 +1,7 @@
 package borg.trikeshed.modelmux
 
 import borg.trikeshed.lib.*
-import borg.trikeshed.parse.reify
+import borg.trikeshed.parse.reifyStrict
 
 /** Endpoint roster name × model ID. These are routing identities, never credential values. */
 typealias EndpointModel = Join<String, String>
@@ -35,7 +35,7 @@ data class BrainChatOptions(
             val raw = fields["models"]
             val parsed = when {
                 raw == null || raw is String && raw.isBlank() -> emptyList<Any?>()
-                raw is String -> try { reify(raw) } catch (_: Exception) {
+                raw is String -> try { reifyStrict(raw) } catch (_: Exception) {
                     throw IllegalArgumentException("models must be a list of endpoint/model pairs")
                 }
                 else -> raw

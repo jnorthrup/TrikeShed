@@ -92,8 +92,11 @@ class BeliefWire(
             }
 
             method == "GET" && p == "/api/beliefs/render" -> {
-                val rendered = memoryFiles?.renderTo()
-                    ?: return json(mapOf("error" to "memory files not wired"), 503)
+                val files = memoryFiles ?: return json(mapOf("error" to "memory files not wired"), 503)
+                // The loop is render, user edit, re-ingest, revise: what the operator typed into the file since the last render reaches
+                // the bag before the file is written again (ingest was once at daemon boot, and a GET then erased every later edit).
+                files.ingestUserEdits()
+                val rendered = files.renderTo()
                 JvmKanbanServer.HttpResponse(200, rendered.a, "text/plain; charset=utf-8")
             }
 

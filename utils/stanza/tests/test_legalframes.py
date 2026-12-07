@@ -331,10 +331,6 @@ class DefinitionAdmissionTests(unittest.TestCase):
         self.assertEqual(terms, {})
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class PinRecordTests(unittest.TestCase):
     """A summary names the SUMO selection it read; the pin record must hold every line, not its first twelve."""
 
@@ -349,3 +345,68 @@ class PinRecordTests(unittest.TestCase):
     def test_a_root_without_pins_records_none(self):
         with tempfile.TemporaryDirectory() as root:
             self.assertIsNone(pin_lines(root))
+
+
+class DurationTests(unittest.TestCase):
+    """A duration is a number before its unit; `years 0` (a checkbox read as a number) is not one, and must not end the document."""
+
+    def spans(self, text, words):
+        return fr.durations(fr.Sentence(sentence(text, words), text))
+
+    def test_a_number_before_its_unit_is_the_units_number(self):
+        text = 'Notify us within 30 days.'
+        spans = self.spans(text, [word(1, 'Notify', 'notify', 'VERB', 'VB', 0, 'root', 0),
+                                  word(2, 'us', 'we', 'PRON', 'PRP', 1, 'obj', 7),
+                                  word(3, 'within', 'within', 'ADP', 'IN', 5, 'case', 10),
+                                  word(4, '30', '30', 'NUM', 'CD', 5, 'nummod', 17),
+                                  word(5, 'days', 'day', 'NOUN', 'NNS', 1, 'obl', 20),
+                                  word(6, '.', '.', 'PUNCT', '.', 1, 'punct', 24)])
+        self.assertEqual([(d['unit'], d['value'], d['marker'], d['quote'], d['begin'], d['end']) for d in spans],
+                         [('day', 30, 'within', 'within 30 days', 10, 24)])
+
+    def test_a_number_after_its_unit_is_no_duration_and_raises_nothing(self):
+        text = 'years 0 every year.'
+        self.assertEqual(self.spans(text, [word(1, 'years', 'year', 'NOUN', 'NNS', 0, 'root', 0),
+                                           word(2, '0', '0', 'NUM', 'CD', 1, 'nummod', 6),
+                                           word(3, 'every', 'every', 'DET', 'DT', 4, 'det', 8),
+                                           word(4, 'year', 'year', 'NOUN', 'NN', 1, 'nmod:unmarked', 14),
+                                           word(5, '.', '.', 'PUNCT', '.', 1, 'punct', 18)]), [])
+
+    def test_a_marker_before_a_unit_whose_number_follows_it_is_no_duration_either(self):
+        text = 'within years 0.'
+        self.assertEqual(self.spans(text, [word(1, 'within', 'within', 'ADP', 'IN', 2, 'case', 0),
+                                           word(2, 'years', 'year', 'NOUN', 'NNS', 0, 'root', 7),
+                                           word(3, '0', '0', 'NUM', 'CD', 2, 'nummod', 13),
+                                           word(4, '.', '.', 'PUNCT', '.', 2, 'punct', 14)]), [])
+
+
+class FramesOfTests(unittest.TestCase):
+    """One sentence the rules raise on is refused and listed; every other sentence is framed as it would have been alone."""
+
+    def records(self):
+        first = sentence(HOLD, HOLD_WORDS)
+        broken = {'index': 1, 'section': 'II', 'u16Begin': 40, 'u16End': 52, 'quote': 'A broken one', 'begin': 40, 'end': 52}
+        return first, broken, dict(first, index=2)
+
+    def test_a_sentence_that_raises_is_refused_whole_and_the_others_are_framed_as_before(self):
+        first, broken, third = self.records()
+        framed, refused = fr.frames_of([first, broken, third], HOLD)
+        self.assertEqual(framed, fr.frames(first, HOLD) + fr.frames(third, HOLD))
+        self.assertTrue(any(f['sentence'] == 2 for f in framed), 'the sentence after the refused one has its frames')
+        self.assertEqual(refused, [{'sentence': 1, 'section': 'II', 'u16Begin': 40, 'u16End': 52, 'quote': 'A broken one',
+                                    'error': "KeyError: 'words'"}])
+
+    def test_where_nothing_raises_the_frames_are_the_ones_of_each_sentence_in_order(self):
+        first, _, third = self.records()
+        self.assertEqual(fr.frames_of([first, third], HOLD), (fr.frames(first, HOLD) + fr.frames(third, HOLD), []))
+
+    def test_a_sentence_that_reads_a_refused_neighbour_is_refused_with_the_reason(self):
+        first, broken, _ = self.records()
+        alias = dict(first, index=2, quote='(“Coinbase,” “we,” “us,” and “our”). This applies.')
+        framed, refused = fr.frames_of([broken, alias], HOLD)
+        self.assertEqual(framed, [])
+        self.assertEqual([(r['sentence'], r['error']) for r in refused], [(1, "KeyError: 'words'"), (2, "KeyError: 'words'")])
+
+
+if __name__ == '__main__':
+    unittest.main()
