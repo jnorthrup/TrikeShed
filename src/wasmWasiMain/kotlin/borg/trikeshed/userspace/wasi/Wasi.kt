@@ -35,6 +35,7 @@ private external fun pathRename(fd: Int, old: Int, oldLen: Int, newFd: Int, new:
 @WasmImport("wasi_snapshot_preview1", "environ_get") private external fun environGet(environ: Int, buf: Int): Int
 @WasmImport("wasi_snapshot_preview1", "args_sizes_get") private external fun argsSizesGet(count: Int, size: Int): Int
 @WasmImport("wasi_snapshot_preview1", "args_get") private external fun argsGet(argv: Int, buf: Int): Int
+@WasmImport("wasi_snapshot_preview1", "proc_exit") private external fun procExit(code: Int)
 @WasmImport("wasi_snapshot_preview1", "sock_accept") private external fun sockAccept(fd: Int, flags: Int, result: Int): Int
 @WasmImport("wasi_snapshot_preview1", "sock_recv")
 private external fun sockRecv(fd: Int, iovs: Int, count: Int, flags: Int, nread: Int, oflags: Int): Int
@@ -341,6 +342,9 @@ object Wasi {
     } }
 
     /** The program's arguments as their bytes, its name first. */
+    /** proc_exit: ends the instance with [code]. */
+    fun exit(code: Int) = procExit(code)
+
     val arguments: List<ByteArray> by lazy { blobs({ c, s -> argsSizesGet(c, s) }, { v, b -> argsGet(v, b) }) }
 
     private fun clock(id: Int): Long = withScopedMemoryAllocator { a ->

@@ -2010,7 +2010,6 @@ gh api repos/jnorthrup/TrikeShed/pages/builds -X POST && gh api repos/jnorthrup/
 **Common tasks registered** (`build.gradle.kts`):
 - `jvmBenchBenchmark` (and the other `<target>BenchBenchmark` tasks) — kotlinx-benchmark over `src/commonBench`
 - `printForgeGallery` — JVM text grid of catalog + blackboard
-- `runForgeJvm` — Compose Desktop shell
 - `generateForgePages` — static documentation Sync task (stages `jvm`[,`js`,`wasm`] → docs/), not the live Panels runtime
 - `runOroborosDaemon` (jvmJar + staged lib, like `utils/oroboros`), `runKanbanHttpServerJvm` (staged classpath) — launchers; `-Pjdwp=PORT[,suspend]` attaches a debugger
 - `generateForgeAssets` — bakes `src/commonMain/resources/web/{index.html,styles.css}` into `borg.trikeshed.forge.generated.ForgeAssets` (ByteArray chunk objects, 5000 bytes each). `ForgeApp.kt` fills the `{{SEED}}`, `{{STYLES}}`, `{{GALLERY}}` and `{{BUNDLES}}` slots; browser code is supplied by the compiled Kotlin bundles, not a generated `scriptJs` field.
