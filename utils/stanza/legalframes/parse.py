@@ -22,14 +22,28 @@ def model_dir() -> str:
                           os.path.expanduser('~/.local/share/TrikeShed/stanza/resources'))
 
 
-def pipeline(use_gpu: bool = True):
+def pipeline(use_gpu: bool = True, device=None):
     import stanza
     import torch
+
+    from .backend import resolve_backend
+
+    chosen = resolve_backend(
+        requested=device or ('auto' if use_gpu else 'cpu'),
+        cuda_available=torch.cuda.is_available(),
+        hip=bool(getattr(torch.version, 'hip', None)),
+        mps_available=torch.backends.mps.is_available(),
+    )
     kw = {}
-    if use_gpu and not torch.cuda.is_available() and torch.backends.mps.is_available():
-        kw['device'] = 'mps'
-    return stanza.Pipeline('en', dir=model_dir(), processors=PROCESSORS, download_method=None,
-                           use_gpu=use_gpu, logging_level='WARN', **kw)
+    if chosen['torchDevice']:
+        kw['device'] = chosen['torchDevice']
+    nlp = stanza.Pipeline('en', dir=model_dir(), processors=PROCESSORS, download_method=None,
+                          use_gpu=chosen['useGpu'], logging_level='WARN', **kw)
+    try:
+        nlp._trikeshed_backend = chosen
+    except Exception:
+        pass
+    return nlp
 
 
 def _sha256(path: str) -> str:
@@ -52,6 +66,7 @@ def parser_metadata(nlp) -> dict:
                 models.setdefault(name, []).append({'file': os.path.relpath(path, model_dir()), 'sha256': _sha256(path)})
     res = os.path.join(model_dir(), 'resources.json')
     meta = {'implementation': 'stanza', 'version': stanza.__version__, 'torch': torch.__version__,
+            'backend': getattr(nlp, '_trikeshed_backend', None),
             'processors': PROCESSORS, 'models': models, 'generative': False}
     if os.path.isfile(res):
         meta['resourcesJsonSha256'] = _sha256(res)

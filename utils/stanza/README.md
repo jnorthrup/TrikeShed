@@ -1,4 +1,12 @@
-# utils/stanza: legal frames → SUMO checks → taxonomy gaps
+# stanza-mlnix: legal frames → SUMO checks → taxonomy gaps
+
+A fork of TrikeShed's `utils/stanza` integration (the Stanza LSTM processors plus the
+legal-frame rules over them), made standalone and mlnix-only: there is no Maven, Gradle or
+Makefile here. `mlnix/stanza.nix` is the build schema — it picks the host's tensor device
+class, names the held model files by sha256, and emits the settings the run reads.
+`legalframes/backend.py` makes the same choice at runtime: Apple silicon is the MLX device
+class (Stanza's PyTorch checkpoints execute on MPS there), Windows/Kali x86_64 uses CUDA
+(nvidia-smi) or ROCm (rocm-smi), and a CPU-only x86_64 host falls back to CPU.
 
 A deterministic pass over legal text with no generative model. Stanza's UD parser (tokenize, mwt, pos,
 lemma, depparse, ner) reads each sentence; hand-written rules over the dependency tree pull out frames:
@@ -10,10 +18,18 @@ Findings are taxonomy observations with file:line provenance, never legal conclu
 Quotes are always cut from the source by offset (code points, plus UTF-16 for browsers). Lemmas,
 truecasing and parse repairs are annotations for matching; no statement is rewritten.
 
-## Setup (once, online)
+## Setup (once, online, mlnix only)
 
-    ./setup.sh            # own venv (py3.12, stanza 1.15.0, nltk 3.9.2), en models, WordNet,
-                          # WordNetMappings30 verb/adj files at the pinned SUMO ref
+    mlnix eval --json mlnix/stanza.nix -A model     # this host's device class, files, env
+    mlnix eval --raw  mlnix/stanza.nix -A aria2 | aria2c --input-file=-   # en models zip
+    python3.12 -m venv .venv && .venv/bin/pip install stanza==1.15.0 nltk==3.9.2
+    unzip -q ~/.local/share/TrikeShed/stanza/resources/default.zip -d ~/.local/share/TrikeShed/stanza/resources
+    mlnix eval --json mlnix/stanza.nix -A verify    # true once the files are held
+
+`TRIKESHED_STANZA_RESOURCES` overrides the resources directory and
+`TRIKESHED_STANZA_DEVICE` overrides the tensor backend (`auto`, `cpu`, `cuda`, `rocm`,
+`mps`, `mlx`). WordNet 3.0 for the lexicon comes from the NLTK data directory under the
+resources home.
 
 The SUMO corpus is the repo's pinned full corpus (`utils/sumo/sumo-full-corpus.pins`, built by
 `./gradlew fetchSumoFullCorpus`). Runs are offline after setup.
