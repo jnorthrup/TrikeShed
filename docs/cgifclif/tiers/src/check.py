@@ -3,7 +3,7 @@
 # Usage: python3 -I check.py [seven-tiers.clif]
 import re, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from atoms5 import A
+from atoms6 import A
 TOK = re.compile(r"'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\"|\(|\)|[^\s()'\"]+")
 def parse(s):
     toks = TOK.findall(s); pos = 0

@@ -120,10 +120,10 @@
   },
   "supplementary": {
    "verified": 7,
-   "partial": 0,
+   "partial": 1,
    "unverified": 0
   },
-  "components": 62,
+  "components": 66,
   "archive_items": 188,
   "files": 792
  },
@@ -6163,6 +6163,189 @@
      ]
     }
    ]
+  },
+  {
+   "n": 44,
+   "wave": 6,
+   "tier": 2,
+   "label": "Chancery and Exchequer practice: primary rules, writs and statutes (added at the user's request)",
+   "supplementary": true,
+   "status": "partial",
+   "components": [
+    {
+     "key": "tennessee-code-1858-chancery",
+     "author": "Tennessee General Assembly; R.J. Meigs and W.F. Cooper (compilers)",
+     "title": "Code of Tennessee (1858), chancery chapters: jurisdiction §§ 4279-4311; clerk and master §§ 4085-4087; process, pro confesso and contempt §§ 4344-4383; master's office and rules §§ 4414-4424; enforcement of decrees §§ 4478-4489",
+     "work_date": "1858 (sections derived from N.C. Acts 1787 ch. 22 and Tenn. Acts 1801 ch. 6, 1835-36 ch. 4)",
+     "status": "partial",
+     "edition_swap": null,
+     "anchors": "Section numbers and derivations checked against the history notes of Tenn. Code Ann. titles 16, 18 and 21 (sections still in force); repealed sections (demurrer, plea, answer) not yet traced",
+     "sources": [
+      {
+       "repo": "hathitrust",
+       "id": "mdp.35112103368272",
+       "url": "https://babel.hathitrust.org/cgi/pt?id=mdp.35112103368272",
+       "edition": "The Code of Tennessee. Enacted by the General assembly of 1857-'8 (E. G. Eastman and company, state printers, Nashville)",
+       "date": "1858",
+       "volume": null,
+       "role": "primary",
+       "how_verified": "catalog.hathitrust.org/api/volumes/brief/recordnumber/008595935.json (catalog record 008595935); same volume as tennessee-statute-codes (seed 36)",
+       "pd_basis": "published 1858; HathiTrust rightsCode pd (Full view)"
+      }
+     ],
+     "leads": [
+      {
+       "repo": "github",
+       "id_or_url": "unicourt/cic-code-tn (Tenn. Code Ann. HTML with history notes)",
+       "note": "used only to map 1858 section numbers and their 1787-1836 derivations"
+      }
+     ],
+     "rejected": [],
+     "where_looked": "Tenn. Code Ann. titles 16, 18, 21 history notes (2026-12-08)",
+     "role": "primary",
+     "priors": [
+      {
+       "tier": 2,
+       "f": 0.6,
+       "c": 0.4,
+       "e": 0.54,
+       "w": 0.6667,
+       "source": "added 2026-12-08 at the user's request as primary Chancery practice sources for tier 2, supplementary"
+      }
+     ]
+    },
+    {
+     "key": "registrum-brevium",
+     "author": "Chancery (ed. Simon Theloall et al.)",
+     "title": "Registrum brevium tam originalium quam judicialium (Register of Writs)",
+     "work_date": "13th-16th c. (printed 1531; ed. 1687)",
+     "status": "partial",
+     "edition_swap": null,
+     "anchors": "Opens with the writ of right; original and judicial writs; forms of writs of course",
+     "sources": [
+      {
+       "repo": "hathitrust",
+       "id": "record 010430277",
+       "url": "https://catalog.hathitrust.org/Record/010430277",
+       "edition": "Registrum brevium ... ad vetus exemplar manuscriptum (assigns of R. and E. Atkins, for T. Bassett)",
+       "date": "1687",
+       "volume": null,
+       "role": "primary",
+       "how_verified": "Online Books Page listing ha010430277 (2026-12-08); HathiTrust item id not pinned (catalog not reachable from this session)",
+       "pd_basis": "published 1687"
+      }
+     ],
+     "leads": [],
+     "rejected": [],
+     "where_looked": "Online Books Page, subject Great Britain. Court of Chancery",
+     "role": "primary",
+     "priors": [
+      {
+       "tier": 2,
+       "f": 0.6,
+       "c": 0.4,
+       "e": 0.54,
+       "w": 0.6667,
+       "source": "added 2026-12-08 at the user's request as primary Chancery practice sources for tier 2, supplementary"
+      }
+     ]
+    },
+    {
+     "key": "chancery-general-orders",
+     "author": "Great Britain. Court of Chancery",
+     "title": "General Orders of the High Court of Chancery (consolidated 1860; new orders 1841)",
+     "work_date": "1841-1860 (orders from the 17th c. consolidated)",
+     "status": "partial",
+     "edition_swap": null,
+     "anchors": null,
+     "sources": [
+      {
+       "repo": "hathitrust",
+       "id": "record 011544298",
+       "url": "https://catalog.hathitrust.org/Record/011544298",
+       "edition": "The consolidated general orders of the High Court of Chancery (V. & R. Stevens and G.S. Norton)",
+       "date": "1860",
+       "volume": null,
+       "role": "primary",
+       "how_verified": "Online Books Page listing ha011544298 (2026-12-08); item id not pinned",
+       "pd_basis": "published 1860"
+      },
+      {
+       "repo": "hathitrust",
+       "id": "record 007660493",
+       "url": "https://catalog.hathitrust.org/Record/007660493",
+       "edition": "The new orders for the regulation of the practice and proceedings of the Court of Chancery",
+       "date": "1841",
+       "volume": null,
+       "role": "alternate",
+       "how_verified": "HathiTrust catalog page (Full view, University of California copy), 2026-12-08",
+       "pd_basis": "published 1841"
+      }
+     ],
+     "leads": [
+      {
+       "repo": "unsearched",
+       "id_or_url": "Bacon's Ordinances (1618); Clarendon's Orders (1661); Beames, General Orders of the High Court of Chancery (1815)",
+       "note": "the older orders that hold the roots of pro confesso, demurrer and plea practice; no scan pinned yet"
+      }
+     ],
+     "rejected": [],
+     "where_looked": "Online Books Page, subject Great Britain. Court of Chancery",
+     "role": "primary",
+     "priors": [
+      {
+       "tier": 2,
+       "f": 0.6,
+       "c": 0.4,
+       "e": 0.54,
+       "w": 0.6667,
+       "source": "added 2026-12-08 at the user's request as primary Chancery practice sources for tier 2, supplementary"
+      }
+     ]
+    },
+    {
+     "key": "dialogus-de-scaccario",
+     "author": "Richard FitzNeal (ed. A. Hughes, C.G. Crump and C. Johnson)",
+     "title": "De necessariis observantiis scaccarii dialogus (Dialogus de Scaccario)",
+     "work_date": "c.1179 (Oxford ed. 1902)",
+     "status": "partial",
+     "edition_swap": null,
+     "anchors": "Book I: the lower and upper Exchequer; Book II: summons and the sheriff's account",
+     "sources": [
+      {
+       "repo": "hathitrust",
+       "id": "record 006565280",
+       "url": "https://catalog.hathitrust.org/Record/006565280",
+       "edition": "De necessariis observantiis scaccarii dialogus, commonly called Dialogus de scaccario (Clarendon Press)",
+       "date": "1902",
+       "volume": null,
+       "role": "primary",
+       "how_verified": "Online Books Page, Great Britain. Exchequer (2026-12-08); HathiTrust shows US access only",
+       "pd_basis": "published 1902"
+      }
+     ],
+     "leads": [
+      {
+       "repo": "madox-exchequer",
+       "id_or_url": "Madox, History of the Exchequer (1711) prints the Dialogus",
+       "note": "an older printing already in seed 29"
+      }
+     ],
+     "rejected": [],
+     "where_looked": "Online Books Page",
+     "role": "primary",
+     "priors": [
+      {
+       "tier": 2,
+       "f": 0.6,
+       "c": 0.4,
+       "e": 0.54,
+       "w": 0.6667,
+       "source": "added 2026-12-08 at the user's request as primary Chancery practice sources for tier 2, supplementary"
+      }
+     ]
+    }
+   ]
   }
  ],
  "wave0_datasets": [
@@ -7607,7 +7790,8 @@
   "Hale, Prerogatives of the King: unprinted before 1976 (BL Hargrave MS 94); the Analysis (1713) stands in.",
   "1796 Tennessee constitution as a standalone text: only in Thorpe vol. 6 (1909).",
   "Repository endpoints that failed from this environment (HathiTrust babel, Google Books, Gallica, MDZ, TeVA, BAILII, CommonLII, CAP static, Perseus, Wikisource): page-image and OCR-coordinate answers for those are unverified.",
-  "Six Tennessee reporter pins were not checked for is_dark."
+  "Six Tennessee reporter pins were not checked for is_dark.",
+  "Seed 44 (Chancery practice, added 2026-12-08): HathiTrust item ids not pinned and no files listed; not yet in the aria2 list or the zst metadata file. Bacon's Ordinances (1618), Clarendon's Orders (1661) and Beames' Orders (1815) not yet found."
  ],
  "items": {
   "summatheologicao0008fath": {

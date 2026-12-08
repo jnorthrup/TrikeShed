@@ -1,19 +1,19 @@
 # Seven tiers, drafted from recall
 
-`seven-tiers.clif` holds 322 doctrine atoms for the seven authority tiers of the
+`seven-tiers.clif` holds 358 doctrine atoms for the seven authority tiers of the
 seed manifest, written from memory of the seed works, not from scanned text.
 Each atom cites its passage by reference, carries a NARS truth value below the
 manifest's scan priors, and marks doubtful items with an `unsure` note.
 
 | Tier | Name | Atoms |
 |---|---|---|
-| 7 | Eternal and divine law | 56 |
-| 6 | Natural law and synderesis | 60 |
-| 5 | Canon law, conscience, jus gentium, law merchant | 66 |
-| 4 | Fundamental organic compacts and prerogative | 42 |
-| 3 | Reified equity, Chancery in personam | 34 |
-| 2 | Ministerial and ex officio duties | 28 |
-| 1 | Positive municipal law | 36 |
+| 7 | Eternal and divine law | 57 |
+| 6 | Natural law and synderesis | 61 |
+| 5 | Canon law, conscience, jus gentium, law merchant | 77 |
+| 4 | Fundamental organic compacts and prerogative | 45 |
+| 3 | Reified equity, Chancery in personam | 35 |
+| 2 | Ministerial and ex officio duties | 43 |
+| 1 | Positive municipal law | 40 |
 
 Tier order comes from `../seed-manifest/manifest.json`: 7 is highest,
 `(TierAbove 7 6) ... (TierAbove 2 1)`.
@@ -55,6 +55,47 @@ The CLIF scan spec (Claude Doc, revisions 755 to 757) was changed to match:
   Tenn. Const. 1796 art. XI §§ 8 and 17, art. X §2, and Vanzant v Waddel at 270.
   Pomeroy's "regards as done" maxim moved to § 365, where a reported case cites it.
 
+## History pass, 2026-12-08
+
+Done at the user's direction: law rides on its history, so the newest statement
+must not stand alone or quietly displace the older one.
+
+- Recency rule narrowed. `later` now decides a same-tier conflict only between
+  two entries of the same work (lex posterior), via `sameAuthority`. Across
+  works an older authority stands beside a newer one at the same tier, and the
+  conflict is left for a human. The spec's axioms block was changed to match.
+- New seed 44 (tier 2, supplementary, partial): primary Chancery and Exchequer
+  practice. Components: the Tennessee Code of 1858 chancery sections
+  (§§ 4085-87, 4279-4311, 4344-83, 4414-24, 4478-89, same HathiTrust volume as
+  the code seed), the Registrum Brevium (1687 ed.), the Chancery General Orders
+  (1841 and 1860 collections) and the Dialogus de Scaccario (1902 ed.).
+  No item ids or files are pinned yet, and it is not in the aria2 list or the
+  zst metadata.
+- Tier 2 gained 15 atoms. Ten come from the 1858 Code, each with the act it
+  derives from (N.C. 1787 ch. 22; Tenn. 1801 ch. 6; 1835-36 ch. 4) and its
+  current T.C.A. section; the derivations are in
+  `/mnt/project-files/cgifclif/tiers/sources/`. Tier 2 atoms acting only as
+  defeaters fell from 11 to 4.
+- The other 21 new atoms trace newer statements back: Westminster II c.24 (in consimili
+  casu), Bracton, Habeas Corpus Act 1679, Coke on Littleton,
+  Fletcher v Ashburner (1779), the 1796 Tennessee Constitution's courts, jury
+  and ex post facto clauses, Digest, Institutes, Code and Sext rules, Bartolus,
+  Grotius, Hooker and Pufendorf.
+- 29 new doctrine families tie each modern atom to its older roots. Atoms
+  dated 1700 or later with no family member at least 50 years older fell from
+  50 to 9.
+
+### History still missing (no source in the manifest)
+
+- Bacon's Ordinances (1618), Clarendon's Orders (1661), Beames' Orders (1815):
+  the English roots of pro confesso, demurrer and plea. Mitford's three
+  pleading atoms and the pro confesso atoms stop at Tenn. 1801.
+- The repealed Tenn. 1801 ch. 6 sections on demurrer, plea and answer.
+- Coke's Reports (Calvin's Case 1608, Bonham's Case 1610) and the N.C. 1778
+  reception act: roots of the 1796 continuity clause.
+- Francis' Maxims of Equity (1728).
+- Remaining Story and Pomeroy section numbers.
+
 ## Rebuild
 
 ```
@@ -70,4 +111,5 @@ python3 -I check.py ../seven-tiers.clif   # prints 0 and [] when clean
 - Year Books, Martens and Cooper's reports have typing atoms only.
 - The Code of 1858 reception section is still unplaced (the 1796 clause now anchors it); Twelve Tables numbering is editorial.
 - Aquinas II-II q.120 lies outside the seed volume.
-- Tier 2's Chancery practice atoms have no primary source to confirm them, so 11 of 28 still act only as defeaters.
+- Tier 2: three Mitford pleading atoms and 4 Inst. 84 still act only as defeaters (4 of 43).
+- Seed 44's Registrum and Dialogus atoms rest on recall of editions not yet scanned.
