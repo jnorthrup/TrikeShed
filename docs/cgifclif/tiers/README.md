@@ -1,6 +1,6 @@
 # Seven tiers, drafted from recall
 
-`seven-tiers.clif` holds 358 doctrine atoms for the seven authority tiers of the
+`seven-tiers.clif` holds 376 doctrine atoms for the seven authority tiers of the
 seed manifest, written from memory of the seed works, not from scanned text.
 Each atom cites its passage by reference, carries a NARS truth value below the
 manifest's scan priors, and marks doubtful items with an `unsure` note.
@@ -11,9 +11,9 @@ manifest's scan priors, and marks doubtful items with an `unsure` note.
 | 6 | Natural law and synderesis | 61 |
 | 5 | Canon law, conscience, jus gentium, law merchant | 77 |
 | 4 | Fundamental organic compacts and prerogative | 45 |
-| 3 | Reified equity, Chancery in personam | 35 |
-| 2 | Ministerial and ex officio duties | 43 |
-| 1 | Positive municipal law | 40 |
+| 3 | Reified equity, Chancery in personam | 41 |
+| 2 | Ministerial and ex officio duties | 51 |
+| 1 | Positive municipal law | 44 |
 
 Tier order comes from `../seed-manifest/manifest.json`: 7 is highest,
 `(TierAbove 7 6) ... (TierAbove 2 1)`.
@@ -85,15 +85,39 @@ must not stand alone or quietly displace the older one.
   dated 1700 or later with no family member at least 50 years older fell from
   50 to 9.
 
-### History still missing (no source in the manifest)
+### Part 2: the missing sources added
 
-- Bacon's Ordinances (1618), Clarendon's Orders (1661), Beames' Orders (1815):
-  the English roots of pro confesso, demurrer and plea. Mitford's three
-  pleading atoms and the pro confesso atoms stop at Tenn. 1801.
+At the user's request the sources listed as missing were looked for and added.
+
+- Bacon's Chancery ordinances (1618) join seed 44. The 1642 printing was read
+  online, so eight new tier 2 atoms cite checked ordinance numbers: demurrer
+  and plea (Ord. 58), hearing on bill and answer (64), contempt process (9, 77),
+  sequestration (27, 29-30), the contemnor not heard (78), suits after judgment
+  (33-34), bills of review (1) and references to two Masters (45-51). Beames'
+  1815 collection is listed as an alternate.
+- Seed 45 holds Coke's Reports (1826 Thomas and Fraser edition). Calvin's Case
+  (checked at 7 Co. Rep. 4b, 14b and 18a) roots the 1796 continuity clause and
+  natural law as part of English law; Bonham's Case roots fundamental law.
+- Scott's Revisal (1821), Haywood and Cobbs (1831) and Caruthers and Nicholson
+  (1836) are now sources of the Tennessee statute seed. The North Carolina
+  reception act (1778 ch. 5, from 1715 ch. 5) is traced through the history
+  note of N.C. Gen. Stat. § 4-1.
+- Seed 46 holds Francis' Maxims of Equity (1791 and 1823 printings; the 1728
+  first edition was not found online). Its maxims join the clean hands,
+  equality and substance families.
+- Pro confesso now reaches back to Gilbert's Forum Romanum and Johnson v
+  Desmineere (1683), both taken from a Maryland report's citations.
+- Four new families: demurrer and plea, pleading admits facts, contempt
+  disables, and the form of an English bill.
+- Recent-only atoms fell from 9 to 2, both typing atoms. Tier 2 atoms acting
+  only as defeaters fell from 4 to 1 (4 Inst. 84).
+
+### History still missing
+
+- Clarendon's Orders (1661) and Beames' full text: not seen in full view.
 - The repealed Tenn. 1801 ch. 6 sections on demurrer, plea and answer.
-- Coke's Reports (Calvin's Case 1608, Bonham's Case 1610) and the N.C. 1778
-  reception act: roots of the 1796 continuity clause.
-- Francis' Maxims of Equity (1728).
+- No HathiTrust item ids are pinned for seeds 44-46, and none of them is in the
+  aria2 list or the zst metadata yet.
 - Remaining Story and Pomeroy section numbers.
 
 ## Rebuild
@@ -111,5 +135,5 @@ python3 -I check.py ../seven-tiers.clif   # prints 0 and [] when clean
 - Year Books, Martens and Cooper's reports have typing atoms only.
 - The Code of 1858 reception section is still unplaced (the 1796 clause now anchors it); Twelve Tables numbering is editorial.
 - Aquinas II-II q.120 lies outside the seed volume.
-- Tier 2: three Mitford pleading atoms and 4 Inst. 84 still act only as defeaters (4 of 43).
-- Seed 44's Registrum and Dialogus atoms rest on recall of editions not yet scanned.
+- Tier 2: only 4 Inst. 84 still acts only as a defeater (1 of 51).
+- Seed 44's Registrum and Dialogus atoms, Bonham's Case, the Francis maxims and the two pro confesso roots rest on recall or on a later citation; each is marked unsure.

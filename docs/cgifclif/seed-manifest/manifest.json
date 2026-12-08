@@ -120,10 +120,10 @@
   },
   "supplementary": {
    "verified": 7,
-   "partial": 1,
+   "partial": 3,
    "unverified": 0
   },
-  "components": 66,
+  "components": 69,
   "archive_items": 188,
   "files": 792
  },
@@ -5302,6 +5302,50 @@
        "role": "primary",
        "how_verified": "catalog.hathitrust.org/api/volumes/brief/recordnumber/008595935.json (catalog record 008595935)",
        "pd_basis": "published 1858; HathiTrust rightsCode pd (Full view)"
+      },
+      {
+       "repo": "hathitrust",
+       "id": "record 008595929",
+       "url": "https://catalog.hathitrust.org/Record/008595929",
+       "edition": "Scott, Laws of the State of Tennessee, including those of North Carolina now in force in this state, 1715-1820 (Knoxville: Heiskell & Brown), 2 vols",
+       "date": "1821",
+       "volume": null,
+       "role": "alternate",
+       "how_verified": "Online Books Page, subject Tennessee (2026-12-08); item ids not pinned",
+       "pd_basis": "published 1821"
+      },
+      {
+       "repo": "hathitrust",
+       "id": "record 010447996",
+       "url": "https://catalog.hathitrust.org/Record/010447996",
+       "edition": "Scott's Revisal, second catalog record (Heiskell & Brown)",
+       "date": "1821",
+       "volume": null,
+       "role": "alternate",
+       "how_verified": "Online Books Page, subject Tennessee (2026-12-08); item ids not pinned",
+       "pd_basis": "published 1821"
+      },
+      {
+       "repo": "hathitrust",
+       "id": "record 008595933",
+       "url": "https://catalog.hathitrust.org/Record/008595933",
+       "edition": "Haywood and Cobbs, The statute laws of the State of Tennessee of a public and general nature (Knoxville: F.S. Heiskell)",
+       "date": "1831",
+       "volume": null,
+       "role": "alternate",
+       "how_verified": "Online Books Page, subject Tennessee (2026-12-08); item ids not pinned",
+       "pd_basis": "published 1831"
+      },
+      {
+       "repo": "hathitrust",
+       "id": "record 102823783",
+       "url": "https://catalog.hathitrust.org/Record/102823783",
+       "edition": "Caruthers and Nicholson, Compilation of the statutes of Tennessee",
+       "date": "1836",
+       "volume": null,
+       "role": "alternate",
+       "how_verified": "Online Books Page, subject Tennessee (2026-12-08); item ids not pinned",
+       "pd_basis": "published 1836"
       }
      ],
      "leads": [
@@ -5317,7 +5361,7 @@
       }
      ],
      "rejected": [],
-     "where_looked": "Only the 1858 Code was verified (HathiTrust API via the Online Books Page entry for W.F. Cooper). Scott's Revisal (1821), Caruthers & Nicholson (1836), Meigs' Digest (1848) and the session laws were not searched: the shared WebFetch budget (400 per hour) ran out partway through this run.",
+     "where_looked": "Only the 1858 Code was verified (HathiTrust API via the Online Books Page entry for W.F. Cooper). Scott's Revisal (1821), Caruthers & Nicholson (1836), Meigs' Digest (1848) and the session laws were not searched: the shared WebFetch budget (400 per hour) ran out partway through this run. Scott's Revisal, Haywood and Cobbs and Caruthers and Nicholson found on the Online Books Page 2026-12-08 (catalog records only). N.C. reception acts (1715 ch. 5; 1778 ch. 5, Potter's Revisal ch. 133) traced through the history note of N.C. Gen. Stat. § 4-1.",
      "role": "primary",
      "priors": [
       {
@@ -6342,6 +6386,184 @@
        "e": 0.54,
        "w": 0.6667,
        "source": "added 2026-12-08 at the user's request as primary Chancery practice sources for tier 2, supplementary"
+      }
+     ]
+    },
+    {
+     "key": "bacon-chancery-ordinances",
+     "author": "Francis Bacon, Lord Chancellor",
+     "title": "Ordinances made by the Right Honourable Sir Francis Bacon ... for the better and more regular administration of justice in the Chancery (101 ordinances)",
+     "work_date": "1618-1619 (printed 1642; reprinted in Beames, General Orders, 1815)",
+     "status": "partial",
+     "edition_swap": null,
+     "anchors": "Ord. 1-5 bills of review; 9, 27, 29-30 contempt process and sequestration; 33-34 suits after judgment; 45-51 references to Masters; 57-60 demurrers and pleas; 64 hearing on bill and answer; 77-78 contempts",
+     "sources": [
+      {
+       "repo": "earlyprint",
+       "id": "A28357",
+       "url": "https://distantreader.org/stacks/earlyprint/txt/A28357.txt",
+       "edition": "Ordinances made by the Right Honourable Sir Francis Bacon (London: M. Walbanke and L. Chapman), EEBO-TCP transcription",
+       "date": "1642",
+       "volume": null,
+       "role": "primary",
+       "how_verified": "text read 2026-12-08: ordinances 1-5, 9, 27, 29, 30, 33, 34, 45, 47, 51, 57-60, 64, 77, 78 located by number",
+       "pd_basis": "printed 1642"
+      },
+      {
+       "repo": "google-books",
+       "id": "Y_JiAAAAcAAJ",
+       "url": null,
+       "edition": "Beames, The General Orders of the High Court of Chancery, from the year 1600 to the present period, collated with the Register's Book (London)",
+       "date": "1815",
+       "volume": null,
+       "role": "alternate",
+       "how_verified": "Google Play listing found by search 2026-12-08; page not reachable, full view not confirmed",
+       "pd_basis": "published 1815"
+      }
+     ],
+     "leads": [
+      {
+       "repo": "archive.org",
+       "id_or_url": "baconworks07bacouoft",
+       "note": "Spedding, Works of Francis Bacon vol. 7, which prints the ordinances; seen in search, not opened"
+      },
+      {
+       "repo": "unsearched",
+       "id_or_url": "Clarendon's Orders (1661)",
+       "note": "expected in Beames (1815), not yet seen"
+      }
+     ],
+     "rejected": [],
+     "where_looked": "web search; EarlyPrint text; Online Books Page, Great Britain. Court of Chancery",
+     "role": "primary",
+     "priors": [
+      {
+       "tier": 2,
+       "f": 0.6,
+       "c": 0.4,
+       "e": 0.54,
+       "w": 0.6667,
+       "source": "added 2026-12-08 at the user's request: Bacon's Chancery ordinances, oldest printed general orders, supplementary"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 45,
+   "wave": 6,
+   "tier": 1,
+   "label": "Coke's Reports (added at the user's request, for the roots of reception and fundamental law)",
+   "supplementary": true,
+   "status": "partial",
+   "components": [
+    {
+     "key": "coke-reports",
+     "author": "Sir Edward Coke (ed. J.H. Thomas and J.F. Fraser)",
+     "title": "The Reports of Sir Edward Coke, in thirteen parts (1572-1617)",
+     "work_date": "1600-1659 (parts 1-11 printed 1600-1615; ed. 1826)",
+     "status": "partial",
+     "edition_swap": null,
+     "anchors": "Calvin's Case 7 Co. Rep. 1a (natural law 4b, 12b-14b; conquered kingdoms 17b-18a); Dr Bonham's Case 8 Co. Rep. 113b, 118a",
+     "sources": [
+      {
+       "repo": "hathitrust",
+       "id": "record 008595440",
+       "url": "https://catalog.hathitrust.org/Record/008595440",
+       "edition": "The reports of Sir Edward Coke, new ed. with notes by Thomas and Fraser (London: J. Butterworth and son), 6 vols",
+       "date": "1826",
+       "volume": null,
+       "role": "primary",
+       "how_verified": "HathiTrust catalog record read 2026-12-08; viewability and item ids not shown",
+       "pd_basis": "published 1826"
+      },
+      {
+       "repo": "constitution.org",
+       "id": "Calvins_Case-7_Coke_Report_1a_77_ER_377",
+       "url": "https://constitution.org/2-Authors/coke/Calvins_Case-7_Coke_Report_1a_77_ER_377.html",
+       "edition": "transcription of Calvin's Case from the Fraser edition",
+       "date": null,
+       "volume": "Part 7",
+       "role": "alternate",
+       "how_verified": "read 2026-12-08 at folios 4b, 14b and 18a",
+       "pd_basis": "1608 report; 1826 edition"
+      }
+     ],
+     "leads": [
+      {
+       "repo": "english-reports",
+       "id_or_url": "English Reports vols 76-77 (King's Bench)",
+       "note": "Coke's Reports reprinted; not pinned"
+      }
+     ],
+     "rejected": [],
+     "where_looked": "web search; HathiTrust catalog; constitution.org",
+     "role": "reporter",
+     "priors": [
+      {
+       "tier": 1,
+       "f": 0.6,
+       "c": 0.4,
+       "e": 0.54,
+       "w": 0.6667,
+       "source": "added 2026-12-08 at the user's request: Coke's Reports, the root reports for reception and fundamental law, supplementary"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "n": 46,
+   "wave": 6,
+   "tier": 3,
+   "label": "Francis' Maxims of Equity (added at the user's request, for the roots of the equity maxims)",
+   "supplementary": true,
+   "status": "partial",
+   "components": [
+    {
+     "key": "francis-maxims-equity",
+     "author": "Richard Francis",
+     "title": "Maxims of Equity, collected from and proved by cases out of the books of the best authority in the High Court of Chancery",
+     "work_date": "1728 (Dublin ed. 1791; Richmond ed. 1823)",
+     "status": "partial",
+     "edition_swap": "1728 first edition not found online; the 1791 and 1823 reprints stand in",
+     "anchors": "Fourteen maxims, each followed by cases",
+     "sources": [
+      {
+       "repo": "hathitrust",
+       "id": "record 010450038",
+       "url": "https://catalog.hathitrust.org/Record/010450038",
+       "edition": "Maxims of equity ... with the case of the Earl of Coventry (printed by Henry Watts)",
+       "date": "1791",
+       "volume": null,
+       "role": "primary",
+       "how_verified": "Online Books Page, Richard Francis (2026-12-08); item ids not pinned",
+       "pd_basis": "published 1791"
+      },
+      {
+       "repo": "hathitrust",
+       "id": "record 010450039",
+       "url": "https://catalog.hathitrust.org/Record/010450039",
+       "edition": "Maxims of equity (Shepard and Pollard, printers)",
+       "date": "1823",
+       "volume": null,
+       "role": "alternate",
+       "how_verified": "Online Books Page, Richard Francis (2026-12-08); item ids not pinned",
+       "pd_basis": "published 1823"
+      }
+     ],
+     "leads": [],
+     "rejected": [],
+     "where_looked": "web search; Online Books Page",
+     "role": "router",
+     "priors": [
+      {
+       "tier": 3,
+       "f": 0.6,
+       "c": 0.4,
+       "e": 0.54,
+       "w": 0.6667,
+       "source": "added 2026-12-08 at the user's request: Francis' Maxims of Equity, the first collection of equity maxims, supplementary"
       }
      ]
     }
@@ -7791,7 +8013,7 @@
   "1796 Tennessee constitution as a standalone text: only in Thorpe vol. 6 (1909).",
   "Repository endpoints that failed from this environment (HathiTrust babel, Google Books, Gallica, MDZ, TeVA, BAILII, CommonLII, CAP static, Perseus, Wikisource): page-image and OCR-coordinate answers for those are unverified.",
   "Six Tennessee reporter pins were not checked for is_dark.",
-  "Seed 44 (Chancery practice, added 2026-12-08): HathiTrust item ids not pinned and no files listed; not yet in the aria2 list or the zst metadata file. Bacon's Ordinances (1618), Clarendon's Orders (1661) and Beames' Orders (1815) not yet found."
+  "Seeds 44-46 (added 2026-12-08 at the user's request): no HathiTrust item ids pinned and no files listed; not yet in the aria2 list or the zst metadata file. Clarendon's Orders (1661) and Beames (1815) not yet seen in full view; Francis's 1728 first edition not found online."
  ],
  "items": {
   "summatheologicao0008fath": {
