@@ -1,6 +1,6 @@
 import json, sys, re, collections
 import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from atoms4 import A
+from atoms7 import A
 M = json.load(open(sys.argv[1]))
 OUT = sys.argv[2]
 
@@ -29,15 +29,15 @@ def toplevel(f):
 
 FAMILIES = {
  'equity-corrects-letter': ('Equity corrects a law where its general words fail the case, by the lawgiver\'s intent.',
-   ['aristotle.epieikeia-corrects-law','aristotle.equity-intention','aquinas.letter-and-necessity','aquinas.epikeia-virtue','stgerman.equity-defined','digest.praetorian-law','digest.sense-not-words','digest.aequitas-spectanda','colitt.equity-of-statute','case.earl-of-oxford','gilbert.praetorian-analogy','grotius.equitable-interpretation','pothier.common-intention']),
+   ['aristotle.epieikeia-corrects-law','aristotle.equity-intention','aquinas.letter-and-necessity','aquinas.epikeia-virtue','stgerman.equity-defined','digest.praetorian-law','digest.sense-not-words','digest.aequitas-spectanda','colitt.equity-of-statute','case.earl-of-oxford','gilbert.praetorian-analogy','grotius.equitable-interpretation','pothier.common-intention','pomeroy.maxim-substance','digest.intent-over-words', 'francis.substance']),
  'no-unjust-enrichment': ('No one is to be enriched at another\'s expense; what is gained so is restored.',
    ['aristotle.corrective','cicero.no-gain-from-another','digest.no-enrichment-12.6.14','digest.no-enrichment-50.17.206','pufendorf.restitution','domat.payment-not-due','grotius.restore-and-enrichment','gratian.restitution-penance','sext.peccatum-non-dimittitur','pomeroy.constructive-trust','case.keech-v-sandford']),
  'pacta-servanda': ('Agreements are to be kept.',
-   ['digest.pacta-servabo','liber-extra.pacta-nuda','pufendorf.pacts-kept','grotius.promises','grotius.appetitus-societatis','vattel.faith-of-treaties','cicero.justice-first-office','xii.uti-lingua','us.contracts-clause','case.fletcher-v-peck']),
+   ['digest.pacta-servabo','liber-extra.pacta-nuda','pufendorf.pacts-kept','grotius.promises','grotius.appetitus-societatis','vattel.faith-of-treaties','cicero.justice-first-office','xii.uti-lingua','us.contracts-clause','case.fletcher-v-peck','case.dartmouth-college','tn.no-retrospective']),
  'unjust-law-not-law': ('An enactment contrary to natural or divine law is not law.',
-   ['augustine.unjust-law-not-law','aquinas.all-law-from-eternal','aquinas.conclusion-and-determination','aquinas.unjust-law-binding','cicero.pernicious-decrees','cicero.decrees-not-justice','gratian.natural-law-prevails','finch.positive-against-reason-void','bl.law-of-nature-supreme','hooker.consent-makes-law']),
+   ['augustine.unjust-law-not-law','aquinas.all-law-from-eternal','aquinas.conclusion-and-determination','aquinas.unjust-law-binding','cicero.pernicious-decrees','cicero.decrees-not-justice','gratian.natural-law-prevails','finch.positive-against-reason-void','bl.law-of-nature-supreme','hooker.consent-makes-law', 'case.calvins-natural-law']),
  'law-of-the-land': ('No one is deprived of liberty or property except by judgment of peers or the law of the land.',
-   ['mc.c39-law-of-land','mc.confirmation-1297','coke2.due-process','por.consent-to-taxes','us.due-process-takings','us.fourteenth','tn.law-of-land']),
+   ['mc.c39-law-of-land','mc.confirmation-1297','coke2.due-process','por.consent-to-taxes','us.due-process-takings','us.fourteenth','tn.law-of-land','case.vanzant-v-waddel']),
  'justice-not-sold-or-delayed': ('Right and justice are not sold, denied or delayed; every injury has a remedy.',
    ['mc.c40-justice-not-sold','coke2.justice-free-full-speedy','tn.open-courts','bl.ubi-jus','case.marbury-ubi-jus','pomeroy.maxim-no-wrong-without-remedy','torah.just-judgment']),
  'consent-to-burdens': ('What touches all is approved by all; no tax or law without consent.',
@@ -51,11 +51,81 @@ FAMILIES = {
  'custom-as-law': ('Reasonable long custom has the force of law.',
    ['aquinas.custom-force-of-law','digest.custom-desuetude','gratian.laws-confirmed-by-use','liber-extra.custom-reasonable','glanvill.unwritten-laws','bracton.unwritten-custom','bl.custom-tests','malynes.customary-not-sovereign']),
  'mandamus-ministerial': ('A clear ministerial duty can be compelled; a discretion cannot be directed.',
-   ['fitzherbert.writs-de-cursu','high.mandamus-ministerial','high.no-mandamus-discretion','case.marbury-ministerial','case.kendall-v-stokes','case.baggs-case','case.r-v-barker','coke4.chancery-two-powers']),
+   ['fitzherbert.writs-de-cursu','high.mandamus-ministerial','high.no-mandamus-discretion','case.marbury-ministerial','case.kendall-v-stokes','case.baggs-case','case.r-v-barker','coke4.chancery-two-powers','case.decatur-v-paulding','case.kentucky-v-dennison','case.mississippi-v-johnson','high.discretionary-grant','high.no-mandamus-to-illegal-act']),
  'parens-patriae': ('The sovereign has care of those who cannot care for themselves.',
-   ['staunford.idiots-lands','chitty.parens-patriae','staunford.wardship']),
+   ['staunford.idiots-lands','chitty.parens-patriae','staunford.wardship','sr.prerogativa-regis-fools','case.eyre-v-shaftsbury']),
  'equitable-defences': ('Equity withholds relief from the unclean, the stale and the volunteer.',
-   ['case.dering-clean-hands','pomeroy.maxim-clean-hands','case.smith-v-clay-laches','pomeroy.maxim-vigilant','case.ellison-volunteer','pomeroy.maxim-do-equity']),
+   ['case.dering-clean-hands','pomeroy.maxim-clean-hands','case.smith-v-clay-laches','pomeroy.maxim-vigilant','case.ellison-volunteer','pomeroy.maxim-do-equity', 'francis.do-equity', 'francis.clean-hands']),
+ 'superior-court-controls-inferior': ('A superior court keeps inferior courts and officers within their jurisdiction and makes them do justice.',
+   ['coke4.kings-bench-superintends','case.baggs-case','high.prohibition','fitzherbert.procedendo','high.quo-warranto']),
+ 'continuity-of-received-law': ('Law in force before a change of sovereignty continues until the new legislature alters it.',
+   ['tn.continuity-1796','tn.reception','cooper.tn-chancery-follows-english', 'case.calvins-case', 'nc.reception-1778']),
+ 'what-law-is': ('Law is a rule of reason or command for the community, made by whoever has charge of it.',
+   ['cicero.law-highest-reason', 'digest.ars-boni-et-aequi', 'aquinas.law-defined', 'suarez.law-defined', 'pufendorf.law-defined', 'bl.municipal-law']),
+ 'like-cases-alike': ('Like cases are decided alike; settled decisions are followed.',
+   ['bracton.like-cases', 'bl.precedent']),
+ 'dominion-over-things': ('Ownership is the right to dispose of a thing, within the law.',
+   ['bartolus.dominium', 'bl.property-dominion']),
+ 'writs-for-new-cases': ('Chancery frames writs for cases like those already provided for, and courts may issue the writs their jurisdiction needs.',
+   ['registrum.original-and-judicial', 'fitzherbert.writs-de-cursu', 'fitzherbert.magistralia', 'sr.in-consimili-casu', 'stat.judiciary-act-s14']),
+ 'writ-of-right-first': ('The writ of right is the first and highest writ, for land.',
+   ['glanvill.writ-of-right', 'registrum.writ-of-right-first', 'fitzherbert.writ-of-right']),
+ 'exchequer-account': ('The Exchequer receives and audits the revenue; sheriffs and accountants answer there.',
+   ['dialogus.two-exchequers', 'dialogus.sheriff-account', 'madox.two-exchequers', 'madox.sheriff-accounts']),
+ 'masters-and-references': ('Accounts and inquiries go to a Master or Clerk and Master, whose proceedings the Chancellor controls.',
+   ['coke4.masters-in-chancery', 'daniell.masters-references', 'tncode.references', 'tncode.master-office-controlled', 'tncode.clerk-master-is-master', 'tncode.clerk-master-duties', 'tncode.clerk-master-office-powers', 'gibson.clerk-and-master', 'bacon.references-two-masters']),
+ 'bill-taken-pro-confesso': ('A defendant who will not appear or answer has the bill taken as confessed.',
+   ['daniell.pro-confesso', 'tncode.pro-confesso', 'tncode.contempt-as-confessed', 'gilbert.pro-confesso', 'case.johnson-v-desmineere']),
+ 'decree-binds-the-person': ('Chancery acts on the person: its process compels the party, by subpoena, attachment, commitment and sequestration.',
+   ['stgerman.subpoena-for-conscience', 'case.penn-v-baltimore', 'tncode.decree-in-personam', 'tncode.sequestration', 'bacon.contempt-process', 'bacon.sequestration', 'bacon.suits-after-judgment']),
+ 'no-equity-where-law-remedies': ('Chancery helps where the common law gives no adequate remedy, and not otherwise.',
+   ['selden.no-remedy-at-law', 'story.specific-performance', 'stat.judiciary-act-s16']),
+ 'heads-of-equity': ('Equity relieves against fraud, accident and breach of confidence.',
+   ['coke4.covin-accident-confidence', 'fonblanque.three-jurisdictions', 'story.fraud-accident-mistake']),
+ 'equity-as-settled-jurisdiction': ('Equity is a court with settled rules that follows the law, not conscience at large.',
+   ['coke4.chancery-two-powers', 'case.cook-v-fountain', 'nottingham.conscience-bounded', 'case.cowper-equity-follows', 'bl.equity-not-conscience', 'story.equity-defined', 'pomeroy.maxim-follows-law', 'tncode.equity-powers']),
+ 'equality-is-equity': ('Equity is equality: where no other rule decides, burdens and benefits are shared equally.',
+   ['aristotle.corrective', 'colitt.aequitas-aequalitas', 'pomeroy.maxim-equality', 'francis.equality']),
+ 'first-in-time': ('Of equal claims, the earlier prevails.',
+   ['sext.prior-tempore', 'pomeroy.maxim-first-in-time']),
+ 'conversion-as-done': ('What ought to be done is treated as done: property directed to be converted is treated as converted.',
+   ['case.fletcher-v-ashburner', 'pomeroy.maxim-done']),
+ 'fundamental-law-controls': ('Ordinary acts contrary to the fundamental law are void, and courts so hold.',
+   ['mc.confirmation-1297', 'finch.positive-against-reason-void', 'federalist.78', 'us.supremacy', 'case.marbury-say-what-law-is', 'case.bonhams-case']),
+ 'general-law-merchant': ("Merchants' dealings are governed by a general customary law, not by local rule.",
+   ['malynes.customary-not-sovereign', 'malynes.bills-of-exchange', 'selden.fair-courts-summary', 'case.swift-v-tyson']),
+ 'power-reserved-to-people': ('Power comes from the people, who keep what they have not granted.',
+   ['fortescue.dominium-politicum', 'suarez.power-in-community', 'us.declaration-consent', 'us.articles-retained-sovereignty', 'us.ninth-tenth', 'tn.power-in-people']),
+ 'no-condemnation-without-trial': ('No one is condemned by special enactment or held without lawful trial.',
+   ['xii.privilegia', 'mc.c39-law-of-land', 'sr.habeas-corpus-1679', 'us.habeas-attainder', 'case.vanzant-v-waddel']),
+ 'no-retrospective-law': ('Laws govern future acts, not past ones.',
+   ['code.no-retroactivity', 'tn.ex-post-facto-1796', 'us.habeas-attainder', 'tn.no-retrospective']),
+ 'law-and-equity-courts': ('Courts of law and courts of equity stand side by side, each with its own jurisdiction.',
+   ['coke4.chancery-two-powers', 'us.law-and-equity', 'tn.courts-law-equity-1796', 'tn.chancery-courts', 'tncode.equity-powers', 'stat.judiciary-act-s16']),
+ 'jury-trial': ('Facts at common law are tried by the judgment of peers, by jury.',
+   ['mc.c39-law-of-land', 'tn.jury-1796', 'us.seventh-amendment']),
+ 'natural-equality': ('By nature persons, and nations, are equal.',
+   ['digest.all-equal-by-nature', 'hooker.natural-equality', 'pufendorf.natural-equality', 'wolff.equality', 'vattel.equality']),
+ 'law-of-nations-defined': ('The law of nations is natural law applied between nations, with a voluntary part made by their consent.',
+   ['digest.ius-gentium', 'suarez.ius-gentium-human', 'hooker.law-of-nations', 'grotius.voluntary-ius-gentium', 'wolff.civitas-maxima', 'vattel.defined', 'vattel.necessary-voluntary']),
+ 'plain-words': ('Plain words need no interpretation.',
+   ['digest.no-ambiguity', 'vattel.no-interpretation-needed']),
+ 'obligation-defined': ('An obligation is a bond of law binding one to perform; a contract is an agreement that makes one.',
+   ['institutes.obligatio-defined', 'pothier.contract-defined']),
+ 'mistake-of-substance': ('Mistake about the substance of the thing undoes the agreement.',
+   ['digest.error-in-substantia', 'pufendorf.mistake', 'pothier.error-substance']),
+ 'damages-limited': ('Contract damages are limited, by the value of the thing or by what was foreseen.',
+   ['code.damages-double-value', 'pothier.foreseeable-damages']),
+ 'natural-obligation': ('A natural obligation gives no action, but payment on it stands.',
+   ['digest.natural-obligation', 'pothier.natural-obligations']),
+ 'demurrer-and-plea': ('A demurrer tests the bill on its face; a plea sets up one outside fact that bars the suit.',
+   ['bacon.demurrer-plea', 'mitford.demurrer-admits', 'mitford.plea-single-point']),
+ 'pleading-admits-facts': ('A party who goes to hearing on the other side\'s pleading admits the facts it states.',
+   ['bacon.answer-admitted', 'mitford.demurrer-admits']),
+ 'contempt-disables': ('A party in contempt for not answering loses the right to be heard and may have the bill taken as confessed.',
+   ['bacon.contemnor-not-heard', 'tncode.contempt-as-confessed']),
+ 'english-bill-form': ('A bill to the Chancellor states the grievance, pleads no remedy at law and prays process and relief.',
+   ['selden.no-remedy-at-law', 'mitford.bill-parts']),
  'lex-posterior': ('Of two conflicting enactments of one authority, the later prevails.',
    ['xii.last-word-law','institutes.natural-immutable']),
 }
@@ -76,13 +146,15 @@ L(f"(cl-comment {q('doctrineTier and the spec predicate tier use the same number
 L("(forall (d f c) (if (memoryTruth d f c) (and (< c 0.5) (provenance d recall))))")
 L("(forall (d p) (if (asserts d p) (Doctrine d)))")
 L("(forall (d t) (iff (doctrineTier d t) (tier d t)))")
-L(f"(cl-comment {q('Override by tier, written against TierAbove under the manifest numbering (7 highest), as the spec authority-tiers axioms now are. Within a tier, specificity then recency decide, as in the spec.')})")
+L(f"(cl-comment {q('Override by tier, written against TierAbove under the manifest numbering (7 highest), as the spec authority-tiers axioms now are. Within a tier, specificity decides. Recency decides only between two statements of the same authority (lex posterior, as the lex-posterior family says); between different authorities a later statement does not displace an older one, and both stay as evidence for NARS revision (changed 2026-12-08 at the user\'s direction, against recency bias).')})")
 L("(forall (r s t u) (if (and (doctrineTier r t) (doctrineTier s u) (TierAbove t u) (conflicts r s)) (overrides r s)))")
 L("(forall (r s t) (if (and (doctrineTier r t) (doctrineTier s t) (conflicts r s) (more-specific r s)) (overrides r s)))")
-L("(forall (r s t) (if (and (doctrineTier r t) (doctrineTier s t) (conflicts r s) (not (more-specific s r)) (later r s)) (overrides r s)))")
+L("(forall (r s w) (if (and (fromWork r w) (fromWork s w)) (sameAuthority r s)))")
+L("(forall (r s t) (if (and (doctrineTier r t) (doctrineTier s t) (conflicts r s) (not (more-specific s r)) (later r s) (sameAuthority r s)) (overrides r s)))")
+L("(forall (r s) (if (and (conflicts r s) (not (sameAuthority r s)) (not (overrides r s)) (not (overrides s r))) (and (stands r) (stands s))))")
 L("(forall (f d) (if (and (DoctrineFamily f) (inFamily d f)) (Doctrine d)))")
-L(f"(cl-comment {q('Persuasive and secondary authority has no tier (spec, Part 3, 2026-12-06). A treatise (router role), a dictum or a party argument keeps the tier of the source it reports and acts only as a defeater (it blocks, but establishes nothing) until a primary or reported source in the same family states the same doctrine. An atom that cites a reported case counts as confirmed.')})")
-L("(forall (d) (iff (confirmedByPrimary d) (or (exists (f e v) (and (inFamily d f) (inFamily e f) (fromWork e v) (or (hasRole v primary) (hasRole v reporter))))) (citesReportedCase d)))")
+L(f"(cl-comment {q('Persuasive and secondary authority has no tier (spec, Part 3, 2026-12-06). A treatise (router role), a dictum or a party argument keeps the tier of the source it reports and acts only as a defeater (it blocks, but establishes nothing) until a primary or reported source in the same family states the same doctrine. An atom that cites a reported case counts as confirmed, and so does any atom in a family with one.')})")
+L("(forall (d) (iff (confirmedByPrimary d) (or (citesReportedCase d) (exists (f e v) (and (inFamily d f) (inFamily e f) (or (citesReportedCase e) (and (fromWork e v) (or (hasRole v primary) (hasRole v reporter)))))))))")
 L("(forall (d w) (if (and (fromWork d w) (hasRole w router) (not (hasRole w primary)) (not (confirmedByPrimary d))) (defeater d)))")
 L("(forall (d) (if (or (hasAttitude d dicta) (hasAttitude d argument)) (defeater d)))")
 L("(forall (d p) (if (and (defeater d) (asserts d p)) (not (establishes d p))))")

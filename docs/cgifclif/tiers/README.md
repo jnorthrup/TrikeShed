@@ -1,19 +1,19 @@
 # Seven tiers, drafted from recall
 
-`seven-tiers.clif` holds 318 doctrine atoms for the seven authority tiers of the
+`seven-tiers.clif` holds 376 doctrine atoms for the seven authority tiers of the
 seed manifest, written from memory of the seed works, not from scanned text.
 Each atom cites its passage by reference, carries a NARS truth value below the
 manifest's scan priors, and marks doubtful items with an `unsure` note.
 
 | Tier | Name | Atoms |
 |---|---|---|
-| 7 | Eternal and divine law | 56 |
-| 6 | Natural law and synderesis | 60 |
-| 5 | Canon law, conscience, jus gentium, law merchant | 66 |
-| 4 | Fundamental organic compacts and prerogative | 41 |
-| 3 | Reified equity, Chancery in personam | 33 |
-| 2 | Ministerial and ex officio duties | 28 |
-| 1 | Positive municipal law | 34 |
+| 7 | Eternal and divine law | 57 |
+| 6 | Natural law and synderesis | 61 |
+| 5 | Canon law, conscience, jus gentium, law merchant | 77 |
+| 4 | Fundamental organic compacts and prerogative | 45 |
+| 3 | Reified equity, Chancery in personam | 41 |
+| 2 | Ministerial and ex officio duties | 51 |
+| 1 | Positive municipal law | 44 |
 
 Tier order comes from `../seed-manifest/manifest.json`: 7 is highest,
 `(TierAbove 7 6) ... (TierAbove 2 1)`.
@@ -32,12 +32,100 @@ The CLIF scan spec (Claude Doc, revisions 755 to 757) was changed to match:
   `(forall (d w) (if (and (fromWork d w) (hasRole w router) (not (confirmedByPrimary d))) (defeater d)))`.
   So the tiers stay at seven.
 
+## Review pass, 2026-12-07
+
+- Fixed a malformed axiom: `confirmedByPrimary` had three arguments to `iff`.
+  It now reads: confirmed if the atom cites a reported case, or shares a family
+  with an atom that does or with one from a primary or reporter work.
+- `check.py` now also checks connective arity (`if`, `iff`, `not`, `that`,
+  quantifiers) across the whole generated module.
+- Tier 2: the five mandamus atoms added on 2026-12-06 (Decatur v Paulding,
+  Kentucky v Dennison, Mississippi v Johnson, and two from High) were never put
+  in the mandamus family; now they are. A new family ties King's Bench
+  superintendence (4 Inst.) to Bagg's Case, prohibition, procedendo and quo
+  warranto. Tier 2 atoms acting only as defeaters fell from 21 to 11; what is
+  left is Chancery practice (Mitford, Daniell, Madox, Gibson), which no
+  primary seed covers.
+- The parens patriae family had no primary source; it now has Prerogativa Regis
+  (tier 1) and Eyre v Countess of Shaftsbury (tier 3).
+- Tennessee: added the 1796 continuity clause (art. X §2) and Vanzant v Waddel
+  (the first atom from the Tennessee early reporters, joined to the law of the
+  land family), and a family for continuity of received law.
+- Locators checked against online copies: Pomeroy § 397 (clean hands),
+  Tenn. Const. 1796 art. XI §§ 8 and 17, art. X §2, and Vanzant v Waddel at 270.
+  Pomeroy's "regards as done" maxim moved to § 365, where a reported case cites it.
+
+## History pass, 2026-12-08
+
+Done at the user's direction: law rides on its history, so the newest statement
+must not stand alone or quietly displace the older one.
+
+- Recency rule narrowed. `later` now decides a same-tier conflict only between
+  two entries of the same work (lex posterior), via `sameAuthority`. Across
+  works an older authority stands beside a newer one at the same tier, and the
+  conflict is left for a human. The spec's axioms block was changed to match.
+- New seed 44 (tier 2, supplementary, partial): primary Chancery and Exchequer
+  practice. Components: the Tennessee Code of 1858 chancery sections
+  (§§ 4085-87, 4279-4311, 4344-83, 4414-24, 4478-89, same HathiTrust volume as
+  the code seed), the Registrum Brevium (1687 ed.), the Chancery General Orders
+  (1841 and 1860 collections) and the Dialogus de Scaccario (1902 ed.).
+  No item ids or files are pinned yet, and it is not in the aria2 list or the
+  zst metadata.
+- Tier 2 gained 15 atoms. Ten come from the 1858 Code, each with the act it
+  derives from (N.C. 1787 ch. 22; Tenn. 1801 ch. 6; 1835-36 ch. 4) and its
+  current T.C.A. section; the derivations are in
+  `/mnt/project-files/cgifclif/tiers/sources/`. Tier 2 atoms acting only as
+  defeaters fell from 11 to 4.
+- The other 21 new atoms trace newer statements back: Westminster II c.24 (in consimili
+  casu), Bracton, Habeas Corpus Act 1679, Coke on Littleton,
+  Fletcher v Ashburner (1779), the 1796 Tennessee Constitution's courts, jury
+  and ex post facto clauses, Digest, Institutes, Code and Sext rules, Bartolus,
+  Grotius, Hooker and Pufendorf.
+- 29 new doctrine families tie each modern atom to its older roots. Atoms
+  dated 1700 or later with no family member at least 50 years older fell from
+  50 to 9.
+
+### Part 2: the missing sources added
+
+At the user's request the sources listed as missing were looked for and added.
+
+- Bacon's Chancery ordinances (1618) join seed 44. The 1642 printing was read
+  online, so eight new tier 2 atoms cite checked ordinance numbers: demurrer
+  and plea (Ord. 58), hearing on bill and answer (64), contempt process (9, 77),
+  sequestration (27, 29-30), the contemnor not heard (78), suits after judgment
+  (33-34), bills of review (1) and references to two Masters (45-51). Beames'
+  1815 collection is listed as an alternate.
+- Seed 45 holds Coke's Reports (1826 Thomas and Fraser edition). Calvin's Case
+  (checked at 7 Co. Rep. 4b, 14b and 18a) roots the 1796 continuity clause and
+  natural law as part of English law; Bonham's Case roots fundamental law.
+- Scott's Revisal (1821), Haywood and Cobbs (1831) and Caruthers and Nicholson
+  (1836) are now sources of the Tennessee statute seed. The North Carolina
+  reception act (1778 ch. 5, from 1715 ch. 5) is traced through the history
+  note of N.C. Gen. Stat. § 4-1.
+- Seed 46 holds Francis' Maxims of Equity (1791 and 1823 printings; the 1728
+  first edition was not found online). Its maxims join the clean hands,
+  equality and substance families.
+- Pro confesso now reaches back to Gilbert's Forum Romanum and Johnson v
+  Desmineere (1683), both taken from a Maryland report's citations.
+- Four new families: demurrer and plea, pleading admits facts, contempt
+  disables, and the form of an English bill.
+- Recent-only atoms fell from 9 to 2, both typing atoms. Tier 2 atoms acting
+  only as defeaters fell from 4 to 1 (4 Inst. 84).
+
+### History still missing
+
+- Clarendon's Orders (1661) and Beames' full text: not seen in full view.
+- The repealed Tenn. 1801 ch. 6 sections on demurrer, plea and answer.
+- No HathiTrust item ids are pinned for seeds 44-46, and none of them is in the
+  aria2 list or the zst metadata yet.
+- Remaining Story and Pomeroy section numbers.
+
 ## Rebuild
 
 ```
 cd src
 python3 -I gen.py ../../seed-manifest/manifest.json ../seven-tiers.clif
-python3 -I check.py ../seven-tiers.clif
+python3 -I check.py ../seven-tiers.clif   # prints 0 and [] when clean
 ```
 
 ## Weakest spots
@@ -45,6 +133,7 @@ python3 -I check.py ../seven-tiers.clif
 - Tier 3 section numbers in Story and Pomeroy are approximate.
 - Bartolus and Baldus attributions and the Malynes passages are uncertain.
 - Year Books, Martens and Cooper's reports have typing atoms only.
-- Tennessee reception is unplaced; Twelve Tables numbering is editorial.
+- The Code of 1858 reception section is still unplaced (the 1796 clause now anchors it); Twelve Tables numbering is editorial.
 - Aquinas II-II q.120 lies outside the seed volume.
-- Tier 2 is still mostly treatise-only (4 sure, 14 likely, 10 unsure).
+- Tier 2: only 4 Inst. 84 still acts only as a defeater (1 of 51).
+- Seed 44's Registrum and Dialogus atoms, Bonham's Case, the Francis maxims and the two pro confesso roots rest on recall or on a later citation; each is marked unsure.
