@@ -11,7 +11,7 @@ class LoomDiscoveryTest {
     @Test fun publicCatalogDoesNotReceiveDefaultOrProviderCredentials() = runBlocking {
         val provider = assertNotNull(HarnessRegistry.byId("loom"))
         assertTrue(provider.publicModels)
-        assertNull(provider.probeModel)
+        // probeModel field removed - models are discovered dynamically from /models endpoint
         var requested = false
         val htx = openHtxElement(routeService = object : HtxRouteService {
             override suspend fun exchange(state: HtxExchangeState, request: HtxRequest): HtxExchangeResult {

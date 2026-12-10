@@ -25,7 +25,8 @@ data class ModelScriptCue(val match: String, val replies: Series<String>)
  * [fallback] answers a request no cue matches. [delayMs] holds each answer, varied ±40% at
  * random the way a model's latency varies.
  */
-class ModelScript(val name: String, val cues: Series<ModelScriptCue>, val fallback: String, val delayMs: Long = 0) {
+class ModelScript(val name: String, val cues: Series<ModelScriptCue>, val fallback: String, val delayMs: Long = 0,
+                  val exchange: suspend (Int) -> Unit = {}) {
     val url: ModelScriptUrl get() = SCHEME + name
     val turns = IntArray(cues.size)
     val gate = Mutex()
@@ -40,6 +41,7 @@ class ModelScript(val name: String, val cues: Series<ModelScriptCue>, val fallba
             val index = cues.view.indexOfFirst { it.match in probe }
             ++calls j if (index < 0) fallback else cues[index].replies.let { it[minOf(turns[index]++, it.size - 1)] }
         }
+        exchange(call)
         if (delayMs > 0) delay(Random.nextLong(delayMs * 3 / 5, delayMs * 7 / 5 + 1))
         return jsonOf(_m["id" j "$name-$call", "object" j "chat.completion", "model" j wireModel,
             "choices" j _l[_m["index" j 0, "message" j _m["role" j "assistant", "content" j reply], "finish_reason" j "stop"]],

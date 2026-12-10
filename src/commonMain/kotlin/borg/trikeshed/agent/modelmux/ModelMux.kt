@@ -687,6 +687,7 @@ class ModelMux internal constructor(
             )
             return Result.success(parsed)
         } catch (t: Throwable) {
+            if (httpStatus == 0 && t is ModelHttpFailure) httpStatus = t.status
             session.recordReceipt(
                 ModelResponseReceipt.mint(
                     modelId = modelId, providerId = session.model.b.id, requestHash = requestHash,

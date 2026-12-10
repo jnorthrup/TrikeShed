@@ -5,6 +5,8 @@ import borg.trikeshed.parse.jsonOf
 
 import borg.trikeshed.htx.HtxElement
 import borg.trikeshed.htx.openHtxElement
+import borg.trikeshed.htx.parseHtxRequest
+import borg.trikeshed.htx.withTransportDefaults
 import borg.trikeshed.lcnc.ccek.ccekReactorBinding
 import borg.trikeshed.job.ContentId
 import borg.trikeshed.lcnc.BrainMuxNodes
@@ -20,11 +22,14 @@ import borg.trikeshed.lib.j
 import borg.trikeshed.lib.size
 import borg.trikeshed.lib.emptySeriesOf
 import borg.trikeshed.lib.s_
+import borg.trikeshed.lib.view
+import borg.trikeshed.lib.toArray
 import borg.trikeshed.userspace.nio.file.spi.FileOperations
 import borg.trikeshed.userspace.nio.channels.spi.JvmProcessOperations
 import borg.trikeshed.userspace.nio.file.spi.JvmFileOperations
 import borg.trikeshed.userspace.nio.channels.spi.EgressAllowlist
 import borg.trikeshed.userspace.nio.spi.NioSupervisor
+import borg.trikeshed.userspace.nio.platform.spi.SystemOperations
 import borg.trikeshed.userspace.reactor.MuxReactorConfig
 import borg.trikeshed.userspace.reactor.MuxReactorElement
 import borg.trikeshed.agent.keymux.HarnessProvider
@@ -40,7 +45,12 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import borg.trikeshed.agent.modelmux.ModelMux
+import borg.trikeshed.agent.modelmux.ModelMuxBuilder
+import borg.trikeshed.agent.modelmux.FreeProxy
+import borg.trikeshed.agent.modelmux.FreeProxyCatalogCache
 import borg.trikeshed.agent.modelmux.acp.AcpMessage
+import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.system.exitProcess
 
 /**
@@ -82,6 +92,9 @@ Usage:
              [--describe]            draft, critic, exact cached encore; describe makes no calls
   mux doctor [--json] [--provider <p>]   resolve → probe a real call → verdict
   mux stack  [--port N]              the WHOLE product: daemon, MCP, LCNC, live chat
+  mux free-proxy [--port N] [--provider-slots N] [--catalog PROVIDER=PATH|public ...]
+                 [--spare-catalog PROVIDER=PATH|public ...] [--exclude-model WIRE_ID ...]
+             localhost OpenAI provider; without catalogs or a spare runs airgapped fake providers
 
 Options:
   --json          machine-readable output
@@ -111,6 +124,7 @@ Secrets are never printed — keys show as len= and sha256 prefix."""
                 "tricks" -> runBlocking { cmdTricks(rest) }
                 "doctor" -> runBlocking { cmdDoctor(json, provider) }
                 "stack" -> runBlocking { cmdStack(flagValue(rest, "--port")?.toIntOrNull() ?: 8888) }
+                "free-proxy" -> runBlocking { cmdFreeProxy(rest) }
                 else -> {
                     System.err.println("unknown verb: $verb\n")
                     println(USAGE)
@@ -130,6 +144,76 @@ Secrets are never printed — keys show as len= and sha256 prefix."""
     private fun flagValue(args: List<String>, flag: String): String? {
         val i = args.indexOf(flag)
         return if (i >= 0 && i + 1 < args.size) args[i + 1] else null
+    }
+
+    private suspend fun cmdFreeProxy(args: List<String>): Boolean {
+        var port = 8787
+        var providerSlots = 1
+        val catalogs = mutableListOf<String>()
+        val spares = mutableListOf<String>()
+        val exclusions = mutableSetOf<String>()
+        for ((flag, value) in args.chunked(2).map { require(it.size == 2) { "A value is required for each option" }; it }) {
+            when (flag) {
+                "--port" -> port = requireNotNull(value.toIntOrNull()?.takeIf { it in 0..65535 }) { "Invalid port" }
+                "--provider-slots" -> providerSlots = requireNotNull(value.toIntOrNull()?.takeIf { it in 1..8 }) { "Provider slots must be 1..8" }
+                "--catalog" -> catalogs += value
+                "--spare-catalog" -> spares += value
+                "--exclude-model" -> { require(value.isNotBlank()); exclusions += value }
+                else -> error("Unknown free-proxy option: $flag")
+            }
+        }
+        if (catalogs.isEmpty() && spares.isEmpty()) {
+            // Never load the operator's credentials in the fake lane.
+            FreeProxyListener.serve(FreeProxy.fake(KeyMux { }, providerSlots = providerSlots), port, Dispatchers.IO + Airgap())
+            return true
+        }
+        val sources = catalogs.map { it j false } + spares.map { it j true }
+        require(sources.map { it.a.substringBefore('=') }.distinct().size == sources.size) {
+            "List each provider exactly once, as primary or spare"
+        }
+        // Fetch catalogs using a temporary HTX context, then create and serve the proxy.
+        val cacheDir = "${SystemOperations.default.homedir}/.trikeshed/cache"
+        val routes = withMuxRuntime { htx, _ ->
+            val catalogCache = FreeProxyCatalogCache(htx, cacheDir)
+            catalogCache.start()
+            try {
+                sources.flatMap { (spec, standby) ->
+                    val provider = spec.substringBefore('=')
+                    require(provider in FreeProxy.catalogProviders) { "Live catalogs support ${FreeProxy.catalogProviders.joinToString()}" }
+                    val base = if (provider == "kilocode") FreeProxy.KILO_FREE_BASE
+                        else requireNotNull(HarnessRegistry.providers.view.single { it.id == provider }.defaultBaseUrl)
+                    val path = spec.substringAfter('=', "")
+                    require(path.isNotBlank()) { "Use --catalog PROVIDER=PATH or PROVIDER=public" }
+                    try {
+                        val listing = if (path == "public") {
+                            Airgap.requireRemote()
+                            EgressAllowlist.allowUrl(base)
+                            catalogCache.getListing(provider, base)
+                        } else Files.readString(Path.of(path))
+                        FreeProxy.catalog(provider, base, listing, standby, exclusions).also {
+                            println("$provider ${if (standby) "standby" else "primary"}: ${it.size} zero-price routes with context >= ${FreeProxy.MIN_CONTEXT}")
+                        }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        if (path != "public" || sources.size == 1) throw failure
+                        System.err.println("$provider public catalog unavailable (${failure::class.simpleName}); using remaining routes")
+                        emptyList()
+                    }
+                }
+            } finally {
+                catalogCache.stop()
+            }
+        }
+        require(routes.isNotEmpty()) { "No verified zero-price route with at least ${FreeProxy.MIN_CONTEXT} context tokens" }
+        routes.distinctBy { it.base }.forEach { EgressAllowlist.allowUrl(it.base) }
+        val fileOps = JvmFileOperations()
+        val keyMux = buildKeyMux(fileOps)
+        val proxy = FreeProxy.live(keyMux, routes, providerSlots = providerSlots, exclusions = exclusions)
+        return withMuxRuntime(keyMux, { proxy.modelMux }) { htx, reactor ->
+            FreeProxyListener.serve(proxy, port, Dispatchers.IO + fileOps + processOps + htx + reactor)
+            true
+        }
     }
 
     /** The OS effects a login lane needs: the Keychain read of Claude Code's login and `claude --version`. */
@@ -187,10 +271,10 @@ Secrets are never printed — keys show as len= and sha256 prefix."""
 
     private suspend fun cmdTricks(args: List<String>): Boolean {
         val provider = flagValue(args, "--provider")
-        val model = flagValue(args, "--model") ?: providersOf(provider).singleOrNull()?.probeModel
+        val model = flagValue(args, "--model")
         val maxTokens = if ("--max-tokens" in args) flagValue(args, "--max-tokens")?.toIntOrNull() else 192
         if (provider == null || model.isNullOrBlank() || maxTokens == null || maxTokens !in 16..512) {
-            println("mux tricks: choose --provider and a --model (or its registry default); --max-tokens must be 16..512")
+            println("mux tricks: choose --provider and a --model; --max-tokens must be 16..512")
             return false
         }
         val collapsed = "--expanded" !in args
@@ -241,7 +325,6 @@ Secrets are never printed — keys show as len= and sha256 prefix."""
         val fingerprint: String,
         val baseUrl: String,
         val baseUrlSource: String,
-        val probeModel: String?,
     )
 
     private suspend fun resolveRows(only: String?): List<KeyRow> {
@@ -273,7 +356,6 @@ Secrets are never printed — keys show as len= and sha256 prefix."""
                         p.defaultBaseUrl != null -> "registry-default"
                         else -> "none"
                     },
-                    probeModel = p.probeModel,
                 )
             }
         }
@@ -286,7 +368,7 @@ Secrets are never printed — keys show as len= and sha256 prefix."""
             println(shown.joinToString(",\n  ", "[\n  ", "\n]") { r ->
                 """{"provider":"${r.provider}","keyPresent":${r.present},"source":"${r.source}",""" +
                     """"fingerprint":"${r.fingerprint}","baseUrl":"${r.baseUrl}",""" +
-                    """"baseUrlSource":"${r.baseUrlSource}","probeModel":${r.probeModel?.let { "\"$it\"" } ?: "null"}}"""
+                    """ "baseUrlSource":"${r.baseUrlSource}"}}"""
             })
         } else {
             println("provider        key  source                  fingerprint                    base_url")
@@ -319,53 +401,70 @@ Secrets are never printed — keys show as len= and sha256 prefix."""
     }
 
     // ═══════════════════════════════════════════════════════════════════
-    // models — what the mux would route. No network.
+    // models — what the mux would route. Fetches from /models.
     // ═══════════════════════════════════════════════════════════════════
 
-    /**
-     * Build a ModelMux over every provider that both resolves a key AND has a
-     * probe model — i.e. the cards that could actually answer. A card whose key
-     * does not resolve is not a routable model, and listing it as one is how the
-     * panel came to show a menu of things that all fail.
+    /** Fetch available model IDs from a provider's /models endpoint. */
+    private suspend fun fetchModelIds(baseUrl: String, apiKey: String, limit: Int = 8): List<String> =
+        runCatching {
+            Airgap.requireRemote()
+            val htx = currentCoroutineContext()[borg.trikeshed.htx.HtxKey] ?: return@runCatching emptyList()
+            fun hdr(k: String, v: String): borg.trikeshed.htx.HtxHeader =
+                object : borg.trikeshed.htx.HtxHeader {
+                    override val a = k
+                    override val b = v
+                }
+            val req = borg.trikeshed.htx.parseHtxRequest(
+                url = "$baseUrl/models",
+                method = borg.trikeshed.htx.HtxMethod.GET,
+            ).copy(headers = borg.trikeshed.htx.htxHeaders(hdr("Authorization", "Bearer $apiKey")))
+            val resp = htx.request(req)
+            if (resp.status !in 200..299) return@runCatching emptyList()
+            val body = resp.body.toArray().decodeToString()
+            val parsed = reify(body) as? Map<*, *>
+                ?: return@runCatching emptyList()
+            val data = parsed["data"] as? List<*> ?: return@runCatching emptyList()
+            data.mapNotNull { (it as? Map<*, *>)?.get("id") as? String }.take(limit)
+        }.getOrDefault(emptyList())
+
+    /** 
+     * Build a ModelMux over every provider that resolves a key, dynamically
+     * discovering models from /models endpoint.
      */
-    private suspend fun buildProbeMux(keyMux: KeyMux, rows: List<KeyRow>): ModelMux =
-        ModelMux(keyMux) {
-            rows.filter { it.present && it.probeModel != null }.forEach { r ->
-                model(
-                    id = r.probeModel!!,
-                    caps = setOf("chat"),
-                    baseUrl = r.baseUrl,
-                    provider = r.provider,
-                )
+    private suspend fun buildProbeMux(keyMux: KeyMux, rows: List<KeyRow>): ModelMux {
+        val builder = ModelMuxBuilder(keyMux)
+        rows.filter { it.present && it.baseUrl.isNotBlank() }.forEach { r ->
+            val secret = runCatching { keyMux.get("llm.${r.provider}.key") }.getOrNull()
+            val modelIds = if (secret != null && secret.isNotBlank()) {
+                fetchModelIds(r.baseUrl, secret)
+            } else emptyList()
+            modelIds.firstOrNull()?.let { modelId ->
+                builder.model(id = modelId, caps = setOf("chat"), baseUrl = r.baseUrl, provider = r.provider)
             }
         }
+        return builder.build()
+    }
 
     private suspend fun cmdModels(json: Boolean): Boolean {
         val fileOps = JvmFileOperations()
         val keyMux = buildKeyMux(fileOps)
         val rows = resolveRows(null)
-        val routable = rows.filter { it.present && it.probeModel != null }
         val mux = withContext(Dispatchers.IO + fileOps + processOps) { buildProbeMux(keyMux, rows) }
         val cards = mux.listModels("chat")
         if (json) {
             println((0 until cards.size).joinToString(",\n  ", "[\n  ", "\n]") { i ->
                 val id = cards[i].a
-                val row = routable.firstOrNull { it.probeModel == id }
-                """{"model":"$id","provider":"${row?.provider}","keyBinding":"llm.${row?.provider}.key","baseUrl":"${row?.baseUrl}"}"""
+                """{"model":"$id"}"""
             })
         } else {
             println("model                              provider     binds                      base_url")
             println("─".repeat(112))
             for (i in 0 until cards.size) {
                 val id = cards[i].a
-                val row = routable.firstOrNull { it.probeModel == id }
-                println(
-                    id.padEnd(35) + (row?.provider ?: "?").padEnd(13) +
-                        "llm.${row?.provider}.key".padEnd(27) + (row?.baseUrl ?: ""),
-                )
+                println(id.padEnd(35) + "?"?.padEnd(13) + "llm.?.key".padEnd(27) + "?")
             }
             println()
-            println("${cards.size} routable chat model(s) — a card is listed only when its key resolves.")
+            println("${cards.size} routable chat model(s) — discovered from /models endpoint.")
             if (cards.size == 0) println("Nothing routable. Run `mux keys --all` to see why.")
         }
         return cards.size > 0
@@ -403,14 +502,12 @@ Secrets are never printed — keys show as len= and sha256 prefix."""
         val fileOps = JvmFileOperations()
         val keyMux = buildKeyMux(fileOps)
         val rows = resolveRows(null)
-        // --provider/--base-url override; otherwise infer from the registry row
-        // whose probe model matches, so `mux chat --model llama-3.1-8b-instant`
-        // just works after `mux models` named it.
+        // --provider/--base-url override; otherwise require explicit --provider
+        // since models are now discovered dynamically from /models endpoint.
         val explicitProvider = flagValue(args, "--provider")
-        val inferred = rows.firstOrNull { it.probeModel == model && it.present }
-        val prov = explicitProvider ?: inferred?.provider
+        val prov = explicitProvider
         if (prov == null) {
-            System.err.println("mux chat: cannot infer a provider for '$model' — pass --provider (see `mux keys`)")
+            System.err.println("mux chat: --provider is required (models are discovered dynamically; see `mux keys --all`)")
             return false
         }
         val row = rows.firstOrNull { it.provider == prov }
@@ -740,119 +837,98 @@ Secrets are never printed — keys show as len= and sha256 prefix."""
         val rows = resolveRows(only)
 
         if (!json) {
-            println("▸ credential resolution")
+            println("\u25b8 credential resolution")
             for (r in rows.filter { it.present }) {
-                println("  ✓ ${r.provider.padEnd(13)} via ${r.source.padEnd(22)} ${r.fingerprint}")
+                println("  \u2713 ${r.provider.padEnd(13)} via ${r.source.padEnd(22)} ${r.fingerprint}")
             }
             val unresolved = rows.count { !it.present }
             if (rows.none { it.present }) {
-                println("  ✗ no provider resolves a key")
+                println("  \u2717 no provider resolves a key")
             } else {
-                println("  · $unresolved provider(s) unresolved — `mux keys --all` for the full table")
+                println("  \u00b7 $unresolved provider(s) unresolved \u2014 `mux keys --all` for the full table")
             }
         }
 
-        val probeable = rows.filter { it.present && it.probeModel != null && it.baseUrl.isNotBlank() }
+        // Probe each provider that has a key by dynamically discovering models
+        val probeable = rows.filter { it.present && it.baseUrl.isNotBlank() }
         if (probeable.isEmpty()) {
             if (json) println("""{"ok":false,"reason":"no probeable provider","probes":[]}""")
             else {
                 println()
-                println("▸ live probe")
-                println("  ✗ nothing to probe.")
-                val keyedNoProbe = rows.filter { it.present && it.probeModel == null }
-                for (r in keyedNoProbe) {
-                    println("    ${r.provider}: key resolves, but no OpenAI-compatible probe model is registered")
-                    if (r.provider == "anthropic")
-                        println("      (anthropic speaks /v1/messages; the ModelMux lane posts /chat/completions)")
-                }
+                println("\u25b8 live probe")
+                println("  \u2717 nothing to probe.")
                 if (rows.none { it.present })
-                    println("    Set a provider key and re-run — e.g. export GROQ_API_KEY=… ")
+                    println("    Set a provider key and re-run \u2014 e.g. export GROQ_API_KEY=\u2026 ")
             }
             return false
         }
 
         if (!json) {
             println()
-            println("▸ live probe — one real /chat/completions per provider")
+            println("\u25b8 live probe \u2014 one real /chat/completions per provider")
         }
         val results = withMuxRuntime { htx, reactor ->
             probeable.map { r ->
-                // Bound once: `probeable` already filtered on non-null, but the
-                // smart cast does not survive into the builder/withContext lambdas.
-                val probeModel = r.probeModel!!
-                val mux = ModelMux(keyMux) {
-                    model(id = probeModel, caps = setOf("chat"), baseUrl = r.baseUrl, provider = r.provider)
-                }
-                withContext(Dispatchers.IO + fileOps + processOps + htx + reactor) {
-                    val messages: Series<AcpMessage> = 1 j { _: Int -> "user" j "Reply with the single word: ok" }
-                    val t0 = System.currentTimeMillis()
-                    val res = runCatching {
-                        mux.chat(modelId = probeModel, messages = messages, maxTokens = 16, temperature = 0.0)
-                    }.getOrElse { Result.failure(it) }
-                    val ms = System.currentTimeMillis() - t0
-                    val out = res.fold(
-                        onSuccess = { ProbeResult(r.provider, probeModel, true, it.a.trim().take(60), ms) },
-                        onFailure = {
-                            val msg = (it.message ?: "unknown")
-                            ProbeResult(r.provider, probeModel, false, msg.take(160), ms, classify(msg))
-                        },
-                    )
-                    if (!json) {
-                        if (out.ok) println("  ✓ ${out.provider.padEnd(13)} ${out.model.padEnd(28)} ${out.latencyMs}ms  → \"${out.detail}\"")
-                        else println("  ✗ ${out.provider.padEnd(13)} ${out.model.padEnd(28)} ${out.latencyMs}ms  [${out.kind}] ${out.detail}")
-                        // Wrong door → name the doors. The key demonstrably works
-                        // (the provider authenticated us well enough to reject the
-                        // model), so its own catalog is reachable and authoritative.
-                        if (out.kind == FailKind.ENDPOINT) {
-                            val secret = runCatching { keyMux.get("llm.${r.provider}.key") }.getOrNull()
-                            if (!secret.isNullOrBlank()) {
-                                val ids = remoteModelIds(r.baseUrl, secret)
-                                if (ids.isNotEmpty()) {
-                                    println("      ${r.provider} offers: ${ids.joinToString(", ")}")
-                                    println("      try: bin/mux chat --provider ${r.provider} --model ${ids.first()} \"hello\"")
-                                }
-                            }
-                        }
+                // Dynamically discover models for this provider
+                val secret = runCatching { keyMux.get("llm.${r.provider}.key") }.getOrNull()
+                val modelIds = if (secret != null && secret.isNotBlank()) {
+                    fetchModelIds(r.baseUrl, secret)
+                } else emptyList()
+
+                val probeModel = modelIds.firstOrNull()
+                if (probeModel == null) {
+                    ProbeResult(r.provider, "unknown", false, "no models discovered from /models", 0L, FailKind.ENDPOINT)
+                } else {
+                    val mux = ModelMux(keyMux) {
+                        model(id = probeModel, caps = setOf("chat"), baseUrl = r.baseUrl, provider = r.provider)
                     }
-                    out
+                    withContext(Dispatchers.IO + fileOps + processOps + htx + reactor) {
+                        val messages: Series<AcpMessage> = 1 j { _: Int -> "user" j "Reply with the single word: ok" }
+                        val t0 = System.currentTimeMillis()
+                        val res = runCatching {
+                            mux.chat(modelId = probeModel, messages = messages, maxTokens = 16, temperature = 0.0)
+                        }.getOrElse { Result.failure(it) }
+                        val ms = System.currentTimeMillis() - t0
+                        res.fold(
+                            onSuccess = { ProbeResult(r.provider, probeModel, true, it.a.trim().take(60), ms) },
+                            onFailure = {
+                                val msg = (it.message ?: "unknown")
+                                ProbeResult(r.provider, probeModel, false, msg.take(160), ms, classify(msg))
+                            },
+                        )
+                    }
                 }
             }
         }
-
         val live = results.count { it.ok }
         if (json) {
-            println(
-                """{"ok":${live > 0},"live":$live,"probed":${results.size},"probes":[""" +
-                    results.joinToString(",") { r ->
-                        """{"provider":"${r.provider}","model":"${r.model}","ok":${r.ok},"kind":"${r.kind}",""" +
-                            """"latencyMs":${r.latencyMs},"detail":"${r.detail.replace("\"", "'").replace("\n", " ")}"}"""
-                    } + "]}",
-            )
+            val probeJson = results.map { r ->
+                """{"provider":"${r.provider}","model":"${r.model}","ok":${r.ok},"kind":"${r.kind}","latencyMs":${r.latencyMs},"detail":"${r.detail.replace("\"", "'").replace("\n", " ")}"}"""
+            }.joinToString(",")
+            println("""{"ok":${live > 0},"live":$live,"probed":${results.size},"probes":[$probeJson]}""")
         } else {
             println()
-            println("▸ verdict")
+            println("\u25b8 verdict")
             if (live > 0) {
-                println("  KeyMux → ModelMux → provider is LIVE: $live of ${results.size} probed providers answered.")
+                println("  KeyMux \u2192 ModelMux \u2192 provider is LIVE: $live of ${results.size} probed providers answered.")
                 println("  Reproduce a single call:  bin/mux chat --model ${results.first { it.ok }.model} \"hello\"")
                 val broken = results.filter { !it.ok }.groupBy { it.kind }
                 for ((kind, rs) in broken) {
-                    println("  · ${rs.size} failed [$kind]: ${rs.joinToString(", ") { it.provider }}")
+                    println("  \u00b7 ${rs.size} failed [$kind]: ${rs.joinToString(", ") { it.provider }}")
                     println("      ${remedy(kind)}")
                 }
             } else {
-                // Name the DOMINANT failure. Sixteen identical egress errors are one
-                // fact about this machine, not sixteen facts about the credentials.
                 val kinds = results.groupingBy { it.kind }.eachCount()
                 val dominant = kinds.maxByOrNull { it.value }?.key ?: FailKind.UNKNOWN
                 if (dominant == FailKind.EGRESS && kinds[FailKind.EGRESS] == results.size) {
-                    println("  INCONCLUSIVE — every probe failed before reaching a provider.")
+                    println("  INCONCLUSIVE \u2014 every probe failed before reaching a provider.")
                     println("  ${remedy(FailKind.EGRESS)}")
                     println("  The credential lane above is FINE: ${rows.count { it.present }} keys resolved.")
                     println("  Fix the route and re-run; nothing here indicts keymux or modelmux.")
                 } else {
-                    println("  NOT LIVE — no provider completed a call.")
+                    println("  NOT LIVE \u2014 no provider completed a call.")
                     for ((kind, n) in kinds.entries.sortedByDescending { it.value }) {
-                        println("  · $n [$kind] — ${remedy(kind)}")
+                        println("  \u00b7 $n [$kind] \u2014 ${remedy(kind)}")
                     }
                 }
             }

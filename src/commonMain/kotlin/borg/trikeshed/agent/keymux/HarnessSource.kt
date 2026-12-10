@@ -26,20 +26,7 @@ data class HarnessProvider(
     val id: String,
     val envVars: Series<String>,
     val defaultBaseUrl: String? = null,
-    /**
-     * The cheapest model this provider will answer a live `/chat/completions`
-     * probe on, or null when there is no OpenAI-compatible probe for it.
-     *
-     * This is what makes `bin/mux doctor` a real end-to-end check instead of a
-     * key-presence check: a resolved key proves only that a STRING was found,
-     * and a string that 401s is indistinguishable from no key at all until
-     * something actually spends it. Null is an honest answer, not a gap —
-     * anthropic speaks `/v1/messages`, not `/chat/completions`, so probing it
-     * through this lane would report a protocol mismatch as a bad credential.
-     */
-    val probeModel: String? = null,
-    /**
-     * The env/dotenv variable that overrides this provider's base url — Hermes'
+    /** The env/dotenv variable that overrides this provider's base url — Hermes'
      * own `base_url_env_var` overlay (hermes_cli/providers.py), mirrored so the
      * two resolve the same endpoint: zai reads GLM_BASE_URL, kimi KIMI_BASE_URL,
      * … Consulted before the generic `<ID>_BASE_URL`. Without it, zai answered
@@ -63,18 +50,16 @@ object HarnessRegistry {
             "openai",
             s_["OPENAI_API_KEY"],
             "https://api.openai.com/v1",
-            "gpt-4o-mini",
             baseUrlEnvVar = "OPENAI_BASE_URL"
         ),
         // /v1/messages ([borg.trikeshed.agent.modelmux.Wire.MESSAGES]): a Console key rides as x-api-key; with none, the
         // Claude Code login ([ClaudeCodeSource]) rides as a bearer.
         // `claude setup-token` prints a long-lived OAuth bearer that is kept in CLAUDE_CODE_OAUTH_TOKEN (or ANTHROPIC_TOKEN).
-        borg.trikeshed.agent.keymux.HarnessProvider("anthropic", s_["ANTHROPIC_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"], "https://api.anthropic.com", "claude-haiku-5-5"),
+        borg.trikeshed.agent.keymux.HarnessProvider("anthropic", s_["ANTHROPIC_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"], "https://api.anthropic.com"),
         borg.trikeshed.agent.keymux.HarnessProvider(
             "xai",
             s_["XAI_API_KEY"],
             "https://api.x.ai/v1",
-            "grok-3-mini",
             baseUrlEnvVar = "XAI_BASE_URL"
         ),
         borg.trikeshed.agent.keymux.HarnessProvider(
@@ -91,52 +76,45 @@ object HarnessRegistry {
             "deepseek",
             s_["DEEPSEEK_API_KEY"],
             "https://api.deepseek.com/v1",
-            "deepseek-chat",
             baseUrlEnvVar = "DEEPSEEK_BASE_URL"
         ),
         borg.trikeshed.agent.keymux.HarnessProvider(
             "nvidia",
             s_["NVIDIA_API_KEY", "NGC_API_KEY"],
             "https://integrate.api.nvidia.com/v1",
-            "nvidia/nemotron-3-super-120b-a12b"
+            baseUrlEnvVar = "NVIDIA_BASE_URL"
         ),
         borg.trikeshed.agent.keymux.HarnessProvider(
             "openrouter",
             s_["OPENROUTER_API_KEY"],
             "https://openrouter.ai/api/v1",
-            "openai/gpt-4o-mini",
             baseUrlEnvVar = "OPENROUTER_BASE_URL"
         ),
         borg.trikeshed.agent.keymux.HarnessProvider(
             "groq",
             s_["GROQ_API_KEY"],
-            "https://api.groq.com/openai/v1",
-            "llama-3.1-8b-instant"
+            "https://api.groq.com/openai/v1"
         ),
         borg.trikeshed.agent.keymux.HarnessProvider(
             "mistral",
             s_["MISTRAL_API_KEY"],
-            "https://api.mistral.ai/v1",
-            "mistral-small-latest"
+            "https://api.mistral.ai/v1"
         ),
         borg.trikeshed.agent.keymux.HarnessProvider(
             "cerebras",
             s_["CEREBRAS_API_KEY"],
-            "https://api.cerebras.ai/v1",
-            "gpt-oss-120b"
+            "https://api.cerebras.ai/v1"
         ),
         borg.trikeshed.agent.keymux.HarnessProvider(
             "moonshot",
             s_["MOONSHOT_API_KEY", "KIMI_API_KEY"],
             "https://api.moonshot.ai/v1",
-            "moonshot-v1-8k",
             baseUrlEnvVar = "KIMI_BASE_URL"
         ),
         borg.trikeshed.agent.keymux.HarnessProvider(
             "kimi",
             s_["KIMI_API_KEY", "MOONSHOT_API_KEY"],
             "https://api.moonshot.ai/v1",
-            "moonshot-v1-8k",
             baseUrlEnvVar = "KIMI_BASE_URL"
         ),
         borg.trikeshed.agent.keymux.HarnessProvider("glm", s_["GLM_API_KEY", "ZHIPU_API_KEY"]),
@@ -145,14 +123,12 @@ object HarnessRegistry {
             "zai",
             s_["ZAI_API_KEY", "GLM_API_KEY"],
             "https://api.z.ai/api/paas/v4",
-            "glm-4.5-air",
             baseUrlEnvVar = "GLM_BASE_URL"
         ),
         borg.trikeshed.agent.keymux.HarnessProvider(
             "perplexity",
             s_["PERPLEXITY_API_KEY"],
-            "https://api.perplexity.ai",
-            "sonar"
+            "https://api.perplexity.ai"
         ),
         borg.trikeshed.agent.keymux.HarnessProvider(
             "minimax",
@@ -181,16 +157,23 @@ object HarnessRegistry {
             "https://api.opencode.ai/v1"
         ),
         borg.trikeshed.agent.keymux.HarnessProvider(
+            "opencode-zen", s_["OPENCODE_ZEN_API_KEY", "OPENCODE_API_KEY"],
+            "https://opencode.ai/zen/v1", publicModels = true,
+        ),
+        borg.trikeshed.agent.keymux.HarnessProvider(
+            "kilocode", s_["KILOCODE_API_KEY", "KILO_API_KEY"],
+            "https://ai-gateway.kilo.ai/api/v1", publicModels = true,
+        ),
+        borg.trikeshed.agent.keymux.HarnessProvider(
             "hermes",
             s_["HERMES_API_KEY", "NOUS_API_KEY"],
             "https://inference-api.nousresearch.com/v1",
-            "nousresearch/hermes-3-llama-3.1-405b",
             baseUrlEnvVar = "HERMES_BASE_URL"
         ),
         // OAuth logins that Hermes holds (`credential_pool.<id>` in auth.json): no variable names their key.
         // Nous Portal's free tier is the zero-priced rows of its public /v1/models (the `:free` ids); Codex speaks Responses.
-        borg.trikeshed.agent.keymux.HarnessProvider("nous", emptySeriesOf(), "https://inference-api.nousresearch.com/v1", "tencent/hy4-flash:free"),
-        borg.trikeshed.agent.keymux.HarnessProvider("openai-codex", emptySeriesOf(), "https://chatgpt.com/backend-api/codex", "gpt-6-luna"),
+        borg.trikeshed.agent.keymux.HarnessProvider("nous", emptySeriesOf(), "https://inference-api.nousresearch.com/v1"),
+        borg.trikeshed.agent.keymux.HarnessProvider("openai-codex", emptySeriesOf(), "https://chatgpt.com/backend-api/codex"),
     ]
 
     fun byId(id: String): borg.trikeshed.agent.keymux.HarnessProvider? {

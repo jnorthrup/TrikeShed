@@ -16,6 +16,8 @@ data class ModelFacts(
     val layer: String?,
     val context: Int?,
     val output: Int?,
+    val zeroCost: Boolean = false,
+    val rateLimits: Map<*, *>? = null,
 )
 
 /** The outcome of one checker read: the facts when they verified, and every warning raised. */
@@ -100,8 +102,28 @@ object ModelMetadataCheck {
             layer = factsRoot["layer"]?.toString(),
             context = nonNegativeInt("context"),
             output = nonNegativeInt("output"),
+            zeroCost = declaredSize != null && declaredDigest != null && zeroCost(factsRoot["pricing"]),
+            rateLimits = factsRoot["rate_limits"] as? Map<*, *>,
         )
         return ModelMetadataOutcome(facts, warnings)
+    }
+
+    private fun zeroCost(value: Any?): Boolean {
+        val pricing = value as? Map<*, *> ?: return false
+        // Admit only unconditional text rates; unfamiliar billing dimensions are not free evidence.
+        if (pricing.keys.any { it !in setOf("billing", "currency", "tokens") }) return false
+        val billing = pricing["billing"]
+        if (billing != null && billing != "free" && billing != "metered") return false
+        val tokens = pricing["tokens"] ?: return billing == "free"
+        if (tokens !is Map<*, *>) return false
+        fun zero(n: Any?) = n is Number && n.toDouble() == 0.0
+        if (billing != "free" && (!zero(tokens["input"]) || !zero(tokens["output"]))) return false
+        return tokens.all { (key, rate) -> when (key) {
+            "per" -> rate is Number && rate.toDouble() >= 1
+            "input", "output", "reasoning", "cache_read" -> zero(rate)
+            "cache_write" -> rate is Map<*, *> && rate.values.all(::zero)
+            else -> false
+        } }
     }
 
     /** C4 precedence for the context window: user config, then host facts, then the bundled default. */
