@@ -139,6 +139,23 @@ capped at 0.5), then the relation (`concords`, `contradicts`, `occludes`, `omiss
   usable text layer in the local PDFs (33 lines extracted each); Gibson's Suits in
   Chancery is image-only and needs OCR. The Bible (tier 7) has a text layer and is next.
 
+## Printed-scan pass 2, 2026-12-10 (tier 7, the KJV)
+
+`printed-scan-20261210-kjv.clif` (checked by `check.py`, prints 0 and []): the same
+simultaneous method over the highest tier. 12 printed atoms for the Mosaic-law verses
+(Ex. 20:13-17, 21:23-25, 21:28-29, 22:1, 22:5-6, 22:7-15; Lev. 19:13, 19:15, 19:35,
+25:10, 23; Deut. 16:20, 17:18-20, 19:14, 24:15, 25:13), each with `printedTruth`
+0.85/0.6 (primary defaults), paired with the model supposition it tests (`mirrors`
+names the recalled atom in `seven-tiers.clif` whose own `memoryTruth` is reused) and
+`concords` where the printed text states what the supposition says. All 12 concord;
+none was falsified, so none lost `eternal` and none needs resettlement yet.
+
+- Source: the KJV PDF's text layer. The extraction is two-column, so a quote was
+  joined across the columns and its verse markers removed; the verse citation is the
+  locator.
+- `kjv-holy-bible` is a new work key: the printed edition is the KJV, not seed 4's
+  Talmud edition, though the Pentateuch is that seed's Mosaic-law component.
+
 ## Rebuild
 
 ```

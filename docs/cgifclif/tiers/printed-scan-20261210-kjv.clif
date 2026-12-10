@@ -1,0 +1,88 @@
+(cl-module "https://trikeshed.local/legal-seven-tiers-printed-scan-kjv/v1")
+(cl-imports "https://trikeshed.local/legal-seven-tiers/v1")
+
+(cl-comment 'Printed-scan pass 2, 2026-12-10: tier 7 (eternal and divine law), the highest tier, read from the printed Mosaic canon. Same method as pass 1: each doctrine is stated twice at once, the printed atom (provenance printed, printedTruth) and the model supposition it tests (memoryTruth, mirrors the recalled atom of seven-tiers.clif by id), then the relation between them. The supposition truth values are the recalled atoms'"'"' own values copied from seven-tiers.clif; each is named in a mirrors link, never re-invented here.
+
+(cl-comment 'Source: The Holy Bible, King James Version, the local course-materials PDF, text read from its own text layer (pdftotext -layout). The Pentateuch is the Mosaic-law component of seed 4 (talmud-nezikin-and-mosaic-law); the work key kjv-holy-bible is new in this pass because the printed edition is the KJV, not the seed'"'"'s Talmud edition. Verses are cited book chapter:verse; quotes are short and copied from the extraction, including its bracket glosses ([is], [him]) and its curly apostrophe.
+
+(cl-comment 'NARS: a printed atom of scripture takes the primary defaults of manifest.json, [0.85, 0.6]. A supposition keeps its recall band. Revision: w = w1 + w2; f = (w1 f1 + w2 f2)/w; c = w/(w+1).')
+
+(cl-comment 'Relations: concords (the printed text states what the supposition says), contradicts, occludes (the supposition stands in place of the printed text), omission (the printed atom should be carried and is not), falsifiedBy (the printed text falsifies it). A falsified atom is not eternal and is flagged needsResettlement.')
+
+(forall (d) (iff (eternal d) (doctrineTier d 7)))
+(forall (s d) (if (mirrors s d) (supposition s)))
+(forall (p s) (iff (concords p s) (concords s p)))
+(forall (s d) (if (falsifiedBy s d) (not (eternal s))))
+(forall (s d f c) (if (and (falsifiedBy s d) (memoryTruth s f c)) (needsResettlement s)))
+
+(cl-comment '===== Ex. 20:13-17: the second table =====')
+
+(Doctrine "p2.kjv.decalogue-second-table") (fromWork "p2.kjv.decalogue-second-table" "kjv-holy-bible") (doctrineTier "p2.kjv.decalogue-second-table" 7) (locator "p2.kjv.decalogue-second-table" "KJV Ex. 20:13-17") (gloss "p2.kjv.decalogue-second-table" 'Thou shalt not kill, commit adultery, steal, bear false witness, or covet.') (printedTruth "p2.kjv.decalogue-second-table" 0.85 0.6) (printedAt "p2.kjv.decalogue-second-table" "Ex. 20:13-17") (provenance "p2.kjv.decalogue-second-table" printed)
+(Doctrine "s2.kjv.decalogue-second-table") (gloss "s2.kjv.decalogue-second-table" 'Do not murder, commit adultery, steal, bear false witness, or covet.') (memoryTruth "s2.kjv.decalogue-second-table" 0.95 0.4) (provenance "s2.kjv.decalogue-second-table" recall) (supposition "s2.kjv.decalogue-second-table") (mirrors "s2.kjv.decalogue-second-table" "t7.torah.decalogue-second-table")
+(concords "p2.kjv.decalogue-second-table" "s2.kjv.decalogue-second-table")
+
+(cl-comment '===== Ex. 21:23-25: talion =====')
+
+(Doctrine "p2.kjv.talion") (fromWork "p2.kjv.talion" "kjv-holy-bible") (doctrineTier "p2.kjv.talion" 7) (locator "p2.kjv.talion" "KJV Ex. 21:23-25") (gloss "p2.kjv.talion" 'Thou shalt give life for life, eye for eye, tooth for tooth.') (printedTruth "p2.kjv.talion" 0.85 0.6) (printedAt "p2.kjv.talion" "Ex. 21:23-25") (provenance "p2.kjv.talion" printed)
+(Doctrine "s2.kjv.talion") (gloss "s2.kjv.talion" 'Life for life, eye for eye, tooth for tooth.') (memoryTruth "s2.kjv.talion" 0.95 0.4) (provenance "s2.kjv.talion" recall) (supposition "s2.kjv.talion") (mirrors "s2.kjv.talion" "t7.torah.talion")
+(concords "p2.kjv.talion" "s2.kjv.talion")
+
+(cl-comment '===== Ex. 21:28-29: the goring ox =====')
+
+(Doctrine "p2.kjv.goring-ox") (fromWork "p2.kjv.goring-ox" "kjv-holy-bible") (doctrineTier "p2.kjv.goring-ox" 7) (locator "p2.kjv.goring-ox" "KJV Ex. 21:28-29") (gloss "p2.kjv.goring-ox" 'If an ox gore a man or a woman that they die, the ox is stoned; an owner whose ox was known to gore and was not kept in is liable.') (printedTruth "p2.kjv.goring-ox" 0.85 0.6) (printedAt "p2.kjv.goring-ox" "Ex. 21:28-29") (provenance "p2.kjv.goring-ox" printed)
+(Doctrine "s2.kjv.goring-ox") (gloss "s2.kjv.goring-ox" 'An owner whose ox was known to gore and was not kept in is liable; otherwise the ox is stoned and the owner is quit.') (memoryTruth "s2.kjv.goring-ox" 0.95 0.4) (provenance "s2.kjv.goring-ox" recall) (supposition "s2.kjv.goring-ox") (mirrors "s2.kjv.goring-ox" "t7.torah.goring-ox")
+(concords "p2.kjv.goring-ox" "s2.kjv.goring-ox")
+
+(cl-comment '===== Ex. 22:1: theft and multiple restitution =====')
+
+(Doctrine "p2.kjv.theft-multiple-restitution") (fromWork "p2.kjv.theft-multiple-restitution" "kjv-holy-bible") (doctrineTier "p2.kjv.theft-multiple-restitution" 7) (locator "p2.kjv.theft-multiple-restitution" "KJV Ex. 22:1") (gloss "p2.kjv.theft-multiple-restitution" 'A thief who kills or sells a stolen ox restores five oxen; for a sheep, four.') (printedTruth "p2.kjv.theft-multiple-restitution" 0.85 0.6) (printedAt "p2.kjv.theft-multiple-restitution" "Ex. 22:1") (provenance "p2.kjv.theft-multiple-restitution" printed)
+(Doctrine "s2.kjv.theft-multiple-restitution") (gloss "s2.kjv.theft-multiple-restitution" 'A thief who slaughters or sells a stolen ox restores five oxen; a sheep, four sheep.') (memoryTruth "s2.kjv.theft-multiple-restitution" 0.9 0.4) (provenance "s2.kjv.theft-multiple-restitution" recall) (supposition "s2.kjv.theft-multiple-restitution") (mirrors "s2.kjv.theft-multiple-restitution" "t7.torah.theft-multiple-restitution")
+(concords "p2.kjv.theft-multiple-restitution" "s2.kjv.theft-multiple-restitution")
+
+(cl-comment '===== Ex. 22:5-6: grazing and fire =====')
+
+(Doctrine "p2.kjv.fire-and-grazing") (fromWork "p2.kjv.fire-and-grazing" "kjv-holy-bible") (doctrineTier "p2.kjv.fire-and-grazing" 7) (locator "p2.kjv.fire-and-grazing" "KJV Ex. 22:5-6") (gloss "p2.kjv.fire-and-grazing" 'He that causes a field or vineyard to be eaten makes restitution; he that kindles fire that catches in another'"'"'s stacks makes restitution.') (printedTruth "p2.kjv.fire-and-grazing" 0.85 0.6) (printedAt "p2.kjv.fire-and-grazing" "Ex. 22:5-6") (provenance "p2.kjv.fire-and-grazing" printed)
+(Doctrine "s2.kjv.fire-and-grazing") (gloss "s2.kjv.fire-and-grazing" 'One whose beast grazes another'"'"'s field, or whose fire spreads to another'"'"'s stacks, makes restitution.') (memoryTruth "s2.kjv.fire-and-grazing" 0.9 0.4) (provenance "s2.kjv.fire-and-grazing" recall) (supposition "s2.kjv.fire-and-grazing") (mirrors "s2.kjv.fire-and-grazing" "t7.torah.fire-and-grazing")
+(concords "p2.kjv.fire-and-grazing" "s2.kjv.fire-and-grazing")
+
+(cl-comment '===== Ex. 22:7-15: bailment =====')
+
+(Doctrine "p2.kjv.bailment") (fromWork "p2.kjv.bailment" "kjv-holy-bible") (doctrineTier "p2.kjv.bailment" 7) (locator "p2.kjv.bailment" "KJV Ex. 22:7-15") (gloss "p2.kjv.bailment" 'If a man deliver money or stuff to his neighbour to keep and it be stolen, the thief restores double; a bailee without the thief is brought to the judges.') (printedTruth "p2.kjv.bailment" 0.85 0.6) (printedAt "p2.kjv.bailment" "Ex. 22:7-15") (provenance "p2.kjv.bailment" printed)
+(Doctrine "s2.kjv.bailment") (gloss "s2.kjv.bailment" 'A bailee who keeps goods for another is liable or excused by oath according to the kind of keeping; a borrower bears loss when that kind says.') (memoryTruth "s2.kjv.bailment" 0.9 0.4) (provenance "s2.kjv.bailment" recall) (supposition "s2.kjv.bailment") (mirrors "s2.kjv.bailment" "t7.torah.bailment")
+(concords "p2.kjv.bailment" "s2.kjv.bailment")
+
+(cl-comment '===== Lev. 19:13 and Deut. 24:14-15: the wage the same day =====')
+
+(Doctrine "p2.kjv.wages-same-day") (fromWork "p2.kjv.wages-same-day" "kjv-holy-bible") (doctrineTier "p2.kjv.wages-same-day" 7) (locator "p2.kjv.wages-same-day" "KJV Lev. 19:13; Deut. 24:15") (gloss "p2.kjv.wages-same-day" 'The wages of him that is hired shall not abide with thee all night until the morning; at his day thou shalt give him his hire.') (printedTruth "p2.kjv.wages-same-day" 0.85 0.6) (printedAt "p2.kjv.wages-same-day" "Lev. 19:13; Deut. 24:15") (provenance "p2.kjv.wages-same-day" printed)
+(Doctrine "s2.kjv.wages-same-day") (gloss "s2.kjv.wages-same-day" 'Pay the hired labourer his wage the same day; do not hold it overnight.') (memoryTruth "s2.kjv.wages-same-day" 0.95 0.4) (provenance "s2.kjv.wages-same-day" recall) (supposition "s2.kjv.wages-same-day") (mirrors "s2.kjv.wages-same-day" "t7.torah.wages-same-day")
+(concords "p2.kjv.wages-same-day" "s2.kjv.wages-same-day")
+
+(cl-comment '===== Lev. 19:15 and Deut. 16:18-20: just judgment =====')
+
+(Doctrine "p2.kjv.just-judgment") (fromWork "p2.kjv.just-judgment" "kjv-holy-bible") (doctrineTier "p2.kjv.just-judgment" 7) (locator "p2.kjv.just-judgment" "KJV Lev. 19:15; Deut. 16:20") (gloss "p2.kjv.just-judgment" 'Ye shall do no unrighteousness in judgment; that which is altogether just shalt thou follow.') (printedTruth "p2.kjv.just-judgment" 0.85 0.6) (printedAt "p2.kjv.just-judgment" "Lev. 19:15; Deut. 16:20") (provenance "p2.kjv.just-judgment" printed)
+(Doctrine "s2.kjv.just-judgment") (gloss "s2.kjv.just-judgment" 'Judge in righteousness without favouring the poor or honouring the mighty; take no bribe; justice, justice you shall pursue.') (memoryTruth "s2.kjv.just-judgment" 0.95 0.4) (provenance "s2.kjv.just-judgment" recall) (supposition "s2.kjv.just-judgment") (mirrors "s2.kjv.just-judgment" "t7.torah.just-judgment")
+(concords "p2.kjv.just-judgment" "s2.kjv.just-judgment")
+
+(cl-comment '===== Lev. 19:35-36 and Deut. 25:13-16: just weights =====')
+
+(Doctrine "p2.kjv.just-weights") (fromWork "p2.kjv.just-weights" "kjv-holy-bible") (doctrineTier "p2.kjv.just-weights" 7) (locator "p2.kjv.just-weights" "KJV Lev. 19:35; Deut. 25:13") (gloss "p2.kjv.just-weights" 'Ye shall do no unrighteousness in judgment, in meteyard, in weight, or in measure; thou shalt not have in thy bag divers weights.') (printedTruth "p2.kjv.just-weights" 0.85 0.6) (printedAt "p2.kjv.just-weights" "Lev. 19:35; Deut. 25:13") (provenance "p2.kjv.just-weights" printed)
+(Doctrine "s2.kjv.just-weights") (gloss "s2.kjv.just-weights" 'Keep just weights and measures.') (memoryTruth "s2.kjv.just-weights" 0.95 0.4) (provenance "s2.kjv.just-weights" recall) (supposition "s2.kjv.just-weights") (mirrors "s2.kjv.just-weights" "t7.torah.just-weights")
+(concords "p2.kjv.just-weights" "s2.kjv.just-weights")
+
+(cl-comment '===== Deut. 19:14: the landmark =====')
+
+(Doctrine "p2.kjv.landmark") (fromWork "p2.kjv.landmark" "kjv-holy-bible") (doctrineTier "p2.kjv.landmark" 7) (locator "p2.kjv.landmark" "KJV Deut. 19:14") (gloss "p2.kjv.landmark" 'Thou shalt not remove thy neighbour’s landmark, which they of old time have set.') (printedTruth "p2.kjv.landmark" 0.85 0.6) (printedAt "p2.kjv.landmark" "Deut. 19:14") (provenance "p2.kjv.landmark" printed)
+(Doctrine "s2.kjv.landmark") (gloss "s2.kjv.landmark" 'Do not remove your neighbour’s landmark.') (memoryTruth "s2.kjv.landmark" 0.95 0.4) (provenance "s2.kjv.landmark" recall) (supposition "s2.kjv.landmark") (mirrors "s2.kjv.landmark" "t7.torah.landmark")
+(concords "p2.kjv.landmark" "s2.kjv.landmark")
+
+(cl-comment '===== Lev. 25:10, 23: the land is the Lord'"'"'s =====')
+
+(Doctrine "p2.kjv.land-is-mine") (fromWork "p2.kjv.land-is-mine" "kjv-holy-bible") (doctrineTier "p2.kjv.land-is-mine" 7) (locator "p2.kjv.land-is-mine" "KJV Lev. 25:10, 23") (gloss "p2.kjv.land-is-mine" 'Ye shall return every man unto his possession; the land shall not be sold for ever, for the land is mine.') (printedTruth "p2.kjv.land-is-mine" 0.85 0.6) (printedAt "p2.kjv.land-is-mine" "Lev. 25:10, 23") (provenance "p2.kjv.land-is-mine" printed)
+(Doctrine "s2.kjv.land-is-mine") (gloss "s2.kjv.land-is-mine" 'Land shall not be sold in perpetuity, for the land is the Lord'"'"'s; it returns at the jubilee.') (memoryTruth "s2.kjv.land-is-mine" 0.9 0.4) (provenance "s2.kjv.land-is-mine" recall) (supposition "s2.kjv.land-is-mine") (mirrors "s2.kjv.land-is-mine" "t7.torah.land-is-mine")
+(concords "p2.kjv.land-is-mine" "s2.kjv.land-is-mine")
+
+(cl-comment '===== Deut. 17:18-20: the king under the law =====')
+
+(Doctrine "p2.kjv.king-under-law") (fromWork "p2.kjv.king-under-law" "kjv-holy-bible") (doctrineTier "p2.kjv.king-under-law" 7) (locator "p2.kjv.king-under-law" "KJV Deut. 17:18-20") (gloss "p2.kjv.king-under-law" 'He shall write him a copy of this law in a book, and read therein all the days of his life, that his heart be not lifted up above his brethren.') (printedTruth "p2.kjv.king-under-law" 0.85 0.6) (printedAt "p2.kjv.king-under-law" "Deut. 17:18-20") (provenance "p2.kjv.king-under-law" printed)
+(Doctrine "s2.kjv.king-under-law") (gloss "s2.kjv.king-under-law" 'The king writes a copy of the law, reads it all his days, and does not lift himself above his brethren.') (memoryTruth "s2.kjv.king-under-law" 0.9 0.4) (provenance "s2.kjv.king-under-law" recall) (supposition "s2.kjv.king-under-law") (mirrors "s2.kjv.king-under-law" "t7.torah.king-under-law")
+(concords "p2.kjv.king-under-law" "s2.kjv.king-under-law")
