@@ -207,9 +207,15 @@ Malynes are image-only (0 words).
   the "equities", not the formula). The constructive-trust definition is at § 156, not the
   supposition's approximate §§ 1044-1058: `locatorDiffers` records it. No falsification.
 
-The OCR job finished all four books: Story 2.6 MB, Pomeroy 2.4 MB, Gibson 4.9 MB, Bouvier
-15 KB (Bouvier's OCR is poor - tesseract could not read most of its pages; keep the PDF
-text layer for it instead).
+The OCR job finished all four books: Story 491k words, Pomeroy 422k, Gibson 863k,
+Bouvier 1.28M (the intermediate sizes seen while the job ran were partial files).
+
+## Printed-scan pass 7, 2026-12-10 (tier 2, Gibson)
+
+`printed-scan-20261210-gibson.clif`: Suits in Chancery § 1153 (p.918) - the Clerk is
+clerical, the Master is "a judicial officer [...] clothed with many of the powers of the
+Chancellor himself". The supposition calls the whole office ministerial: `partialConcord`
+with that part named.
 
 ## Rebuild
 

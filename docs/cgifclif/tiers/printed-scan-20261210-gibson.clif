@@ -1,0 +1,17 @@
+(cl-module "https://trikeshed.local/legal-seven-tiers-printed-scan-gibson/v1")
+(cl-imports "https://trikeshed.local/legal-seven-tiers/v1")
+
+(cl-comment 'Printed-scan pass 7, 2026-12-10: tier 2 (chancery practice), Henry R. Gibson, Suits in Chancery, 2nd ed. 1907 (Tennessee), OCR of the local course-materials scan. The printed atom quotes the OCR beside the mirrored supposition of seven-tiers.clif.')
+
+(cl-comment 'The one t2.gibson supposition joins two offices that the printed text separates: the Clerk (clerical, ministerial) and the Master (judicial, "clothed with many of the powers of the Chancellor himself"). The concord is therefore partial, and the note says which part.')
+
+(cl-comment 'NARS: a printed treatise atom takes the router defaults [0.75, 0.5]; the supposition keeps its recall band 0.7/0.2.')
+
+(forall (d) (iff (eternal d) (doctrineTier d 7)))
+(forall (s d) (if (mirrors s d) (supposition s)))
+(forall (s d) (if (falsifiedBy s d) (not (eternal s))))
+(forall (s d f c) (if (and (falsifiedBy s d) (memoryTruth s f c)) (needsResettlement s)))
+
+(Doctrine "p7.gibson.clerk-and-master") (fromWork "p7.gibson.clerk-and-master" "gibson-suits-chancery") (doctrineTier "p7.gibson.clerk-and-master" 2) (locator "p7.gibson.clerk-and-master" "Gibson, Suits in Chancery (2nd ed. 1907), ch. LXIV § 1153, OCR p.918") (gloss "p7.gibson.clerk-and-master" 'By the Code the Clerk of the Chancery Court, besides the duties of Clerks generally, is "authorized to perform all the functions of Masters in Chancery, unless restrained by the provisions of law;" so that he is both Clerk and Master. "The duties of a Clerk are almost exclusively clerical [...] The Master, on the contrary, is a judicial officer, and is clothed with many of the powers of the Chancellor himself".') (printedTruth "p7.gibson.clerk-and-master" 0.75 0.5) (printedAt "p7.gibson.clerk-and-master" "ch. LXIV § 1153") (provenance "p7.gibson.clerk-and-master" printed)
+(Doctrine "s7.gibson.clerk-and-master") (gloss "s7.gibson.clerk-and-master" 'In Tennessee the Clerk and Master performs the ministerial duties of the chancery court: process, records, accounts and sales under decree.') (memoryTruth "s7.gibson.clerk-and-master" 0.7 0.2) (provenance "s7.gibson.clerk-and-master" recall) (supposition "s7.gibson.clerk-and-master") (mirrors "s7.gibson.clerk-and-master" "t2.gibson.clerk-and-master")
+(partialConcord "p7.gibson.clerk-and-master" "s7.gibson.clerk-and-master" 'the Clerk is clerical and the Master judicial; calling the whole office ministerial is too narrow for the Master')
