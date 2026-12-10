@@ -79,6 +79,8 @@ class SctpUdpPort(
      * and cannot be answered). A file name is the caller's to unlink.
      */
     val unix: UnixName? = null,
+    /** Streams the table offers each association ([SctpTcbTable.streams]). */
+    streams: Int = 1,
 ) : SctpSink {
     /** An AF_UNIX port: datagrams on [name], [sctpPort] in the packets' port fields. */
     constructor(
@@ -88,7 +90,7 @@ class SctpUdpPort(
 
     init { require(half > 0 && half and (half - 1) == 0) { "half is not a power of two: $half" } }
 
-    val table = SctpTcbTable(local.b, upper, this, secret, mtu)
+    val table = SctpTcbTable(local.b, upper, this, secret, mtu, streams = streams)
     val window = mtu + UringOp.DATAGRAM_ADDRESS
     /** Both halves: receive windows 0 until [half], send windows [half] until [wheel]. */
     val wheel = 2 * half
@@ -245,9 +247,9 @@ class SctpUdpPort(
         return t
     }
 
-    /** Queues a message on [t] and wakes the owner loop, from any coroutine of the owner's thread. */
-    fun submit(t: SctpTcb, ppid: Ppid, bytes: ByteArray, offset: Int, length: Int) {
-        table.send(t, ppid, bytes, offset, length)
+    /** Queues a message on [t]'s [stream] and wakes the owner loop, from any coroutine of the owner's thread. */
+    fun submit(t: SctpTcb, ppid: Ppid, bytes: ByteArray, offset: Int, length: Int, stream: Int = 0) {
+        table.send(t, ppid, bytes, offset, length, stream)
         kick.trySend(Unit)
     }
 
