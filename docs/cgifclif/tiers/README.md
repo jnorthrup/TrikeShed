@@ -120,6 +120,25 @@ At the user's request the sources listed as missing were looked for and added.
   aria2 list or the zst metadata yet.
 - Remaining Story and Pomeroy section numbers.
 
+## Printed-scan pass 1, 2026-12-10
+
+`printed-scan-20261210.clif` (checked by `check.py`, prints 0 and []) states each doctrine
+twice at once, with NARS truth values, as the user directed: the printed atom (quote
+copied from the PDF's text layer, `printedTruth` at the router defaults 0.75/0.5,
+`provenance printed`) beside the model supposition it tests (`memoryTruth`, recall band
+capped at 0.5), then the relation (`concords`, `contradicts`, `occludes`, `omission`,
+`falsifiedBy`). A falsified atom loses `eternal` (tier 7 by construction) and is flagged
+`needsResettlement`, never silently kept.
+
+- Source read: Snell's Equity, "The Maxims of Equity", paras 5-001 to 5-010 (text layer).
+- 5 doctrines x 2 atoms: maxims are not rules (5-001), wrong-without-remedy is not
+  self-executing (5-002), equity is not slavishly subordinate to law (5-005), the
+  do-equity maxim does not justify partial relief (5-009, TSB Bank v Camfield), clean
+  hands needs immediate and necessary relation (5-010, Loughran v Loughran).
+- Not yet scanned: Pomeroy's Equity Jurisprudence and Story's Equity Pleadings have no
+  usable text layer in the local PDFs (33 lines extracted each); Gibson's Suits in
+  Chancery is image-only and needs OCR. The Bible (tier 7) has a text layer and is next.
+
 ## Rebuild
 
 ```

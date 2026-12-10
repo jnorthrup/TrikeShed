@@ -1,0 +1,58 @@
+(cl-module "https://trikeshed.local/legal-seven-tiers-printed-scan/v1")
+(cl-imports "https://trikeshed.local/legal-seven-tiers/v1")
+
+(cl-comment 'Printed-scan pass 1, 2026-12-10. Purpose: the seven-tier atoms of seven-tiers.clif were drafted from model recall (memoryTruth). This pass reads the printed works themselves and states each doctrine twice at once, as the user directed: the printed atom (provenance printed, printedTruth) and the model supposition it tests (memoryTruth), then the relation between them (concords, contradicts, occludes, omission, falsifiedBy). NARS revision can then run on the pair instead of on recall alone. No atom here is a legal conclusion; a treatise atom is a defeater until a primary source confirms it (seven-tiers.clif).
+
+(cl-comment 'Source of this pass: Snell'"'"'s Equity (Sweet & Maxwell), "The Maxims of Equity", paras 5-001 to 5-010, printed pages [91] to [95]. Text read from the PDF'"'"'s own text layer (pdftotext -layout), quotes copied from that output, not retyped. The edition is not established from the text itself; the paragraph numbers and the quoted cases identify it. Locators are para numbers plus the case cited.)
+
+(cl-comment 'NARS: truth is {f, c}, w = c/(1-c). A printed treatise statement takes the router defaults of manifest.json, [0.75, 0.5]. A supposition takes its recall band, capped below the prior: band S is 0.4, capped at 0.5 for a router. Revision: w = w1 + w2; f = (w1 f1 + w2 f2)/w; c = w/(w+1).')
+
+(cl-comment 'Vocabulary (new in this pass): printedTruth, printedAt, supposition, concords, contradicts, occludes (the supposition stands in place of the printed text), omission (the printed atom should be carried and is not), falsifiedBy, eternal, needsResettlement. eternal is tier 7 by construction; a falsified atom loses it, and an atom whose coalesced confidence was falsified is flagged for resettlement (the "providence of influence" step), never silently kept.')
+
+(forall (d) (iff (eternal d) (doctrineTier d 7)))
+(forall (d f c) (if (printedTruth d f c) (and (provenance d printed) (defeater d))))
+(forall (s) (iff (supposition s) (provenance s recall)))
+(forall (s d) (if (falsifiedBy s d) (not (eternal s))))
+(forall (s d f c) (if (and (falsifiedBy s d) (memoryTruth s f c)) (needsResettlement s)))
+(forall (s d) (if (occludes s d) (not (stands d))))
+
+(cl-comment '===== 5-001: a maxim is not a rule =====')
+
+(Doctrine "p1.snell.maxim-not-rule") (fromWork "p1.snell.maxim-not-rule" "snell-equity") (doctrineTier "p1.snell.maxim-not-rule" 3) (locator "p1.snell.maxim-not-rule" "Snell para 5-001, citing Corin v Patton (1990) 169 CLR 540 at 557") (gloss "p1.snell.maxim-not-rule" 'A maxim of equity is not a specific rule or principle of law: it is a summary statement of a broad theme which underlies equitable concepts and principles.') (printedTruth "p1.snell.maxim-not-rule" 0.75 0.5) (printedAt "p1.snell.maxim-not-rule" "p[91], para 5-001") (provenance "p1.snell.maxim-not-rule" printed)
+
+(Doctrine "s.maxim-is-rule") (gloss "s.maxim-is-rule" 'Each traditional maxim of equity is a rule that a court applies to decide a case.') (memoryTruth "s.maxim-is-rule" 0.9 0.4) (provenance "s.maxim-is-rule" recall) (supposition "s.maxim-is-rule")
+
+(contradicts "p1.snell.maxim-not-rule" "s.maxim-is-rule")
+
+(cl-comment '===== 5-002: equity will not suffer a wrong to be without a remedy =====')
+
+(Doctrine "p1.snell.wrong-without-remedy") (fromWork "p1.snell.wrong-without-remedy" "snell-equity") (doctrineTier "p1.snell.wrong-without-remedy" 3) (locator "p1.snell.wrong-without-remedy" "Snell para 5-002, citing Riggs v Palmer, 115 NY 506, 511 (1889)") (gloss "p1.snell.wrong-without-remedy" 'No wrong should go without redress if it is capable of being remedied by courts of justice; at such abstraction it is of limited practical use, though it informed the enforcement of trusts and the auxiliary jurisdiction.') (printedTruth "p1.snell.wrong-without-remedy" 0.75 0.5) (printedAt "p1.snell.wrong-without-remedy" "p[92], paras 5-002 to 5-004") (provenance "p1.snell.wrong-without-remedy" printed)
+
+(Doctrine "s.wrong-without-remedy-self-executing") (gloss "s.wrong-without-remedy-self-executing" 'The maxim that equity will not suffer a wrong to be without a remedy by itself authorises a court to grant a remedy for any wrong.') (memoryTruth "s.wrong-without-remedy-self-executing" 0.85 0.4) (provenance "s.wrong-without-remedy-self-executing" recall) (supposition "s.wrong-without-remedy-self-executing")
+
+(occludes "s.wrong-without-remedy-self-executing" "p1.snell.wrong-without-remedy")
+
+(cl-comment '===== 5-005: equity follows the law =====')
+
+(Doctrine "p1.snell.equity-follows-law") (fromWork "p1.snell.equity-follows-law" "snell-equity") (doctrineTier "p1.snell.equity-follows-law" 3) (locator "p1.snell.equity-follows-law" "Snell para 5-005, Cardozo CJ restating the maxim") (gloss "p1.snell.equity-follows-law" 'Equity follows the law, but not slavishly nor always: as stated the maxim is plainly false, since equity developed rules where the common law did not.') (printedTruth "p1.snell.equity-follows-law" 0.75 0.5) (printedAt "p1.snell.equity-follows-law" "p[92], para 5-005") (provenance "p1.snell.equity-follows-law" printed)
+
+(Doctrine "s.equity-subordinate-to-law") (gloss "s.equity-subordinate-to-law" 'Equity is subordinate to the common law and never departs from its rules.') (memoryTruth "s.equity-subordinate-to-law" 0.9 0.4) (provenance "s.equity-subordinate-to-law" recall) (supposition "s.equity-subordinate-to-law")
+
+(contradicts "p1.snell.equity-follows-law" "s.equity-subordinate-to-law")
+
+(cl-comment '===== 5-009: he who seeks equity must do equity =====')
+
+(Doctrine "p1.snell.seeks-equity-do-equity") (fromWork "p1.snell.seeks-equity-do-equity" "snell-equity") (doctrineTier "p1.snell.seeks-equity-do-equity" 3) (locator "p1.snell.seeks-equity-do-equity" "Snell para 5-009, citing Neesom v Clarkson (1845) 4 Hare 97 at 101 and TSB Bank Plc v Camfield [1995] 1 W.L.R. 430 CA") (gloss "p1.snell.seeks-equity-do-equity" 'The maxim decides nothing in itself; the condition on a claimant'"'"'s relief must be linked to the reasons for that relief, not to a general moral sense of what the claimant ought to do (the charge was rescinded in its entirety in TSB Bank v Camfield).') (printedTruth "p1.snell.seeks-equity-do-equity" 0.75 0.5) (printedAt "p1.snell.seeks-equity-do-equity" "p[95], para 5-009") (provenance "p1.snell.seeks-equity-do-equity" printed)
+
+(Doctrine "s.do-equity-justifies-partial-relief") (gloss "s.do-equity-justifies-partial-relief" 'The maxim that he who seeks equity must do equity justifies granting relief only on terms that the claimant pay what it thought it was securing.') (memoryTruth "s.do-equity-justifies-partial-relief" 0.8 0.4) (provenance "s.do-equity-justifies-partial-relief" recall) (supposition "s.do-equity-justifies-partial-relief")
+
+(falsifiedBy "s.do-equity-justifies-partial-relief" "p1.snell.seeks-equity-do-equity")
+
+(cl-comment '===== 5-010: clean hands =====')
+
+(Doctrine "p1.snell.clean-hands-limited") (fromWork "p1.snell.clean-hands-limited" "snell-equity") (doctrineTier "p1.snell.clean-hands-limited" 3) (locator "p1.snell.clean-hands-limited" "Snell para 5-010, citing Loughran v Loughran, 292 U.S. 216 at 229 (1934) and UBS AG (London Branch) v Kommunale Wasserwerke Leipzig GmbH [2017] EWCA Civ 1567 at [171]") (gloss "p1.snell.clean-hands-limited" 'The clean-hands maxim does not enforce general moral culpability: it applies only to conduct with an immediate and necessary relation to the equity sued for, and is reserved for exceptional cases.') (printedTruth "p1.snell.clean-hands-limited" 0.75 0.5) (printedAt "p1.snell.clean-hands-limited" "p[95]-[96], para 5-010") (provenance "p1.snell.clean-hands-limited" printed)
+
+(Doctrine "s.clean-hands-any-misconduct") (gloss "s.clean-hands-any-misconduct" 'Any misconduct by the claimant bars equitable relief under the clean-hands maxim.') (memoryTruth "s.clean-hands-any-misconduct" 0.85 0.4) (provenance "s.clean-hands-any-misconduct" recall) (supposition "s.clean-hands-any-misconduct")
+
+(contradicts "p1.snell.clean-hands-limited" "s.clean-hands-any-misconduct")
+(omission "s.clean-hands-any-misconduct" "p1.snell.clean-hands-limited")
