@@ -156,6 +156,26 @@ none was falsified, so none lost `eternal` and none needs resettlement yet.
 - `kjv-holy-bible` is a new work key: the printed edition is the KJV, not seed 4's
   Talmud edition, though the Pentateuch is that seed's Mosaic-law component.
 
+## Printed-scan pass 3, 2026-12-10 (tier 7, Augustine)
+
+`printed-scan-20261210-augustine.clif` (checked by `check.py`): De Civitate Dei (Dods
+translation, fetched from the seed manifest) anchors 5 of the 8 Augustinian atoms with
+primary truth (0.85/0.6) and a concord each: IV.4 kingdoms-robberies, XIX.13
+peace-tranquillity-of-order, XIX.15 no-natural-dominion, XIX.21 no-justice-no-commonwealth,
+XIX.24 people-by-common-love. The three that cite De Libero Arbitrio are recorded
+`occluded` (work not held), not guessed.
+
+## Corpus fetch and OCR in flight, 2026-12-10
+
+- The 188 pinned seed scans (`seed-manifest/manifest.aria2`) are being fetched with aria2c
+  into `~/.hermes/cache/scratch/legal-seeds/` (background job).
+- The four local law books with no text layer (Story Equity Pleadings, Pomeroy Equity
+  Jurisprudence, Gibson Suits in Chancery, Bouvier) are being OCR'd with tika/tesseract
+  into `~/.hermes/cache/scratch/printed-scan/ocr/` (background job).
+- Story: the local PDF is the *Equity Pleadings*, not the *Equity Jurisprudence* the atoms
+  cite, so its OCR cannot anchor the story atoms (different work); they stay occluded
+  until the right edition is held. Pomeroy and Gibson do match their work keys.
+
 ## Rebuild
 
 ```

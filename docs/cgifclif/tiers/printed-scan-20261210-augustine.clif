@@ -1,0 +1,51 @@
+(cl-module "https://trikeshed.local/legal-seven-tiers-printed-scan-augustine/v1")
+(cl-imports "https://trikeshed.local/legal-seven-tiers/v1")
+
+(cl-comment 'Printed-scan pass 3, 2026-12-10: Augustinus, De Civitate Dei, the tier 7 seed 3, read from its printed scan (archive.org TheCityOfGodV1/V2, Dods translation, fetched by the seed manifest). Same simultaneous method as passes 1 and 2: the printed atom with its truth beside the mirrored supposition of seven-tiers.clif, then the relation. Supposition truth values are copied from the recalled atoms.')
+
+(cl-comment 'Five of the eight Augustinian atoms are anchored here (Civ. Dei IV.4, XIX.13, XIX.15, XIX.21, XIX.24). The other three cite De Libero Arbitrio, a different work that is not held locally yet: they are recorded as occluded, not guessed.')
+
+(cl-comment 'NARS: a printed atom of a father of the church takes the primary defaults [0.85, 0.6]; a supposition keeps its recall band. Revision: w = w1 + w2; f = (w1 f1 + w2 f2)/w; c = w/(w+1).')
+
+(forall (d) (iff (eternal d) (doctrineTier d 7)))
+(forall (s d) (if (mirrors s d) (supposition s)))
+(forall (p s) (iff (concords p s) (concords s p)))
+(forall (s d) (if (falsifiedBy s d) (not (eternal s))))
+(forall (s d f c) (if (and (falsifiedBy s d) (memoryTruth s f c)) (needsResettlement s)))
+(forall (d r) (if (occluded d r) (omission d)))
+
+(cl-comment '===== Civ. Dei IV.4: kingdoms and robberies =====')
+
+(Doctrine "p3.augustine.kingdoms-robberies") (fromWork "p3.augustine.kingdoms-robberies" "augustine-civitate-dei") (doctrineTier "p3.augustine.kingdoms-robberies" 7) (locator "p3.augustine.kingdoms-robberies" "Civ. Dei IV.4, Dods trans., Book IV p.139") (gloss "p3.augustine.kingdoms-robberies" 'Justice being taken away, then, what are kingdoms but great robberies? For what are robberies themselves, but little kingdoms?') (printedTruth "p3.augustine.kingdoms-robberies" 0.85 0.6) (printedAt "p3.augustine.kingdoms-robberies" "IV.4") (provenance "p3.augustine.kingdoms-robberies" printed)
+(Doctrine "s3.augustine.kingdoms-robberies") (gloss "s3.augustine.kingdoms-robberies" 'Justice removed, what are kingdoms but great robberies?') (memoryTruth "s3.augustine.kingdoms-robberies" 0.95 0.4) (provenance "s3.augustine.kingdoms-robberies" recall) (supposition "s3.augustine.kingdoms-robberies") (mirrors "s3.augustine.kingdoms-robberies" "t7.augustine.kingdoms-robberies")
+(concords "p3.augustine.kingdoms-robberies" "s3.augustine.kingdoms-robberies")
+
+(cl-comment '===== Civ. Dei XIX.13: peace is the tranquillity of order =====')
+
+(Doctrine "p3.augustine.peace-tranquility-of-order") (fromWork "p3.augustine.peace-tranquility-of-order" "augustine-civitate-dei") (doctrineTier "p3.augustine.peace-tranquility-of-order" 7) (locator "p3.augustine.peace-tranquility-of-order" "Civ. Dei XIX.13, Dods trans., Book XIX p.320") (gloss "p3.augustine.peace-tranquility-of-order" 'The peace of all things is the tranquillity of order. Order is the distribution which allots things equal and unequal, each to its own place.') (printedTruth "p3.augustine.peace-tranquility-of-order" 0.85 0.6) (printedAt "p3.augustine.peace-tranquility-of-order" "XIX.13") (provenance "p3.augustine.peace-tranquility-of-order" printed)
+(Doctrine "s3.augustine.peace-tranquility-of-order") (gloss "s3.augustine.peace-tranquility-of-order" 'Peace is the tranquility of order; order is the disposition of equal and unequal things, giving each its place.') (memoryTruth "s3.augustine.peace-tranquility-of-order" 0.95 0.4) (provenance "s3.augustine.peace-tranquility-of-order" recall) (supposition "s3.augustine.peace-tranquility-of-order") (mirrors "s3.augustine.peace-tranquility-of-order" "t7.augustine.peace-tranquility-of-order")
+(concords "p3.augustine.peace-tranquility-of-order" "s3.augustine.peace-tranquility-of-order")
+
+(cl-comment '===== Civ. Dei XIX.15: dominion and servitude =====')
+
+(Doctrine "p3.augustine.no-natural-dominion") (fromWork "p3.augustine.no-natural-dominion" "augustine-civitate-dei") (doctrineTier "p3.augustine.no-natural-dominion" 7) (locator "p3.augustine.no-natural-dominion" "Civ. Dei XIX.15, Dods trans., Book XIX p.323-324") (gloss "p3.augustine.no-natural-dominion" 'He did not intend that His rational creature should have dominion over anything but the irrational creation, not man over man, but man over the beasts; the condition of slavery is the result of sin, a name introduced by sin and not by nature.') (printedTruth "p3.augustine.no-natural-dominion" 0.85 0.6) (printedAt "p3.augustine.no-natural-dominion" "XIX.15") (provenance "p3.augustine.no-natural-dominion" printed)
+(Doctrine "s3.augustine.no-natural-dominion") (gloss "s3.augustine.no-natural-dominion" 'God did not make rational man lord over rational man by nature; servitude came from sin.') (memoryTruth "s3.augustine.no-natural-dominion" 0.85 0.3) (provenance "s3.augustine.no-natural-dominion" recall) (supposition "s3.augustine.no-natural-dominion") (mirrors "s3.augustine.no-natural-dominion" "t7.augustine.no-natural-dominion")
+(concords "p3.augustine.no-natural-dominion" "s3.augustine.no-natural-dominion")
+
+(cl-comment '===== Civ. Dei XIX.21: no justice, no commonwealth =====')
+
+(Doctrine "p3.augustine.no-justice-no-commonwealth") (fromWork "p3.augustine.no-justice-no-commonwealth" "augustine-civitate-dei") (doctrineTier "p3.augustine.no-justice-no-commonwealth" 7) (locator "p3.augustine.no-justice-no-commonwealth" "Civ. Dei XIX.21, Dods trans., Book XIX p.332-333") (gloss "p3.augustine.no-justice-no-commonwealth" 'If there is no people without a common acknowledgment of right, and no right where there is no justice, then there is no republic where there is no justice.') (printedTruth "p3.augustine.no-justice-no-commonwealth" 0.85 0.6) (printedAt "p3.augustine.no-justice-no-commonwealth" "XIX.21") (provenance "p3.augustine.no-justice-no-commonwealth" printed)
+(Doctrine "s3.augustine.no-justice-no-commonwealth") (gloss "s3.augustine.no-justice-no-commonwealth" 'Without justice there is no commonwealth.') (memoryTruth "s3.augustine.no-justice-no-commonwealth" 0.9 0.4) (provenance "s3.augustine.no-justice-no-commonwealth" recall) (supposition "s3.augustine.no-justice-no-commonwealth") (mirrors "s3.augustine.no-justice-no-commonwealth" "t7.augustine.no-justice-no-commonwealth")
+(concords "p3.augustine.no-justice-no-commonwealth" "s3.augustine.no-justice-no-commonwealth")
+
+(cl-comment '===== Civ. Dei XIX.24: the definition of a people =====')
+
+(Doctrine "p3.augustine.people-by-common-love") (fromWork "p3.augustine.people-by-common-love" "augustine-civitate-dei") (doctrineTier "p3.augustine.people-by-common-love" 7) (locator "p3.augustine.people-by-common-love" "Civ. Dei XIX.24, Dods trans., Book XIX p.339-340") (gloss "p3.augustine.people-by-common-love" 'A people is an assemblage of reasonable beings bound together by a common agreement as to the objects of their love.') (printedTruth "p3.augustine.people-by-common-love" 0.85 0.6) (printedAt "p3.augustine.people-by-common-love" "XIX.24") (provenance "p3.augustine.people-by-common-love" printed)
+(Doctrine "s3.augustine.people-by-common-love") (gloss "s3.augustine.people-by-common-love" 'A people is a multitude of rational beings united by agreement on the things they love.') (memoryTruth "s3.augustine.people-by-common-love" 0.9 0.4) (provenance "s3.augustine.people-by-common-love" recall) (supposition "s3.augustine.people-by-common-love") (mirrors "s3.augustine.people-by-common-love" "t7.augustine.people-by-common-love")
+(concords "p3.augustine.people-by-common-love" "s3.augustine.people-by-common-love")
+
+(cl-comment '===== occluded: De Libero Arbitrio not held =====')
+
+(occluded "t7.augustine.unjust-law-not-law" "work-not-held: De Libero Arbitrio I.5.11")
+(occluded "t7.augustine.eternal-law-defined" "work-not-held: De Libero Arbitrio I.6.15")
+(occluded "t7.augustine.temporal-law-changeable" "work-not-held: De Libero Arbitrio I.6.14-15")
