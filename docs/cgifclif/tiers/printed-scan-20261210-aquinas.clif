@@ -1,0 +1,47 @@
+(cl-module "https://trikeshed.local/legal-seven-tiers-printed-scan-aquinas/v1")
+(cl-imports "https://trikeshed.local/legal-seven-tiers/v1")
+
+(cl-comment 'Printed-scan pass 8, 2026-12-10: tier 7 (eternal and divine law), seed 1, St. Thomas Aquinas, Summa Theologiae I-II, the Treatise on Law, from the printed English Dominican translation (summatheologica vol. 8, fetched by the seed manifest). Six atoms anchored: q.90 a.1, a.3, a.4; q.91 a.2; q.93 a.1 and a.3. The rest of the 22 Aquinas suppositions are not yet read and are neither concorded nor occluded.')
+
+(cl-comment 'NARS: a printed atom of a doctor of the church takes the primary defaults [0.85, 0.6]; a supposition keeps its recall band (0.95/0.4, 0.9/0.4).')
+
+(forall (d) (iff (eternal d) (doctrineTier d 7)))
+(forall (s d) (if (mirrors s d) (supposition s)))
+(forall (s d) (if (falsifiedBy s d) (not (eternal s))))
+(forall (s d f c) (if (and (falsifiedBy s d) (memoryTruth s f c)) (needsResettlement s)))
+
+(cl-comment '===== q.90 a.1: law is a rule and measure =====')
+
+(Doctrine "p8.aquinas.law-rule-measure") (fromWork "p8.aquinas.law-rule-measure" "aquinas-summa-law") (doctrineTier "p8.aquinas.law-rule-measure" 7) (locator "p8.aquinas.law-rule-measure" "ST I-II q.90 a.1 corp.") (gloss "p8.aquinas.law-rule-measure" 'Law is a rule and measure of acts, whereby man is induced to act or is restrained from acting: for lex (law) is derived from ligare (to bind) [...] the rule and measure of human acts is the reason [...] Consequently it follows that law is something pertaining to reason.') (printedTruth "p8.aquinas.law-rule-measure" 0.85 0.6) (printedAt "p8.aquinas.law-rule-measure" "q.90 a.1") (provenance "p8.aquinas.law-rule-measure" printed)
+(Doctrine "s8.aquinas.law-rule-measure") (gloss "s8.aquinas.law-rule-measure" 'Law is a rule and measure of acts and so belongs to reason.') (memoryTruth "s8.aquinas.law-rule-measure" 0.9 0.4) (provenance "s8.aquinas.law-rule-measure" recall) (supposition "s8.aquinas.law-rule-measure") (mirrors "s8.aquinas.law-rule-measure" "t7.aquinas.law-rule-measure")
+(concords "p8.aquinas.law-rule-measure" "s8.aquinas.law-rule-measure")
+
+(cl-comment '===== q.90 a.3: whose reason is competent to make law =====')
+
+(Doctrine "p8.aquinas.lawmaking-belongs-to-community") (fromWork "p8.aquinas.lawmaking-belongs-to-community" "aquinas-summa-law") (doctrineTier "p8.aquinas.lawmaking-belongs-to-community" 7) (locator "p8.aquinas.lawmaking-belongs-to-community" "ST I-II q.90 a.3 corp.") (gloss "p8.aquinas.lawmaking-belongs-to-community" 'To order anything to the common good, belongs either to the whole people, or to someone who is the vicegerent of the whole people. And therefore the making of a law belongs either to the whole people or to a public personage who has care of the whole people.') (printedTruth "p8.aquinas.lawmaking-belongs-to-community" 0.85 0.6) (printedAt "p8.aquinas.lawmaking-belongs-to-community" "q.90 a.3") (provenance "p8.aquinas.lawmaking-belongs-to-community" printed)
+(Doctrine "s8.aquinas.lawmaking-belongs-to-community") (gloss "s8.aquinas.lawmaking-belongs-to-community" 'Making law belongs to the whole people or to the public person who has care of them.') (memoryTruth "s8.aquinas.lawmaking-belongs-to-community" 0.9 0.4) (provenance "s8.aquinas.lawmaking-belongs-to-community" recall) (supposition "s8.aquinas.lawmaking-belongs-to-community") (mirrors "s8.aquinas.lawmaking-belongs-to-community" "t7.aquinas.lawmaking-belongs-to-community")
+(concords "p8.aquinas.lawmaking-belongs-to-community" "s8.aquinas.lawmaking-belongs-to-community")
+
+(cl-comment '===== q.90 a.4: the definition of law =====')
+
+(Doctrine "p8.aquinas.law-defined") (fromWork "p8.aquinas.law-defined" "aquinas-summa-law") (doctrineTier "p8.aquinas.law-defined" 7) (locator "p8.aquinas.law-defined" "ST I-II q.90 a.4 corp.") (gloss "p8.aquinas.law-defined" 'Thus from the four preceding articles, the definition of law may be gathered; and it is nothing else than an ordinance of reason for the common good, made by him who has care of the community, and promulgated.') (printedTruth "p8.aquinas.law-defined" 0.85 0.6) (printedAt "p8.aquinas.law-defined" "q.90 a.4") (provenance "p8.aquinas.law-defined" printed)
+(Doctrine "s8.aquinas.law-defined") (gloss "s8.aquinas.law-defined" 'Law is an ordinance of reason for the common good, made by whoever has care of the community, and promulgated.') (memoryTruth "s8.aquinas.law-defined" 0.95 0.4) (provenance "s8.aquinas.law-defined" recall) (supposition "s8.aquinas.law-defined") (mirrors "s8.aquinas.law-defined" "t7.aquinas.law-defined")
+(concords "p8.aquinas.law-defined" "s8.aquinas.law-defined")
+
+(cl-comment '===== q.91 a.2: the natural law is a participation =====')
+
+(Doctrine "p8.aquinas.natural-law-participation") (fromWork "p8.aquinas.natural-law-participation" "aquinas-summa-law") (doctrineTier "p8.aquinas.natural-law-participation" 7) (locator "p8.aquinas.natural-law-participation" "ST I-II q.91 a.2 corp.") (gloss "p8.aquinas.natural-law-participation" 'Because the rational creature partakes of the eternal law in an intellectual and rational manner, therefore the participation of the eternal law in the rational creature is properly called a law.') (printedTruth "p8.aquinas.natural-law-participation" 0.85 0.6) (printedAt "p8.aquinas.natural-law-participation" "q.91 a.2") (provenance "p8.aquinas.natural-law-participation" printed)
+(Doctrine "s8.aquinas.natural-law-participation") (gloss "s8.aquinas.natural-law-participation" 'Natural law is the rational creature\'s participation in the eternal law.') (memoryTruth "s8.aquinas.natural-law-participation" 0.95 0.4) (provenance "s8.aquinas.natural-law-participation" recall) (supposition "s8.aquinas.natural-law-participation") (mirrors "s8.aquinas.natural-law-participation" "t7.aquinas.natural-law-participation")
+(concords "p8.aquinas.natural-law-participation" "s8.aquinas.natural-law-participation")
+
+(cl-comment '===== q.93 a.1: what the eternal law is =====')
+
+(Doctrine "p8.aquinas.eternal-law") (fromWork "p8.aquinas.eternal-law" "aquinas-summa-law") (doctrineTier "p8.aquinas.eternal-law" 7) (locator "p8.aquinas.eternal-law" "ST I-II q.93 a.1 corp.") (gloss "p8.aquinas.eternal-law" 'The eternal law is nothing else than the type of Divine Wisdom, as directing all actions and movements.') (printedTruth "p8.aquinas.eternal-law" 0.85 0.6) (printedAt "p8.aquinas.eternal-law" "q.93 a.1") (provenance "p8.aquinas.eternal-law" printed)
+(Doctrine "s8.aquinas.eternal-law") (gloss "s8.aquinas.eternal-law" 'Eternal law is the type of divine wisdom governing every act and movement in the universe.') (memoryTruth "s8.aquinas.eternal-law" 0.95 0.4) (provenance "s8.aquinas.eternal-law" recall) (supposition "s8.aquinas.eternal-law") (mirrors "s8.aquinas.eternal-law" "t7.aquinas.eternal-law")
+(concords "p8.aquinas.eternal-law" "s8.aquinas.eternal-law")
+
+(cl-comment '===== q.93 a.3: all laws derive from the eternal law =====')
+
+(Doctrine "p8.aquinas.all-law-from-eternal") (fromWork "p8.aquinas.all-law-from-eternal" "aquinas-summa-law") (doctrineTier "p8.aquinas.all-law-from-eternal" 7) (locator "p8.aquinas.all-law-from-eternal" "ST I-II q.93 a.3 corp.") (gloss "p8.aquinas.all-law-from-eternal" 'Since the eternal law is the plan of government in the Chief Governor, all the plans of government in the inferior governors must be derived from the eternal law [...] Therefore all laws, in so far as they partake of right reason, are derived from the eternal law.') (printedTruth "p8.aquinas.all-law-from-eternal" 0.85 0.6) (printedAt "p8.aquinas.all-law-from-eternal" "q.93 a.3") (provenance "p8.aquinas.all-law-from-eternal" printed)
+(Doctrine "s8.aquinas.all-law-from-eternal") (gloss "s8.aquinas.all-law-from-eternal" 'Every law derives from eternal law insofar as it shares in right reason; a law at odds with reason is not law but violence.') (memoryTruth "s8.aquinas.all-law-from-eternal" 0.9 0.4) (provenance "s8.aquinas.all-law-from-eternal" recall) (supposition "s8.aquinas.all-law-from-eternal") (mirrors "s8.aquinas.all-law-from-eternal" "t7.aquinas.all-law-from-eternal")
+(partialConcord "p8.aquinas.all-law-from-eternal" "s8.aquinas.all-law-from-eternal" 'derivation from eternal law is stated; the second half (a law at odds with reason is not law but violence) was not read in this article')

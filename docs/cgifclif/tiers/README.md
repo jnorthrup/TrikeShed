@@ -217,6 +217,17 @@ clerical, the Master is "a judicial officer [...] clothed with many of the power
 Chancellor himself". The supposition calls the whole office ministerial: `partialConcord`
 with that part named.
 
+## Printed-scan pass 8, 2026-12-10 (tier 7, Aquinas)
+
+`printed-scan-20261210-aquinas.clif`: Summa I-II, Treatise on Law (English Dominican
+translation, seed manifest scan). Six of the 22 Aquinas suppositions anchored with
+primary truth 0.85/0.6: q.90 a.1 (law is a rule and measure), a.3 (lawmaking belongs to
+the whole people or their public person), a.4 (the definition of law), q.91 a.2 (natural
+law is a participation in the eternal law), q.93 a.1 (eternal law is the type of Divine
+Wisdom), q.93 a.3 (all laws derive from eternal law - `partialConcord`, the "not law but
+violence" half was not read in this article). The rest are neither concorded nor
+occluded yet.
+
 ## Rebuild
 
 ```
