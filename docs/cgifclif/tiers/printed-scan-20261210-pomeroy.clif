@@ -1,0 +1,75 @@
+(cl-module "https://trikeshed.local/legal-seven-tiers-printed-scan-pomeroy/v1")
+(cl-imports "https://trikeshed.local/legal-seven-tiers/v1")
+
+(cl-comment 'Printed-scan pass 6, 2026-12-10: tier 3 (positive law, equity), John Norton Pomeroy, A Treatise on Equity Jurisprudence (1905), OCR of the local course-materials scan by tika/tesseract. The first equity pass with a matching printed edition: Snell was pass 1, and Story'"'"'s local PDF is the Equity Pleadings, a different work. Each printed atom quotes the OCR; where the passage does not state the maxim formula the relation is partialConcord with the missing part named, and a locator that differs from the supposition is recorded as locatorDiffers.
+
+(cl-comment 'The OCR carries broken words and misread symbols (¢ for §, "$ $76" for a footnote, "THEIS" for THEIR); quotes keep the OCR letters and drop nothing silently: a cut is marked [...].')
+
+(cl-comment 'NARS: a printed treatise atom takes the router defaults [0.75, 0.5]; a supposition keeps its recall band (0.85/0.3 or 0.85/0.4, or 0.8/0.2 for the constructive trust).')
+
+(forall (d) (iff (eternal d) (doctrineTier d 7)))
+(forall (s d) (if (mirrors s d) (supposition s)))
+(forall (s d) (if (falsifiedBy s d) (not (eternal s))))
+(forall (s d f c) (if (and (falsifiedBy s d) (memoryTruth s f c)) (needsResettlement s)))
+(forall (d r) (if (occluded d r) (omission d)))
+
+(cl-comment '===== § 364-365: equity regards as done what ought to be done =====')
+
+(Doctrine "p6.pomeroy.maxim-done") (fromWork "p6.pomeroy.maxim-done" "pomeroy-equity-jurisprudence") (doctrineTier "p6.pomeroy.maxim-done" 3) (locator "p6.pomeroy.maxim-done" "Pomeroy, Equity Jurisprudence (1905), §§ 364-365") (gloss "p6.pomeroy.maxim-done" '§ 364 heading: "Equity regards as done what ought to be done; its importance." § 365: "the principle involves the notion of an equitable obligation existing from some cause; of a present relation of equitable right and duty subsisting between two parties".') (printedTruth "p6.pomeroy.maxim-done" 0.75 0.5) (printedAt "p6.pomeroy.maxim-done" "§§ 364-365") (provenance "p6.pomeroy.maxim-done" printed)
+(Doctrine "s6.pomeroy.maxim-done") (gloss "s6.pomeroy.maxim-done" 'Equity regards as done that which ought to be done (ground of equitable conversion).') (memoryTruth "s6.pomeroy.maxim-done" 0.85 0.3) (provenance "s6.pomeroy.maxim-done" recall) (supposition "s6.pomeroy.maxim-done") (mirrors "s6.pomeroy.maxim-done" "t3.pomeroy.maxim-done")
+(concords "p6.pomeroy.maxim-done" "s6.pomeroy.maxim-done")
+
+(cl-comment '===== § 378: equity looks to the intent rather than the form =====')
+
+(Doctrine "p6.pomeroy.maxim-substance") (fromWork "p6.pomeroy.maxim-substance" "pomeroy-equity-jurisprudence") (doctrineTier "p6.pomeroy.maxim-substance" 3) (locator "p6.pomeroy.maxim-substance" "Pomeroy, Equity Jurisprudence (1905), § 378") (gloss "p6.pomeroy.maxim-substance" 'Section heading "EQUITY LOOKS TO THE INTENT RATHER THAN TO THE FORM"; § 378: the principle "pervades and affects to a greater or less degree the entire system of equity jurisprudence".') (printedTruth "p6.pomeroy.maxim-substance" 0.75 0.5) (printedAt "p6.pomeroy.maxim-substance" "§ 378") (provenance "p6.pomeroy.maxim-substance" printed)
+(Doctrine "s6.pomeroy.maxim-substance") (gloss "s6.pomeroy.maxim-substance" 'Equity looks to the intent rather than the form.') (memoryTruth "s6.pomeroy.maxim-substance" 0.85 0.3) (provenance "s6.pomeroy.maxim-substance" recall) (supposition "s6.pomeroy.maxim-substance") (mirrors "s6.pomeroy.maxim-substance" "t3.pomeroy.maxim-substance")
+(concords "p6.pomeroy.maxim-substance" "s6.pomeroy.maxim-substance")
+
+(cl-comment '===== § 385: he who seeks equity must do equity =====')
+
+(Doctrine "p6.pomeroy.maxim-do-equity") (fromWork "p6.pomeroy.maxim-do-equity" "pomeroy-equity-jurisprudence") (doctrineTier "p6.pomeroy.maxim-do-equity" 3) (locator "p6.pomeroy.maxim-do-equity" "Pomeroy, Equity Jurisprudence (1905), § 385") (gloss "p6.pomeroy.maxim-do-equity" 'Section III heading: "HE WHO SEEKS EQUITY MUST DO EQUITY"; § 385: "every action of a court of equity, in determining rights and awarding remedies, must be in accordance with conscience and good faith".') (printedTruth "p6.pomeroy.maxim-do-equity" 0.75 0.5) (printedAt "p6.pomeroy.maxim-do-equity" "§ 385") (provenance "p6.pomeroy.maxim-do-equity" printed)
+(Doctrine "s6.pomeroy.maxim-do-equity") (gloss "s6.pomeroy.maxim-do-equity" 'He who seeks equity must do equity.') (memoryTruth "s6.pomeroy.maxim-do-equity" 0.85 0.3) (provenance "s6.pomeroy.maxim-do-equity" recall) (supposition "s6.pomeroy.maxim-do-equity") (mirrors "s6.pomeroy.maxim-do-equity" "t3.pomeroy.maxim-do-equity")
+(concords "p6.pomeroy.maxim-do-equity" "s6.pomeroy.maxim-do-equity")
+
+(cl-comment '===== § 397: he who comes into equity must come with clean hands =====')
+
+(Doctrine "p6.pomeroy.maxim-clean-hands") (fromWork "p6.pomeroy.maxim-clean-hands" "pomeroy-equity-jurisprudence") (doctrineTier "p6.pomeroy.maxim-clean-hands" 3) (locator "p6.pomeroy.maxim-clean-hands" "Pomeroy, Equity Jurisprudence (1905), § 397") (gloss "p6.pomeroy.maxim-clean-hands" 'Section IV heading: "HE WHO COMES INTO EQUITY MUST COME WITH CLEAN HANDS"; § 397: "This maxim is sometimes expressed in the form, He that hath committed iniquity shall not have equity"; it is "a universal rule guiding and regulating the action of equity courts".') (printedTruth "p6.pomeroy.maxim-clean-hands" 0.75 0.5) (printedAt "p6.pomeroy.maxim-clean-hands" "§ 397") (provenance "p6.pomeroy.maxim-clean-hands" printed)
+(Doctrine "s6.pomeroy.maxim-clean-hands") (gloss "s6.pomeroy.maxim-clean-hands" 'He who comes into equity must come with clean hands.') (memoryTruth "s6.pomeroy.maxim-clean-hands" 0.85 0.4) (provenance "s6.pomeroy.maxim-clean-hands" recall) (supposition "s6.pomeroy.maxim-clean-hands") (mirrors "s6.pomeroy.maxim-clean-hands" "t3.pomeroy.maxim-clean-hands")
+(concords "p6.pomeroy.maxim-clean-hands" "s6.pomeroy.maxim-clean-hands")
+
+(cl-comment '===== § 405: equality is equity =====')
+
+(Doctrine "p6.pomeroy.maxim-equality") (fromWork "p6.pomeroy.maxim-equality" "pomeroy-equity-jurisprudence") (doctrineTier "p6.pomeroy.maxim-equality" 3) (locator "p6.pomeroy.maxim-equality" "Pomeroy, Equity Jurisprudence (1905), § 405") (gloss "p6.pomeroy.maxim-equality" 'Section V heading: "EQUALITY IS EQUITY"; § 405: "the notion of equality or impartiality - aequum - lay at the very foundation of the equitas as conceived of by the Roman jurists".') (printedTruth "p6.pomeroy.maxim-equality" 0.75 0.5) (printedAt "p6.pomeroy.maxim-equality" "§ 405") (provenance "p6.pomeroy.maxim-equality" printed)
+(Doctrine "s6.pomeroy.maxim-equality") (gloss "s6.pomeroy.maxim-equality" 'Equality is equity.') (memoryTruth "s6.pomeroy.maxim-equality" 0.85 0.3) (provenance "s6.pomeroy.maxim-equality" recall) (supposition "s6.pomeroy.maxim-equality") (mirrors "s6.pomeroy.maxim-equality" "t3.pomeroy.maxim-equality")
+(concords "p6.pomeroy.maxim-equality" "s6.pomeroy.maxim-equality")
+
+(cl-comment '===== § 413: where equities are equal, the first in time prevails =====')
+
+(Doctrine "p6.pomeroy.maxim-first-in-time") (fromWork "p6.pomeroy.maxim-first-in-time" "pomeroy-equity-jurisprudence") (doctrineTier "p6.pomeroy.maxim-first-in-time" 3) (locator "p6.pomeroy.maxim-first-in-time" "Pomeroy, Equity Jurisprudence (1905), § 413") (gloss "p6.pomeroy.maxim-first-in-time" '§ 413: "The equities spoken of in this maxim embrace both equitable estates, interests, and primary rights of property".') (printedTruth "p6.pomeroy.maxim-first-in-time" 0.75 0.5) (printedAt "p6.pomeroy.maxim-first-in-time" "§ 413") (provenance "p6.pomeroy.maxim-first-in-time" printed)
+(Doctrine "s6.pomeroy.maxim-first-in-time") (gloss "s6.pomeroy.maxim-first-in-time" 'Where equities are equal, the first in time prevails.') (memoryTruth "s6.pomeroy.maxim-first-in-time" 0.85 0.3) (provenance "s6.pomeroy.maxim-first-in-time" recall) (supposition "s6.pomeroy.maxim-first-in-time") (mirrors "s6.pomeroy.maxim-first-in-time" "t3.pomeroy.maxim-first-in-time")
+(partialConcord "p6.pomeroy.maxim-first-in-time" "s6.pomeroy.maxim-first-in-time" 'the passage defines the "equities" the maxim compares; the maxim formula itself was not found in the OCR')
+
+(cl-comment '===== § 418: equity aids the vigilant =====')
+
+(Doctrine "p6.pomeroy.maxim-vigilant") (fromWork "p6.pomeroy.maxim-vigilant" "pomeroy-equity-jurisprudence") (doctrineTier "p6.pomeroy.maxim-vigilant" 3) (locator "p6.pomeroy.maxim-vigilant" "Pomeroy, Equity Jurisprudence (1905), § 418") (gloss "p6.pomeroy.maxim-vigilant" 'Section VIII heading: "EQUITY AIDS THE VIGILANT, NOT THOSE WHO SLUMBER ON THEIS [sic] RIGHTS"; § 418: "the original form of which is, Vigilantibus non dormientibus equitas subvenit".') (printedTruth "p6.pomeroy.maxim-vigilant" 0.75 0.5) (printedAt "p6.pomeroy.maxim-vigilant" "§ 418") (provenance "p6.pomeroy.maxim-vigilant" printed)
+(Doctrine "s6.pomeroy.maxim-vigilant") (gloss "s6.pomeroy.maxim-vigilant" 'Equity aids the vigilant, not those who sleep on their rights.') (memoryTruth "s6.pomeroy.maxim-vigilant" 0.85 0.3) (provenance "s6.pomeroy.maxim-vigilant" recall) (supposition "s6.pomeroy.maxim-vigilant") (mirrors "s6.pomeroy.maxim-vigilant" "t3.pomeroy.maxim-vigilant")
+(concords "p6.pomeroy.maxim-vigilant" "s6.pomeroy.maxim-vigilant")
+
+(cl-comment '===== § 423: equity will not suffer a wrong without a remedy =====')
+
+(Doctrine "p6.pomeroy.maxim-no-wrong-without-remedy") (fromWork "p6.pomeroy.maxim-no-wrong-without-remedy" "pomeroy-equity-jurisprudence") (doctrineTier "p6.pomeroy.maxim-no-wrong-without-remedy" 3) (locator "p6.pomeroy.maxim-no-wrong-without-remedy" "Pomeroy, Equity Jurisprudence (1905), § 423") (gloss "p6.pomeroy.maxim-no-wrong-without-remedy" 'Section X heading: "EQUITY WILL NOT SUFFER A WRONG WITHOUT A REMEDY"; § 423 (OCR damaged): "of the more comprehensive legal maxim, Ubi ju[s] [...] wherever a legal right has been infringed[, a remedy] will be given".') (printedTruth "p6.pomeroy.maxim-no-wrong-without-remedy" 0.75 0.5) (printedAt "p6.pomeroy.maxim-no-wrong-without-remedy" "§ 423") (provenance "p6.pomeroy.maxim-no-wrong-without-remedy" printed)
+(Doctrine "s6.pomeroy.maxim-no-wrong-without-remedy") (gloss "s6.pomeroy.maxim-no-wrong-without-remedy" 'Equity will not suffer a wrong to be without a remedy.') (memoryTruth "s6.pomeroy.maxim-no-wrong-without-remedy" 0.85 0.3) (provenance "s6.pomeroy.maxim-no-wrong-without-remedy" recall) (supposition "s6.pomeroy.maxim-no-wrong-without-remedy") (mirrors "s6.pomeroy.maxim-no-wrong-without-remedy" "t3.pomeroy.maxim-no-wrong-without-remedy")
+(concords "p6.pomeroy.maxim-no-wrong-without-remedy" "s6.pomeroy.maxim-no-wrong-without-remedy")
+
+(cl-comment '===== § 425: equity follows the law =====')
+
+(Doctrine "p6.pomeroy.maxim-follows-law") (fromWork "p6.pomeroy.maxim-follows-law" "pomeroy-equity-jurisprudence") (doctrineTier "p6.pomeroy.maxim-follows-law" 3) (locator "p6.pomeroy.maxim-follows-law" "Pomeroy, Equity Jurisprudence (1905), § 425") (gloss "p6.pomeroy.maxim-follows-law" 'Section XI heading: "EQUITY FOLLOWS THE LAW"; § 425: "This maxim in its Latin form, Aquitas sequitur legem [...] an importance, even a supreme and controlling efficacy, has been attributed to it by some writers which it does not and never did possess."') (printedTruth "p6.pomeroy.maxim-follows-law" 0.75 0.5) (printedAt "p6.pomeroy.maxim-follows-law" "§ 425") (provenance "p6.pomeroy.maxim-follows-law" printed)
+(Doctrine "s6.pomeroy.maxim-follows-law") (gloss "s6.pomeroy.maxim-follows-law" 'Equity follows the law.') (memoryTruth "s6.pomeroy.maxim-follows-law" 0.85 0.3) (provenance "s6.pomeroy.maxim-follows-law" recall) (supposition "s6.pomeroy.maxim-follows-law") (mirrors "s6.pomeroy.maxim-follows-law" "t3.pomeroy.maxim-follows-law")
+(concords "p6.pomeroy.maxim-follows-law" "s6.pomeroy.maxim-follows-law")
+
+(cl-comment '===== § 156 (not 1044): constructive trusts =====')
+
+(Doctrine "p6.pomeroy.constructive-trust") (fromWork "p6.pomeroy.constructive-trust" "pomeroy-equity-jurisprudence") (doctrineTier "p6.pomeroy.constructive-trust" 3) (locator "p6.pomeroy.constructive-trust" "Pomeroy, Equity Jurisprudence (1905), § 156 (OCR p.179)") (gloss "p6.pomeroy.constructive-trust" '"constructive trusts are raised by equity for the purpose of working out right and justice, where there was no intention of the party to create such a relation [...] All instances of constructive trust may be referred to what equity denominates fraud [...] equity carries out its theory of a double ownership, equitable and legal, by impressing a constructive trust upon the property in favor of the one who is in good conscience entitled to it".') (printedTruth "p6.pomeroy.constructive-trust" 0.75 0.5) (printedAt "p6.pomeroy.constructive-trust" "§ 156") (provenance "p6.pomeroy.constructive-trust" printed)
+(Doctrine "s6.pomeroy.constructive-trust") (gloss "s6.pomeroy.constructive-trust" 'Where property is got by fraud or in breach of a fiduciary duty, equity makes the holder a constructive trustee for the one entitled.') (memoryTruth "s6.pomeroy.constructive-trust" 0.8 0.2) (provenance "s6.pomeroy.constructive-trust" recall) (supposition "s6.pomeroy.constructive-trust") (mirrors "s6.pomeroy.constructive-trust" "t3.pomeroy.constructive-trust")
+(concords "p6.pomeroy.constructive-trust" "s6.pomeroy.constructive-trust")
+(locatorDiffers "p6.pomeroy.constructive-trust" "s6.pomeroy.constructive-trust" 'the supposition cites §§ 1044-1058 (approx.); the printed definition is at § 156')

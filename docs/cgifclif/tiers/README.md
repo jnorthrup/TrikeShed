@@ -193,6 +193,24 @@ Fitzherbert Natura Brevium 216k, Fortescue 203k/162k, a Treatise of Equity 168k/
 Finch 119k, the Talmud volumes 90-111k, Mitford 75k, Stanford 56k; St. German and one
 Malynes are image-only (0 words).
 
+## Printed-scan passes 5-6, 2026-12-10 (tiers 5 and 3)
+
+- `printed-scan-20261210-malynes.clif` (tier 5, Lex Mercatoria 1636): the customary and
+  all-nations passage and the summary-determination passage are anchored as
+  `partialConcord` (the exclusion of princely sovereignty, and the contrast with common-law
+  technicalities, were not found in the OCR); bills-of-exchange is `occluded` because no
+  passage stating that bills bind by merchant custom was located. Quotes keep the
+  blackletter OCR letters.
+- `printed-scan-20261210-pomeroy.clif` (tier 3, Equity Jurisprudence 1905 OCR): 10 of 10
+  atoms anchored. Nine maxims (§§ 364-365, 378, 385, 397, 405, 413, 418, 423, 425) with the
+  section headings and the OCR text; first-in-time is `partialConcord` (the passage defines
+  the "equities", not the formula). The constructive-trust definition is at § 156, not the
+  supposition's approximate §§ 1044-1058: `locatorDiffers` records it. No falsification.
+
+The OCR job finished all four books: Story 2.6 MB, Pomeroy 2.4 MB, Gibson 4.9 MB, Bouvier
+15 KB (Bouvier's OCR is poor - tesseract could not read most of its pages; keep the PDF
+text layer for it instead).
+
 ## Rebuild
 
 ```

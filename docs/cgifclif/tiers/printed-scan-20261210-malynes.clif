@@ -1,0 +1,30 @@
+(cl-module "https://trikeshed.local/legal-seven-tiers-printed-scan-malynes/v1")
+(cl-imports "https://trikeshed.local/legal-seven-tiers/v1")
+
+(cl-comment 'Printed-scan pass 5, 2026-12-10: tier 5 (canon law, conscience, jus gentium and law merchant), Gerard Malynes, Consuetudo, vel Lex Mercatoria (1636 blackletter edition, seed manifest scan). Each printed atom quotes what the scan actually says; where the supposition claims more than the passage states, the relation is partialConcord with a note naming the part, and where no passage was found the suppressed atom is occluded, never guessed.')
+
+(cl-comment 'The OCR is blackletter with long s read as f and many broken words; quotes keep the OCR letters (withour for without, perperually for perpetually, ſummarily) and locators give the printed page or section where the extraction shows one.')
+
+(cl-comment 'NARS: a printed treatise atom takes the router defaults [0.75, 0.5]; a supposition keeps its recall band (0.8/0.3 for the customary claim, 0.7/0.2 for the other two).')
+
+(forall (d) (iff (eternal d) (doctrineTier d 7)))
+(forall (s d) (if (mirrors s d) (supposition s)))
+(forall (s d) (if (falsifiedBy s d) (not (eternal s))))
+(forall (s d f c) (if (and (falsifiedBy s d) (memoryTruth s f c)) (needsResettlement s)))
+(forall (d r) (if (occluded d r) (omission d)))
+
+(cl-comment '===== the law merchant is customary, spread in all nations =====')
+
+(Doctrine "p5.malynes.customary-not-sovereign") (fromWork "p5.malynes.customary-not-sovereign" "malynes-lex-mercatoria") (doctrineTier "p5.malynes.customary-not-sovereign" 5) (locator "p5.malynes.customary-not-sovereign" "Lex Mercatoria (1636), Introduction, on Lex Mercatoria and the Law of Nations") (gloss "p5.malynes.customary-not-sovereign" 'Lex Mercatoria is "diffuſed and ſpread in all Nations, conſiſting perperually without abrogation", and is said by some to be the Law of Nations, "which conſiſteth of Cuſtomes, Manners, and preſcriptions of all Nations".') (printedTruth "p5.malynes.customary-not-sovereign" 0.75 0.5) (printedAt "p5.malynes.customary-not-sovereign" "Introduction (OCR p. ~12)") (provenance "p5.malynes.customary-not-sovereign" printed)
+(Doctrine "s5.malynes.customary-not-sovereign") (gloss "s5.malynes.customary-not-sovereign" 'The law merchant is customary law approved by the authority of all kingdoms, not a law established by the sovereignty of any prince.') (memoryTruth "s5.malynes.customary-not-sovereign" 0.8 0.3) (provenance "s5.malynes.customary-not-sovereign" recall) (supposition "s5.malynes.customary-not-sovereign") (mirrors "s5.malynes.customary-not-sovereign" "t5.malynes.customary-not-sovereign")
+(partialConcord "p5.malynes.customary-not-sovereign" "s5.malynes.customary-not-sovereign" 'customary and universal across nations; the exclusion of princely sovereignty was not found in the scanned passage')
+
+(cl-comment '===== merchant causes decided summarily =====')
+
+(Doctrine "p5.malynes.summary-arbitration") (fromWork "p5.malynes.summary-arbitration" "malynes-lex-mercatoria") (doctrineTier "p5.malynes.summary-arbitration" 5) (locator "p5.malynes.summary-arbitration" "Lex Mercatoria (1636), of the Admiralty court, on sea-faring causes") (gloss "p5.malynes.summary-arbitration" 'In sea-faring causes "is all conuenient expedition required, that the matter may be ſummarily and brielly determined".') (printedTruth "p5.malynes.summary-arbitration" 0.75 0.5) (printedAt "p5.malynes.summary-arbitration" "Pt I, Admiralty (OCR p. ~275)") (provenance "p5.malynes.summary-arbitration" printed)
+(Doctrine "s5.malynes.summary-arbitration") (gloss "s5.malynes.summary-arbitration" 'Merchant causes are to be decided summarily, by arbitration or by the custom of merchants, not by the technicalities of the common law.') (memoryTruth "s5.malynes.summary-arbitration" 0.7 0.2) (provenance "s5.malynes.summary-arbitration" recall) (supposition "s5.malynes.summary-arbitration") (mirrors "s5.malynes.summary-arbitration" "t5.malynes.summary-arbitration")
+(partialConcord "p5.malynes.summary-arbitration" "s5.malynes.summary-arbitration" 'summary determination; arbitration by merchant custom, and the contrast with common-law technicalities, were not found in the scanned passage')
+
+(cl-comment '===== bills of exchange =====')
+
+(occluded "t5.malynes.bills-of-exchange" "passage-not-located: Pt III text present but no statement that bills bind by merchant custom was found in the OCR")
