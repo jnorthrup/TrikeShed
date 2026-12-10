@@ -176,6 +176,23 @@ XIX.24 people-by-common-love. The three that cite De Libero Arbitrio are recorde
   cite, so its OCR cannot anchor the story atoms (different work); they stay occluded
   until the right edition is held. Pomeroy and Gibson do match their work keys.
 
+## Printed-scan pass 4, 2026-12-10 (tier 6, Finch)
+
+`printed-scan-20261210-finch.clif`: Finch, Law or a Discourse thereof (1627), Bk I c.6
+(Of Lawes Positive): "Lawes positive, which are directly contrarie to the former, loose
+their force, and are no lawes at all" and laws "repugnant to the law of reason, are aswell
+void, as those that crosse the law of nature". Router truth 0.75/0.5; the mirrored
+supposition keeps its 0.7/0.2; concords. Quotes keep the blackletter OCR letters.
+
+## Readable seed scans, 2026-12-10
+
+`~/.hermes/cache/scratch/printed-scan/seeds/index.tsv` records, per fetched seed PDF, its
+extracted word count, so a pass knows which works are readable and which need OCR. As of
+pass 4: Coke's Second Part 464k words, Malynes 1636/1622 287k/233k, City of God 257k/242k,
+Fitzherbert Natura Brevium 216k, Fortescue 203k/162k, a Treatise of Equity 168k/142k,
+Finch 119k, the Talmud volumes 90-111k, Mitford 75k, Stanford 56k; St. German and one
+Malynes are image-only (0 words).
+
 ## Rebuild
 
 ```

@@ -1,9 +1,9 @@
 (cl-module "https://trikeshed.local/legal-seven-tiers-printed-scan-kjv/v1")
 (cl-imports "https://trikeshed.local/legal-seven-tiers/v1")
 
-(cl-comment 'Printed-scan pass 2, 2026-12-10: tier 7 (eternal and divine law), the highest tier, read from the printed Mosaic canon. Same method as pass 1: each doctrine is stated twice at once, the printed atom (provenance printed, printedTruth) and the model supposition it tests (memoryTruth, mirrors the recalled atom of seven-tiers.clif by id), then the relation between them. The supposition truth values are the recalled atoms'"'"' own values copied from seven-tiers.clif; each is named in a mirrors link, never re-invented here.
+(cl-comment 'Printed-scan pass 2, 2026-12-10: tier 7 (eternal and divine law), the highest tier, read from the printed Mosaic canon. Same method as pass 1: each doctrine is stated twice at once, the printed atom (provenance printed, printedTruth) and the model supposition it tests (memoryTruth, mirrors the recalled atom of seven-tiers.clif by id), then the relation between them. The supposition truth values are the recalled atoms’ own values copied from seven-tiers.clif; each is named in a mirrors link, never re-invented here.')
 
-(cl-comment 'Source: The Holy Bible, King James Version, the local course-materials PDF, text read from its own text layer (pdftotext -layout). The Pentateuch is the Mosaic-law component of seed 4 (talmud-nezikin-and-mosaic-law); the work key kjv-holy-bible is new in this pass because the printed edition is the KJV, not the seed'"'"'s Talmud edition. Verses are cited book chapter:verse; quotes are short and copied from the extraction, including its bracket glosses ([is], [him]) and its curly apostrophe.
+(cl-comment 'Source: The Holy Bible, King James Version, the local course-materials PDF, text read from its own text layer (pdftotext -layout). The Pentateuch is the Mosaic-law component of seed 4 (talmud-nezikin-and-mosaic-law); the work key kjv-holy-bible is new in this pass because the printed edition is the KJV, not the seed’s Talmud edition. Verses are cited book chapter:verse; quotes are short and copied from the extraction, including its bracket glosses ([is], [him]) and its curly apostrophe.')
 
 (cl-comment 'NARS: a printed atom of scripture takes the primary defaults of manifest.json, [0.85, 0.6]. A supposition keeps its recall band. Revision: w = w1 + w2; f = (w1 f1 + w2 f2)/w; c = w/(w+1).')
 
@@ -41,8 +41,8 @@
 
 (cl-comment '===== Ex. 22:5-6: grazing and fire =====')
 
-(Doctrine "p2.kjv.fire-and-grazing") (fromWork "p2.kjv.fire-and-grazing" "kjv-holy-bible") (doctrineTier "p2.kjv.fire-and-grazing" 7) (locator "p2.kjv.fire-and-grazing" "KJV Ex. 22:5-6") (gloss "p2.kjv.fire-and-grazing" 'He that causes a field or vineyard to be eaten makes restitution; he that kindles fire that catches in another'"'"'s stacks makes restitution.') (printedTruth "p2.kjv.fire-and-grazing" 0.85 0.6) (printedAt "p2.kjv.fire-and-grazing" "Ex. 22:5-6") (provenance "p2.kjv.fire-and-grazing" printed)
-(Doctrine "s2.kjv.fire-and-grazing") (gloss "s2.kjv.fire-and-grazing" 'One whose beast grazes another'"'"'s field, or whose fire spreads to another'"'"'s stacks, makes restitution.') (memoryTruth "s2.kjv.fire-and-grazing" 0.9 0.4) (provenance "s2.kjv.fire-and-grazing" recall) (supposition "s2.kjv.fire-and-grazing") (mirrors "s2.kjv.fire-and-grazing" "t7.torah.fire-and-grazing")
+(Doctrine "p2.kjv.fire-and-grazing") (fromWork "p2.kjv.fire-and-grazing" "kjv-holy-bible") (doctrineTier "p2.kjv.fire-and-grazing" 7) (locator "p2.kjv.fire-and-grazing" "KJV Ex. 22:5-6") (gloss "p2.kjv.fire-and-grazing" 'He that causes a field or vineyard to be eaten makes restitution; he that kindles fire that catches in another’s stacks makes restitution.') (printedTruth "p2.kjv.fire-and-grazing" 0.85 0.6) (printedAt "p2.kjv.fire-and-grazing" "Ex. 22:5-6") (provenance "p2.kjv.fire-and-grazing" printed)
+(Doctrine "s2.kjv.fire-and-grazing") (gloss "s2.kjv.fire-and-grazing" 'One whose beast grazes another’s field, or whose fire spreads to another’s stacks, makes restitution.') (memoryTruth "s2.kjv.fire-and-grazing" 0.9 0.4) (provenance "s2.kjv.fire-and-grazing" recall) (supposition "s2.kjv.fire-and-grazing") (mirrors "s2.kjv.fire-and-grazing" "t7.torah.fire-and-grazing")
 (concords "p2.kjv.fire-and-grazing" "s2.kjv.fire-and-grazing")
 
 (cl-comment '===== Ex. 22:7-15: bailment =====')
@@ -75,10 +75,10 @@
 (Doctrine "s2.kjv.landmark") (gloss "s2.kjv.landmark" 'Do not remove your neighbour’s landmark.') (memoryTruth "s2.kjv.landmark" 0.95 0.4) (provenance "s2.kjv.landmark" recall) (supposition "s2.kjv.landmark") (mirrors "s2.kjv.landmark" "t7.torah.landmark")
 (concords "p2.kjv.landmark" "s2.kjv.landmark")
 
-(cl-comment '===== Lev. 25:10, 23: the land is the Lord'"'"'s =====')
+(cl-comment '===== Lev. 25:10, 23: the land is the Lord’s =====')
 
 (Doctrine "p2.kjv.land-is-mine") (fromWork "p2.kjv.land-is-mine" "kjv-holy-bible") (doctrineTier "p2.kjv.land-is-mine" 7) (locator "p2.kjv.land-is-mine" "KJV Lev. 25:10, 23") (gloss "p2.kjv.land-is-mine" 'Ye shall return every man unto his possession; the land shall not be sold for ever, for the land is mine.') (printedTruth "p2.kjv.land-is-mine" 0.85 0.6) (printedAt "p2.kjv.land-is-mine" "Lev. 25:10, 23") (provenance "p2.kjv.land-is-mine" printed)
-(Doctrine "s2.kjv.land-is-mine") (gloss "s2.kjv.land-is-mine" 'Land shall not be sold in perpetuity, for the land is the Lord'"'"'s; it returns at the jubilee.') (memoryTruth "s2.kjv.land-is-mine" 0.9 0.4) (provenance "s2.kjv.land-is-mine" recall) (supposition "s2.kjv.land-is-mine") (mirrors "s2.kjv.land-is-mine" "t7.torah.land-is-mine")
+(Doctrine "s2.kjv.land-is-mine") (gloss "s2.kjv.land-is-mine" 'Land shall not be sold in perpetuity, for the land is the Lord’s; it returns at the jubilee.') (memoryTruth "s2.kjv.land-is-mine" 0.9 0.4) (provenance "s2.kjv.land-is-mine" recall) (supposition "s2.kjv.land-is-mine") (mirrors "s2.kjv.land-is-mine" "t7.torah.land-is-mine")
 (concords "p2.kjv.land-is-mine" "s2.kjv.land-is-mine")
 
 (cl-comment '===== Deut. 17:18-20: the king under the law =====')

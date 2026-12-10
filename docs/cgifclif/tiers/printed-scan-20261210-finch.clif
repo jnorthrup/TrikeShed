@@ -1,0 +1,18 @@
+(cl-module "https://trikeshed.local/legal-seven-tiers-printed-scan-finch/v1")
+(cl-imports "https://trikeshed.local/legal-seven-tiers/v1")
+
+(cl-comment 'Printed-scan pass 4, 2026-12-10: tier 6 (natural law and synderesis), Sir Henry Finch, Law, or a Discourse thereof (1627 blackletter edition, seed manifest scan). The printed atom with its truth beside the mirrored supposition of seven-tiers.clif, then the relation. The supposition truth is the recalled atom'"'"'s own value, copied from seven-tiers.clif.')
+
+(cl-comment 'The scan is a blackletter OCR with long s read as f, so a quote keeps the OCR letters (loose for lose, fozce for force, contrarie) and says so. Locator: Book I, chapters 3-6; the quoted passage is in chapter 6, Of Lawes Positive.')
+
+(cl-comment 'NARS: a printed treatise atom takes the router defaults [0.75, 0.5]; the supposition keeps its recall band 0.7/0.2. Revision: w = w1 + w2; f = (w1 f1 + w2 f2)/w; c = w/(w+1).')
+
+(forall (d) (iff (eternal d) (doctrineTier d 7)))
+(forall (s d) (if (mirrors s d) (supposition s)))
+(forall (p s) (iff (concords p s) (concords s p)))
+(forall (s d) (if (falsifiedBy s d) (not (eternal s))))
+(forall (s d f c) (if (and (falsifiedBy s d) (memoryTruth s f c)) (needsResettlement s)))
+
+(Doctrine "p4.finch.positive-against-reason-void") (fromWork "p4.finch.positive-against-reason-void" "finch-law-discourse") (doctrineTier "p4.finch.positive-against-reason-void" 6) (locator "p4.finch.positive-against-reason-void" "Finch, Law or a Discourse thereof (1627), Bk I c.6 (Of Lawes Positive)") (gloss "p4.finch.positive-against-reason-void" 'Therefore Lawes positive, which are directly contrarie to the former, loose their force, and are no lawes at all: lawes in deed repugnant to the law of reason, are aswell void, as those that crosse the law of nature.') (printedTruth "p4.finch.positive-against-reason-void" 0.75 0.5) (printedAt "p4.finch.positive-against-reason-void" "Bk I c.6") (provenance "p4.finch.positive-against-reason-void" printed)
+(Doctrine "s4.finch.positive-against-reason-void") (gloss "s4.finch.positive-against-reason-void" 'Positive laws contrary to the law of nature and reason are no laws; English rules descend deductively from reason.') (memoryTruth "s4.finch.positive-against-reason-void" 0.7 0.2) (provenance "s4.finch.positive-against-reason-void" recall) (supposition "s4.finch.positive-against-reason-void") (mirrors "s4.finch.positive-against-reason-void" "t6.finch.positive-against-reason-void")
+(concords "p4.finch.positive-against-reason-void" "s4.finch.positive-against-reason-void")
