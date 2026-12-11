@@ -1,0 +1,46 @@
+(cl-module "https://trikeshed.local/legal-seven-tiers-printed-scan-aquinas-2/v1")
+(cl-imports "https://trikeshed.local/legal-seven-tiers/v1")
+
+(cl-comment 'Printed-scan pass 9, 2026-12-10: tier 7, Aquinas, the second batch from the same Summa volume (English Dominican translation). Six more suppositions anchored: q.94 a.2 (first precept, order of inclinations), q.94 a.4 (the deposit exception), q.94 a.6 (not blotted out), q.95 a.2 (conclusion and determination; human law from natural law - whose printed home is q.95 a.2, not the supposition'"'"'s q.91 a.3, recorded as locatorDiffers).
+
+(cl-comment 'NARS: printed primary truth [0.85, 0.6]; suppositions keep their recall bands (0.95/0.4 or 0.9/0.4 or 0.85/0.4).')
+
+(forall (d) (iff (eternal d) (doctrineTier d 7)))
+(forall (s d) (if (mirrors s d) (supposition s)))
+(forall (s d) (if (falsifiedBy s d) (not (eternal s))))
+(forall (s d f c) (if (and (falsifiedBy s d) (memoryTruth s f c)) (needsResettlement s)))
+
+(cl-comment '===== q.94 a.2: the first precept and the order of inclinations =====')
+
+(Doctrine "p9.aquinas.first-precept") (fromWork "p9.aquinas.first-precept" "aquinas-summa-law") (doctrineTier "p9.aquinas.first-precept" 7) (locator "p9.aquinas.first-precept" "ST I-II q.94 a.2 corp.") (gloss "p9.aquinas.first-precept" 'This is the first precept of law, that good is to be done and ensued, and evil is to be avoided. All other precepts of the natural law are based upon this.') (printedTruth "p9.aquinas.first-precept" 0.85 0.6) (printedAt "p9.aquinas.first-precept" "q.94 a.2") (provenance "p9.aquinas.first-precept" printed)
+(Doctrine "s9.aquinas.first-precept") (gloss "s9.aquinas.first-precept" 'The first precept of natural law: good is to be done and pursued, and evil avoided.') (memoryTruth "s9.aquinas.first-precept" 0.95 0.4) (provenance "s9.aquinas.first-precept" recall) (supposition "s9.aquinas.first-precept") (mirrors "s9.aquinas.first-precept" "t7.aquinas.first-precept")
+(concords "p9.aquinas.first-precept" "s9.aquinas.first-precept")
+
+(Doctrine "p9.aquinas.order-of-inclinations") (fromWork "p9.aquinas.order-of-inclinations" "aquinas-summa-law") (doctrineTier "p9.aquinas.order-of-inclinations" 7) (locator "p9.aquinas.order-of-inclinations" "ST I-II q.94 a.2 corp.") (gloss "p9.aquinas.order-of-inclinations" 'All those things to which man has a natural inclination, are naturally apprehended by reason as being good [...] Wherefore according to the order of natural inclinations, is the order of the precepts of the natural law.') (printedTruth "p9.aquinas.order-of-inclinations" 0.85 0.6) (printedAt "p9.aquinas.order-of-inclinations" "q.94 a.2") (provenance "p9.aquinas.order-of-inclinations" printed)
+(Doctrine "s9.aquinas.order-of-inclinations") (gloss "s9.aquinas.order-of-inclinations" 'Precepts follow natural inclinations in order: self-preservation; procreation and education of offspring; knowing truth about God and living in society.') (memoryTruth "s9.aquinas.order-of-inclinations" 0.9 0.4) (provenance "s9.aquinas.order-of-inclinations" recall) (supposition "s9.aquinas.order-of-inclinations") (mirrors "s9.aquinas.order-of-inclinations" "t7.aquinas.order-of-inclinations")
+(partialConcord "p9.aquinas.order-of-inclinations" "s9.aquinas.order-of-inclinations" 'the ordering principle is stated verbatim; the three-item list was not read in this article')
+
+(cl-comment '===== q.94 a.4: the deposit exception =====')
+
+(Doctrine "p9.aquinas.deposit-exception") (fromWork "p9.aquinas.deposit-exception" "aquinas-summa-law") (doctrineTier "p9.aquinas.deposit-exception" 7) (locator "p9.aquinas.deposit-exception" "ST I-II q.94 a.4 corp.") (gloss "p9.aquinas.deposit-exception" 'The natural law, as to general principles, is the same for all [...] but it may happen in a particular case that it would be injurious, and therefore unreasonable, to restore goods held in trust; for instance if they are claimed for the purpose of fighting against one'"'"'s country.') (printedTruth "p9.aquinas.deposit-exception" 0.85 0.6) (printedAt "p9.aquinas.deposit-exception" "q.94 a.4") (provenance "p9.aquinas.deposit-exception" printed)
+(Doctrine "s9.aquinas.deposit-exception") (gloss "s9.aquinas.deposit-exception" 'Natural law is the same for all in its first principles, but particular conclusions can fail: deposits should be returned, yet not to one who would use them against the country.') (memoryTruth "s9.aquinas.deposit-exception" 0.9 0.4) (provenance "s9.aquinas.deposit-exception" recall) (supposition "s9.aquinas.deposit-exception") (mirrors "s9.aquinas.deposit-exception" "t7.aquinas.deposit-exception")
+(concords "p9.aquinas.deposit-exception" "s9.aquinas.deposit-exception")
+
+(cl-comment '===== q.94 a.6: can the natural law be blotted out =====')
+
+(Doctrine "p9.aquinas.not-blotted-out") (fromWork "p9.aquinas.not-blotted-out" "aquinas-summa-law") (doctrineTier "p9.aquinas.not-blotted-out" 7) (locator "p9.aquinas.not-blotted-out" "ST I-II q.94 a.6 corp.") (gloss "p9.aquinas.not-blotted-out" 'As to those general principles, the natural law, in the abstract, can nowise be blotted out from men'"'"'s hearts. But it is blotted out in the case of a particular action, in so far as reason is hindered from applying the general principle to a particular point of practice.') (printedTruth "p9.aquinas.not-blotted-out" 0.85 0.6) (printedAt "p9.aquinas.not-blotted-out" "q.94 a.6") (provenance "p9.aquinas.not-blotted-out" printed)
+(Doctrine "s9.aquinas.not-blotted-out") (gloss "s9.aquinas.not-blotted-out" 'The general principles of natural law cannot be blotted out of the heart; secondary precepts can be, through custom or passion.') (memoryTruth "s9.aquinas.not-blotted-out" 0.85 0.4) (provenance "s9.aquinas.not-blotted-out" recall) (supposition "s9.aquinas.not-blotted-out") (mirrors "s9.aquinas.not-blotted-out" "t7.aquinas.not-blotted-out")
+(concords "p9.aquinas.not-blotted-out" "s9.aquinas.not-blotted-out")
+
+(cl-comment '===== q.95 a.2: derivation by conclusion and by determination =====')
+
+(Doctrine "p9.aquinas.conclusion-and-determination") (fromWork "p9.aquinas.conclusion-and-determination" "aquinas-summa-law") (doctrineTier "p9.aquinas.conclusion-and-determination" 7) (locator "p9.aquinas.conclusion-and-determination" "ST I-II q.95 a.2 corp.") (gloss "p9.aquinas.conclusion-and-determination" 'Something may be derived from the natural law in two ways: first, as a conclusion from premisses, secondly, by way of determination of certain generalities [...] that one must not kill may be derived as a conclusion from the principle that one should do harm to no man: while some are derived therefrom by way of determination; e.g., the law of nature has it that the evil-doer should be punished; but that he be punished in this or that way, is a determination of the law of nature.') (printedTruth "p9.aquinas.conclusion-and-determination" 0.85 0.6) (printedAt "p9.aquinas.conclusion-and-determination" "q.95 a.2") (provenance "p9.aquinas.conclusion-and-determination" printed)
+(Doctrine "s9.aquinas.conclusion-and-determination") (gloss "s9.aquinas.conclusion-and-determination" 'Human law derives from natural law in two ways: as a conclusion (do not kill, from do harm to no one) and as a determination (the particular penalty). A human law at odds with natural law is a perversion of law.') (memoryTruth "s9.aquinas.conclusion-and-determination" 0.95 0.4) (provenance "s9.aquinas.conclusion-and-determination" recall) (supposition "s9.aquinas.conclusion-and-determination") (mirrors "s9.aquinas.conclusion-and-determination" "t7.aquinas.conclusion-and-determination")
+(concords "p9.aquinas.conclusion-and-determination" "s9.aquinas.conclusion-and-determination")
+
+(cl-comment '===== q.95 a.2: human law has the nature of law from natural law =====')
+
+(Doctrine "p9.aquinas.human-law-from-natural") (fromWork "p9.aquinas.human-law-from-natural" "aquinas-summa-law") (doctrineTier "p9.aquinas.human-law-from-natural" 7) (locator "p9.aquinas.human-law-from-natural" "ST I-II q.95 a.2 corp.") (gloss "p9.aquinas.human-law-from-natural" 'Every human law has just so much of the nature of law, as it is derived from the law of nature. But if in any point it deflects from the law of nature, it is no longer a law but a perversion of law.') (printedTruth "p9.aquinas.human-law-from-natural" 0.85 0.6) (printedAt "p9.aquinas.human-law-from-natural" "q.95 a.2") (provenance "p9.aquinas.human-law-from-natural" printed)
+(Doctrine "s9.aquinas.human-law-from-natural") (gloss "s9.aquinas.human-law-from-natural" 'Human law consists of particular determinations reason draws from the precepts of natural law.') (memoryTruth "s9.aquinas.human-law-from-natural" 0.9 0.4) (provenance "s9.aquinas.human-law-from-natural" recall) (supposition "s9.aquinas.human-law-from-natural") (mirrors "s9.aquinas.human-law-from-natural" "t7.aquinas.human-law-from-natural")
+(concords "p9.aquinas.human-law-from-natural" "s9.aquinas.human-law-from-natural")
+(locatorDiffers "p9.aquinas.human-law-from-natural" "s9.aquinas.human-law-from-natural" 'the supposition cites q.91 a.3; the derivation passage read here is q.95 a.2')

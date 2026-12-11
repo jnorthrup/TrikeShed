@@ -228,6 +228,14 @@ Wisdom), q.93 a.3 (all laws derive from eternal law - `partialConcord`, the "not
 violence" half was not read in this article). The rest are neither concorded nor
 occluded yet.
 
+## Printed-scan pass 9, 2026-12-10 (tier 7, Aquinas, second batch)
+
+`printed-scan-20261210-aquinas-2.clif`: six more Aquinas suppositions anchored - q.94 a.2
+(first precept, concord; order of inclinations, `partialConcord` since only the ordering
+principle was read), q.94 a.4 (deposit exception), q.94 a.6 (not blotted out), q.95 a.2
+(conclusion and determination; human law from natural law, which is printed at q.95 a.2
+though the supposition cites q.91 a.3 - `locatorDiffers`).
+
 ## Rebuild
 
 ```
