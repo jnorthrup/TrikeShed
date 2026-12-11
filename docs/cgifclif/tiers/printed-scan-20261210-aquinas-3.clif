@@ -1,0 +1,23 @@
+(cl-module "https://trikeshed.local/legal-seven-tiers-printed-scan-aquinas-3/v1")
+(cl-imports "https://trikeshed.local/legal-seven-tiers/v1")
+
+(cl-comment 'Printed-scan pass 10, 2026-12-10: tier 7, Aquinas, third batch from the same Summa volume. Three suppositions anchored: q.96 a.2 (not all vices repressed), q.96 a.4 (unjust laws and conscience), q.97 a.3 (custom has the force of law).')
+
+(cl-comment 'NARS: printed primary truth [0.85, 0.6]; suppositions keep their recall bands (0.85/0.4, 0.9/0.4).')
+
+(forall (d) (iff (eternal d) (doctrineTier d 7)))
+(forall (s d) (if (mirrors s d) (supposition s)))
+(forall (s d) (if (falsifiedBy s d) (not (eternal s))))
+(forall (s d f c) (if (and (falsifiedBy s d) (memoryTruth s f c)) (needsResettlement s)))
+
+(Doctrine "p10.aquinas.not-all-vices") (fromWork "p10.aquinas.not-all-vices" "aquinas-summa-law") (doctrineTier "p10.aquinas.not-all-vices" 7) (locator "p10.aquinas.not-all-vices" "ST I-II q.96 a.2 corp.") (gloss "p10.aquinas.not-all-vices" 'Human laws do not forbid all vices, from which the virtuous abstain, but only the more grievous vices [...] and chiefly those that are to the hurt of others, without the prohibition of which human society could not be maintained: thus human law prohibits murder, theft and suchlike.') (printedTruth "p10.aquinas.not-all-vices" 0.85 0.6) (printedAt "p10.aquinas.not-all-vices" "q.96 a.2") (provenance "p10.aquinas.not-all-vices" printed)
+(Doctrine "s10.aquinas.not-all-vices") (gloss "s10.aquinas.not-all-vices" 'Human law does not forbid every vice, only the graver ones that harm others and without which society cannot be kept.') (memoryTruth "s10.aquinas.not-all-vices" 0.85 0.4) (provenance "s10.aquinas.not-all-vices" recall) (supposition "s10.aquinas.not-all-vices") (mirrors "s10.aquinas.not-all-vices" "t7.aquinas.not-all-vices")
+(concords "p10.aquinas.not-all-vices" "s10.aquinas.not-all-vices")
+
+(Doctrine "p10.aquinas.unjust-law-binding") (fromWork "p10.aquinas.unjust-law-binding" "aquinas-summa-law") (doctrineTier "p10.aquinas.unjust-law-binding" 7) (locator "p10.aquinas.unjust-law-binding" "ST I-II q.96 a.4 corp.") (gloss "p10.aquinas.unjust-law-binding" 'Laws framed by man are either just or unjust. If they be just, they have the power of binding in conscience, from the eternal law whence they are derived [...] The like [unjust laws] are acts of violence rather than laws [...] Wherefore such laws do not bind in conscience, except perhaps in order to avoid scandal or disturbance [...] laws of this kind must nowise be observed [when opposed to the Divine good], because we ought to obey God rather than men.') (printedTruth "p10.aquinas.unjust-law-binding" 0.85 0.6) (printedAt "p10.aquinas.unjust-law-binding" "q.96 a.4") (provenance "p10.aquinas.unjust-law-binding" printed)
+(Doctrine "s10.aquinas.unjust-law-binding") (gloss "s10.aquinas.unjust-law-binding" 'Unjust laws do not bind in conscience, except to avoid scandal; laws against the divine good must never be obeyed.') (memoryTruth "s10.aquinas.unjust-law-binding" 0.9 0.4) (provenance "s10.aquinas.unjust-law-binding" recall) (supposition "s10.aquinas.unjust-law-binding") (mirrors "s10.aquinas.unjust-law-binding" "t7.aquinas.unjust-law-binding")
+(concords "p10.aquinas.unjust-law-binding" "s10.aquinas.unjust-law-binding")
+
+(Doctrine "p10.aquinas.custom-force-of-law") (fromWork "p10.aquinas.custom-force-of-law" "aquinas-summa-law") (doctrineTier "p10.aquinas.custom-force-of-law" 7) (locator "p10.aquinas.custom-force-of-law" "ST I-II q.97 a.3 corp.") (gloss "p10.aquinas.custom-force-of-law" 'By actions also, especially if they be repeated, so as to make a custom, law can be changed and expounded [...] Accordingly, custom has the force of a law, abolishes law, and is the interpreter of law.') (printedTruth "p10.aquinas.custom-force-of-law" 0.85 0.6) (printedAt "p10.aquinas.custom-force-of-law" "q.97 a.3") (provenance "p10.aquinas.custom-force-of-law" printed)
+(Doctrine "s10.aquinas.custom-force-of-law") (gloss "s10.aquinas.custom-force-of-law" 'Custom has the force of law, can abolish law, and interprets law.') (memoryTruth "s10.aquinas.custom-force-of-law" 0.9 0.4) (provenance "s10.aquinas.custom-force-of-law" recall) (supposition "s10.aquinas.custom-force-of-law") (mirrors "s10.aquinas.custom-force-of-law" "t7.aquinas.custom-force-of-law")
+(concords "p10.aquinas.custom-force-of-law" "s10.aquinas.custom-force-of-law")

@@ -236,6 +236,14 @@ principle was read), q.94 a.4 (deposit exception), q.94 a.6 (not blotted out), q
 (conclusion and determination; human law from natural law, which is printed at q.95 a.2
 though the supposition cites q.91 a.3 - `locatorDiffers`).
 
+## Printed-scan pass 10, 2026-12-10 (tier 7, Aquinas, third batch)
+
+`printed-scan-20261210-aquinas-3.clif`: q.96 a.2 (human law represses only the graver
+vices, chiefly those hurting others), q.96 a.4 (unjust laws are "acts of violence rather
+than laws" and do not bind in conscience, except to avoid scandal; against the Divine
+good they must not be observed), q.97 a.3 (custom has the force of law, abolishes and
+interprets it). All three concord.
+
 ## Rebuild
 
 ```
