@@ -10,14 +10,17 @@ import kotlin.random.Random
  * local port, so the kernel holds one UDP socket however many connections there are.
  *
  * Scope of this version, stated so nothing reads as more than it is:
- * - one ordered stream per association (connection-oriented, as TCP); messages are fragmented with B/E flags;
+ * - ordered streams (RFC 9260 §6.5): one per association unless the table offers more ([SctpTcbTable.streams]); with
+ *   more, a whole message held ahead of order is delivered as soon as every earlier message of its own stream has
+ *   been, so a lost chunk stalls only its stream; messages are fragmented with B/E flags and never interleave;
  * - congestion control is RFC 9260 §7.2 slow start and congestion avoidance; loss recovery is QUIC's (RFC 9002): a
  *   chunk is lost on three miss indications (§7.2.4, counted by HTNA) or once a later chunk is acknowledged and 9/8 of
  *   the RTT has passed since it was sent; T3 runs as QUIC's PTO, srtt + max(4 rttvar, 1 ms) + the peer's ACK delay,
  *   with no RTO.Min; a loss halves cwnd once per Fast Recovery, and PTOs shrink it only when three come in a row;
  * - gap-acked chunks are not sent again; there are no HEARTBEATs (a path is presumed alive while it carries data);
- * - the receive window is the table's constant; out-of-order chunks are held until the gap fills, as far as the window
- *   and [SctpTcbTable.MAX_HELD] allow (the rest are dropped and sent again), and a message longer than [SctpTcbTable.maxMessage] aborts.
+ * - the receive window is the table's constant less what the layer above still holds ([SctpTcbTable.taken]); out-of-order
+ *   chunks are held until the gap fills, as far as the window and [SctpTcbTable.MAX_HELD] allow (the rest are dropped
+ *   and sent again), and a message longer than [SctpTcbTable.maxMessage] aborts.
  */
 
 /** An index the owner gives to a peer address (UDP address and port); the table only hands it back. */
@@ -40,7 +43,10 @@ interface SctpUpper {
     /** [tcb] reached ESTABLISHED, on either side. */
     fun associated(tcb: SctpTcb)
 
-    /** One whole message: [bytes] from [offset] for [length]. The array is reused after the call returns. */
+    /**
+     * One whole message: [bytes] from [offset] for [length], on stream [SctpTcb.inStream]. The array is reused after the
+     * call returns.
+     */
     fun message(tcb: SctpTcb, ppid: Ppid, bytes: ByteArray, offset: Int, length: Int)
 
     /** [tcb] is gone: shut down, aborted or out of retransmissions. */
@@ -70,6 +76,16 @@ class SctpTcb(val table: SctpTcbTable) {
     var peerPort: Int = 0
     var state: SctpState = SctpState.CLOSED
     var upperData: Any? = null
+    /** Streams each way, agreed in the handshake: the least of what both ends offered (RFC 9260 §5.1.1). */
+    var streams = 1
+    /** The next stream sequence number to send, per stream; empty with one stream, whose SSN stays 0. */
+    var ssnOut = NO_INTS
+    /** The next stream sequence number to deliver, per stream; empty with one stream. */
+    var ssnIn = NO_INTS
+    /** The stream of the message in [SctpUpper.message]. */
+    var inStream = 0
+    /** Bytes delivered and not yet given back by the layer above ([SctpTcbTable.taken]): they close the window. */
+    var taken = 0
 
     val number: ConnectionNumber get() = ConnectionNumber(localTag, peerTag)
 
@@ -114,6 +130,8 @@ class SctpTcb(val table: SctpTcbTable) {
     /** When each chunk last left, on the owner's clock, for the time threshold. */
     var qSentAt = LongArray(16)
     var qMsg = arrayOfNulls<ByteArray>(16)
+    /** Stream in the high half, stream sequence number in the low. */
+    var qSid = IntArray(16)
     var head = 0
     var sent = 0
     var tail = 0
@@ -138,6 +156,8 @@ class SctpTcb(val table: SctpTcbTable) {
     var oooFlags = NO_INTS
     var oooPpid = NO_INTS
     var oooData = NO_MESSAGES
+    /** Stream and SSN of each held chunk, as [qSid]; its message is delivered ahead of order once whole ([DELIVERED]). */
+    var oooSid = NO_INTS
     var oooCount = 0
     /** The bytes held in [oooData]: what the receive window has given up to chunks ahead of order. */
     var oooBytes = 0
@@ -156,7 +176,7 @@ class SctpTcb(val table: SctpTcbTable) {
         val n = cap * 2
         fun IntArray.regrow(): IntArray { val r = IntArray(n); for (c in head until tail) r[c and (n - 1)] = this[c and (cap - 1)]; return r }
         qTsn = qTsn.regrow(); qFlags = qFlags.regrow(); qPpid = qPpid.regrow(); qOff = qOff.regrow(); qLen = qLen.regrow()
-        qMiss = qMiss.regrow()
+        qMiss = qMiss.regrow(); qSid = qSid.regrow()
         val at = LongArray(n)
         for (c in head until tail) at[c and (n - 1)] = qSentAt[c and (cap - 1)]
         qSentAt = at
@@ -169,6 +189,8 @@ class SctpTcb(val table: SctpTcbTable) {
         val NO_DATA = ByteArray(0)
         val NO_INTS = IntArray(0)
         val NO_MESSAGES = arrayOfNulls<ByteArray>(0)
+        /** [oooData] of a held chunk whose message went up ahead of order: its TSN waits for the gap, its bytes are gone. */
+        val DELIVERED = ByteArray(0)
         /** [qMiss]: the third miss indication came; the chunk goes again at the next flush. */
         const val MARKED = 3
         /** [qMiss]: fast retransmitted; it takes no more miss indications (only T3 sends it again). */
@@ -310,7 +332,11 @@ class SctpTcbTable(
     /** A cookie older than this on the owner's monotonic clock is refused (RFC 9260 Valid.Cookie.Life). */
     val cookieLifeNanos: Long = 60_000_000_000L,
     val random: Random = Random.Default,
+    /** Streams offered each way in INIT and INIT ACK; an association gets the least of this and the peer's. */
+    val streams: Int = 1,
 ) {
+    init { require(streams in 1..0xffff) { "streams: $streams" } }
+
     val tags = TagTable()
     val pool = MessagePool()
     /** [writeSack]'s gap blocks: start and end pairs, at most [MAX_GAP_BLOCKS] of them. */
@@ -389,7 +415,7 @@ class SctpTcbTable(
 
     fun sendInit(t: SctpTcb) {
         writer.begin(localPort, t.peerPort, 0)
-        writer.init(ChunkType.INIT, t.localTag, rwnd, 1, 1, t.localInitTsn)
+        writer.init(ChunkType.INIT, t.localTag, rwnd, streams, streams, t.localInitTsn)
         sink.send(t.path, writer.buffer, writer.seal())
     }
 
@@ -399,20 +425,22 @@ class SctpTcbTable(
      * Queues one message on the association's stream, fragmented to fit [mtu]; it leaves at the next [flush] as far as
      * the windows allow. [bytes] is copied: the caller may reuse it.
      */
-    fun send(t: SctpTcb, ppid: Ppid, bytes: ByteArray, offset: Int, length: Int) {
+    fun send(t: SctpTcb, ppid: Ppid, bytes: ByteArray, offset: Int, length: Int, stream: Int = 0) {
         val msg = pool.lease(length)
         bytes.copyInto(msg, 0, offset, offset + length)
-        sendLeased(t, ppid, msg, length)
+        sendLeased(t, ppid, msg, length, stream)
     }
 
     /**
      * [send] of the first [length] bytes of [msg], which the table takes: [msg] comes from [pool] ([MessagePool.lease])
      * and goes back to it once acknowledged, so the caller neither reads nor writes it again.
      */
-    fun sendLeased(t: SctpTcb, ppid: Ppid, msg: ByteArray, length: Int) {
+    fun sendLeased(t: SctpTcb, ppid: Ppid, msg: ByteArray, length: Int, stream: Int = 0) {
         check(t.state == SctpState.ESTABLISHED || t.state == SctpState.COOKIE_ECHOED || t.state == SctpState.COOKIE_WAIT) {
             "send on ${t.state}"
         }
+        require(stream in 0 until t.streams) { "stream $stream of ${t.streams}" }
+        val sid = if (t.streams == 1) 0 else (stream shl 16) or (t.ssnOut[stream]++ and 0xffff)
         var at = 0
         do {
             val n = minOf(maxData, length - at)
@@ -430,6 +458,7 @@ class SctpTcbTable(
             t.qMiss[i] = 0
             t.qSentAt[i] = 0L
             t.qMsg[i] = msg
+            t.qSid[i] = sid
             t.tail++
             at += n
         } while (at < length)
@@ -518,11 +547,12 @@ class SctpTcbTable(
         c.putNet32(12, p.initTsn(at))
         c.putNet32(16, p.initRwnd(at))
         c.putNet16(20, p.sourcePort())
+        c.putNet16(22, agreed(p.initOutboundStreams(at), p.initInboundStreams(at)))
         c.putNet32(24, (now ushr 32).toInt())
         c.putNet32(28, now.toInt())
         hmacSha256(secret, c.copyOf(COOKIE_FIELDS)).copyInto(c, COOKIE_FIELDS, 0, COOKIE_MAC)
         writer.begin(localPort, p.sourcePort(), peerTag)
-        writer.init(ChunkType.INIT_ACK, localTag, rwnd, 1, 1, localTsn, c)
+        writer.init(ChunkType.INIT_ACK, localTag, rwnd, streams, streams, localTsn, c)
         sink.send(path, writer.buffer, writer.seal())
     }
 
@@ -546,6 +576,7 @@ class SctpTcbTable(
         t.cumTsn = fields.net32(12) - 1
         t.peerRwnd = fields.net32(16)
         t.peerPort = fields.net16(20)
+        open(t, fields.net16(22))
         t.path = sink.keep(path)
         begin(t, rtoInitialNanos)
         tags.put(tag, t)
@@ -564,12 +595,22 @@ class SctpTcbTable(
         t.peerTag = p.initTag(at)
         t.peerRwnd = p.initRwnd(at)
         t.cumTsn = p.initTsn(at) - 1
+        open(t, agreed(p.initOutboundStreams(at), p.initInboundStreams(at)))
         t.cookie = p.copyOfRange(from, from + found.toInt())
         t.state = SctpState.COOKIE_ECHOED
         begin(t, rtoInitialNanos)
         t.control = t.control or SctpTcb.SEND_COOKIE_ECHO
         arm(t, now)
         markDirty(t)
+    }
+
+    /** The streams of an association with a peer that offers [outbound] and takes [inbound]: one at least. */
+    fun agreed(outbound: Int, inbound: Int): Int = maxOf(1, minOf(streams, outbound, inbound))
+
+    /** [count] streams for [t]; a cookie from before streams were agreed says 0, which is one. */
+    fun open(t: SctpTcb, count: Int) {
+        t.streams = maxOf(1, minOf(streams, count))
+        if (t.streams > 1) { t.ssnOut = IntArray(t.streams); t.ssnIn = IntArray(t.streams) }
     }
 
     fun established(t: SctpTcb, now: Long) {
@@ -583,7 +624,11 @@ class SctpTcbTable(
         if (t.queued > 0) markDirty(t)
     }
 
-    /** One DATA chunk: in order it is delivered (with any held chunks it unblocks), ahead of order it is held. */
+    /**
+     * One DATA chunk: in order it is delivered (with any held chunks it unblocks), ahead of order it is held. A stream
+     * the association did not agree ends it (RFC 9260 §6.5 has an ERROR; the peer broke the handshake's terms). While
+     * the layer above holds bytes ([SctpTcb.taken]), a chunk past the window that leaves is dropped and sent again.
+     */
     fun data(t: SctpTcb, p: ByteArray, flags: Int, at: Int, len: Int) {
         if (len < DATA_HEADER || t.state == SctpState.COOKIE_WAIT || t.state == SctpState.CLOSED) return
         val tsn = p.dataTsn(at)
@@ -591,21 +636,78 @@ class SctpTcbTable(
         markDirty(t)
         val d = tsnDistance(tsn, t.cumTsn)
         if (d <= 0) return
-        if (d > 1) { hold(t, tsn, flags, p.dataPpid(at), p, at + DATA_HEADER, len - DATA_HEADER); return }
-        deliver(t, flags, p.dataPpid(at), p, at + DATA_HEADER, len - DATA_HEADER)
+        val stream = p.dataStream(at)
+        if (stream >= t.streams) { abort(t); return }
+        val sid = if (t.streams == 1) 0 else (stream shl 16) or p.dataSsn(at)
+        val n = len - DATA_HEADER
+        if (t.taken > 0 && t.taken + t.oooBytes + n > rwnd) return
+        if (d > 1) {
+            hold(t, tsn, flags, p.dataPpid(at), sid, p, at + DATA_HEADER, n)
+            if (t.streams > 1) ahead(t)
+            return
+        }
+        deliver(t, flags, p.dataPpid(at), sid, p, at + DATA_HEADER, n)
         t.cumTsn = tsn
         while (t.state != SctpState.CLOSED && t.oooCount > 0 && t.oooTsn[0] == t.cumTsn + 1) {
             val data = t.oooData[0]!!
             t.oooBytes -= data.size
-            deliver(t, t.oooFlags[0], t.oooPpid[0], data, 0, data.size)
+            if (data !== SctpTcb.DELIVERED) deliver(t, t.oooFlags[0], t.oooPpid[0], t.oooSid[0], data, 0, data.size)
             t.cumTsn++
             t.oooTsn.copyInto(t.oooTsn, 0, 1, t.oooCount)
             t.oooFlags.copyInto(t.oooFlags, 0, 1, t.oooCount)
             t.oooPpid.copyInto(t.oooPpid, 0, 1, t.oooCount)
             t.oooData.copyInto(t.oooData, 0, 1, t.oooCount)
+            t.oooSid.copyInto(t.oooSid, 0, 1, t.oooCount)
             t.oooCount--
             t.oooData[t.oooCount] = null
         }
+        if (t.streams > 1 && t.oooCount > 0 && t.state != SctpState.CLOSED) ahead(t)
+    }
+
+    /**
+     * Whole messages held ahead of order whose stream has delivered every earlier one (their SSN is the next): up they
+     * go, and their chunks stay as [SctpTcb.DELIVERED] until the gap below fills. Repeats while one goes up, since it
+     * may make the next of its stream the next.
+     */
+    fun ahead(t: SctpTcb) {
+        var moved = true
+        while (moved && t.state != SctpState.CLOSED) {
+            moved = false
+            var i = 0
+            while (i < t.oooCount) {
+                val sid = t.oooSid[i]
+                val stream = sid ushr 16
+                if (t.oooData[i] === SctpTcb.DELIVERED || t.oooFlags[i] and DataFlags.B == 0 || sid and 0xffff != t.ssnIn[stream]) { i++; continue }
+                var e = i
+                while (t.oooFlags[e] and DataFlags.E == 0 && e + 1 < t.oooCount && t.oooTsn[e + 1] == t.oooTsn[e] + 1 && t.oooSid[e + 1] == sid) e++
+                if (t.oooFlags[e] and DataFlags.E == 0) { i = e + 1; continue }
+                var size = 0
+                for (k in i..e) size += t.oooData[k]!!.size
+                if (size > maxMessage) { abort(t); return }
+                val whole = if (i == e) t.oooData[i]!! else ByteArray(size).also { m ->
+                    var w = 0
+                    for (k in i..e) { val c = t.oooData[k]!!; c.copyInto(m, w); w += c.size }
+                }
+                for (k in i..e) t.oooData[k] = SctpTcb.DELIVERED
+                t.oooBytes -= size
+                t.ssnIn[stream] = (t.ssnIn[stream] + 1) and 0xffff
+                t.inStream = stream
+                upper.message(t, t.oooPpid[i], whole, 0, size)
+                moved = true
+                i = e + 1
+            }
+        }
+    }
+
+    /**
+     * The layer above holds [count] more bytes of [t]'s messages (positive) or gave them back (negative): what it holds
+     * closes the advertised window, so a reader slower than the peer slows the peer rather than gathering its bytes.
+     * A window that opens past a packet sends a SACK at the next flush.
+     */
+    fun taken(t: SctpTcb, count: Int) {
+        val before = rwnd - t.oooBytes - t.taken
+        t.taken = maxOf(0, t.taken + count)
+        if (count < 0 && before < mtu && rwnd - t.oooBytes - t.taken >= mtu && t.state != SctpState.CLOSED) { t.sackDue = true; markDirty(t) }
     }
 
     /**
@@ -613,9 +715,14 @@ class SctpTcbTable(
      * pass [maxMessage] ends the association (RFC 9260 §3.3.10.4: out of resource); the bytes held are not the peer's
      * to choose.
      */
-    fun deliver(t: SctpTcb, flags: Int, ppid: Ppid, src: ByteArray, from: Int, n: Int) {
+    fun deliver(t: SctpTcb, flags: Int, ppid: Ppid, sid: Int, src: ByteArray, from: Int, n: Int) {
         val b = flags and DataFlags.B != 0
         val e = flags and DataFlags.E != 0
+        if (e && t.streams > 1) {
+            val stream = sid ushr 16
+            t.ssnIn[stream] = ((sid and 0xffff) + 1) and 0xffff
+            t.inStream = stream
+        }
         if (b && e) { upper.message(t, ppid, src, from, n); return }
         if (b) { t.reasmLength = 0; t.reasmPpid = ppid }
         if (t.reasmLength + n > maxMessage) { abort(t); return }
@@ -632,7 +739,7 @@ class SctpTcbTable(
      * A chunk ahead of order, kept sorted by TSN; a duplicate is dropped. So is a chunk the receive window or
      * [MAX_HELD] has no room for: the next SACK still reports the gap and the peer sends it again.
      */
-    fun hold(t: SctpTcb, tsn: Tsn, flags: Int, ppid: Ppid, src: ByteArray, from: Int, n: Int) {
+    fun hold(t: SctpTcb, tsn: Tsn, flags: Int, ppid: Ppid, sid: Int, src: ByteArray, from: Int, n: Int) {
         var i = 0
         while (i < t.oooCount && tsnDistance(t.oooTsn[i], tsn) < 0) i++
         if (i < t.oooCount && t.oooTsn[i] == tsn) return
@@ -640,13 +747,14 @@ class SctpTcbTable(
         if (t.oooCount == t.oooTsn.size) {
             val cap = maxOf(8, t.oooCount * 2)
             t.oooTsn = t.oooTsn.copyOf(cap); t.oooFlags = t.oooFlags.copyOf(cap)
-            t.oooPpid = t.oooPpid.copyOf(cap); t.oooData = t.oooData.copyOf(cap)
+            t.oooPpid = t.oooPpid.copyOf(cap); t.oooData = t.oooData.copyOf(cap); t.oooSid = t.oooSid.copyOf(cap)
         }
         t.oooTsn.copyInto(t.oooTsn, i + 1, i, t.oooCount)
         t.oooFlags.copyInto(t.oooFlags, i + 1, i, t.oooCount)
         t.oooPpid.copyInto(t.oooPpid, i + 1, i, t.oooCount)
         t.oooData.copyInto(t.oooData, i + 1, i, t.oooCount)
-        t.oooTsn[i] = tsn; t.oooFlags[i] = flags; t.oooPpid[i] = ppid; t.oooData[i] = src.copyOfRange(from, from + n)
+        t.oooSid.copyInto(t.oooSid, i + 1, i, t.oooCount)
+        t.oooTsn[i] = tsn; t.oooFlags[i] = flags; t.oooPpid[i] = ppid; t.oooSid[i] = sid; t.oooData[i] = src.copyOfRange(from, from + n)
         t.oooCount++
         t.oooBytes += n
     }
@@ -818,7 +926,7 @@ class SctpTcbTable(
                 if (t.flight > 0 && (t.flight + n > t.cwnd || n > t.peerRwnd)) break
                 if (!writer.room(DATA_HEADER + n)) { emit(t); writer.begin(localPort, t.peerPort, t.peerTag) }
                 if (!t.qGapAcked[i]) {
-                    writer.data(t.qTsn[i], 0, 0, t.qPpid[i], t.qFlags[i], t.qMsg[i]!!, t.qOff[i], n)
+                    writer.data(t.qTsn[i], t.qSid[i] ushr 16, t.qSid[i] and 0xffff, t.qPpid[i], t.qFlags[i], t.qMsg[i]!!, t.qOff[i], n)
                     t.qSentAt[i] = now
                     t.flight += n
                     t.peerRwnd = maxOf(0, t.peerRwnd - n)
@@ -862,7 +970,7 @@ class SctpTcbTable(
                 emit(t)
                 writer.begin(localPort, t.peerPort, t.peerTag)
             }
-            writer.data(t.qTsn[i], 0, 0, t.qPpid[i], t.qFlags[i], t.qMsg[i]!!, t.qOff[i], n)
+            writer.data(t.qTsn[i], t.qSid[i] ushr 16, t.qSid[i] and 0xffff, t.qPpid[i], t.qFlags[i], t.qMsg[i]!!, t.qOff[i], n)
             t.qMiss[i] = SctpTcb.FAST_SENT
             t.qSentAt[i] = now
             if (t.timing && t.timedTsn == t.qTsn[i]) t.timing = false
@@ -888,7 +996,7 @@ class SctpTcbTable(
             blocks++
             i++
         }
-        writer.sack(t.cumTsn, maxOf(0, rwnd - t.oooBytes), gaps, blocks)
+        writer.sack(t.cumTsn, maxOf(0, rwnd - t.oooBytes - t.taken), gaps, blocks)
     }
 
     /** T1 and T3-rtx (RFC 9260 §6.3.3): resend from the oldest unacknowledged chunk; too many and the TCB is dropped. */
@@ -947,7 +1055,7 @@ class SctpTcbTable(
         const val MAX_GAP_BLOCKS = 64
         /** Chunks held ahead of order for one association, whatever their size: each takes a slot in four sorted arrays. */
         const val MAX_HELD = 4096
-        /** Cookie fields: local tag, peer tag, local TSN, peer TSN, peer a_rwnd, peer port + 2 spare, creation time (8, owner's clock). */
+        /** Cookie fields: local tag, peer tag, local TSN, peer TSN, peer a_rwnd, peer port, streams agreed, creation time (8, owner's clock). */
         const val COOKIE_FIELDS = 32
         /** HMAC-SHA256 truncated to 128 bits. */
         const val COOKIE_MAC = 16

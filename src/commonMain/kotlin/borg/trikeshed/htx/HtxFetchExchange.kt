@@ -7,9 +7,11 @@ import kotlinx.coroutines.withTimeout
 /** Headers a fetch() host sets itself and refuses from a caller. */
 val fetchForbiddenHeaders: Set<String> = setOf("host", "connection", "content-length", "transfer-encoding", "keep-alive", "accept-encoding", "user-agent")
 
-/** The absolute URL of [request]'s target, as a fetch() host takes it. */
-fun HtxRequest.fetchUrl(): String =
-    (if (target.transportProtocol == HtxTransportProtocol.HTTPS) "https" else "http") + "://" + target.host + ":" + target.port + target.requestPath
+/** The absolute URL of [request]'s target, as a fetch() host takes it; a host's fetch() has no htx3 transport. */
+fun HtxRequest.fetchUrl(): String {
+    check(target.transportProtocol != HtxTransportProtocol.HTX3) { "fetch() cannot carry an htx3 target" }
+    return (if (target.transportProtocol == HtxTransportProtocol.HTTPS) "https" else "http") + "://" + target.host + ":" + target.port + target.requestPath
+}
 
 /** [request]'s headers for fetch(): its own minus [fetchForbiddenHeaders], plus its Range. */
 fun HtxRequest.fetchHeaders(): List<Pair<String, String>> =

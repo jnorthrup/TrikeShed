@@ -15,11 +15,15 @@ enum class HtxScheme {
     HTTP,
     HTTPS,
     IPFS,
+    /** HTTP/3 framing on SCTP over UDP ([Http3Session]). */
+    HTX3,
 }
 
 enum class HtxTransportProtocol {
     HTTP,
     HTTPS,
+    /** HTTP/3 frames, one SCTP stream per request, SCTP over UDP (RFC 6951); no TLS. */
+    HTX3,
 }
 
 enum class HtxMethod {
@@ -108,6 +112,7 @@ fun parseHtxRequest(
         "http" -> HtxScheme.HTTP
         "https" -> HtxScheme.HTTPS
         "ipfs" -> HtxScheme.IPFS
+        "htx3" -> HtxScheme.HTX3
         else -> error("Unsupported HTX scheme in URL: $url")
     }
 
@@ -116,6 +121,7 @@ fun parseHtxRequest(
             HtxScheme.HTTP -> parseHttpTarget(url, scheme, HtxTransportProtocol.HTTP, 80)
             HtxScheme.HTTPS -> parseHttpTarget(url, scheme, HtxTransportProtocol.HTTPS, 443)
             HtxScheme.IPFS -> parseIpfsTarget(url, config)
+            HtxScheme.HTX3 -> parseHttpTarget(url, scheme, HtxTransportProtocol.HTX3, 9899)
         },
         method = method,
         fetchStyle = when {
@@ -260,6 +266,8 @@ fun HtxTransportProtocol.defaultPort(): Int =
     when (this) {
         HtxTransportProtocol.HTTP -> 80
         HtxTransportProtocol.HTTPS -> 443
+        // RFC 6951's SCTP-over-UDP tunneling port.
+        HtxTransportProtocol.HTX3 -> 9899
     }
 
 fun HtxHeaders.headerValue(name: String): String? {
