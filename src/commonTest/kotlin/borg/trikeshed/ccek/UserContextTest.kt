@@ -1,5 +1,8 @@
 package borg.trikeshed.ccek
 
+import borg.trikeshed.forge.ForgeBlockKind
+import borg.trikeshed.forge.ForgeDoc
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -90,6 +93,25 @@ class UserContextTest {
         assertEquals(1, context.toDocument()["factCount"])
         context.drain()
         assertFalse(adapted.isActive)
+    }
+
+    @Test
+    fun aChoreographedNodesSignalsBecomeContextFacts() = runTest {
+        val context = UserContext("root", this)
+        context.activate()
+        val doc = ForgeDoc.empty()
+        val node = context.choreograph(doc)
+        val agent = object {
+            val seen = ArrayList<ForgeSignal>()
+        }
+        node.subscribeAgent("observer") { agent.seen += it }
+        node.sendSignal(ForgeSignal.AppendBlock(ForgeBlockKind.TEXT, "hello"))
+        node.sendSignal(ForgeSignal.UpdateText(doc.cursor.blockId.value, "hello2"))
+        runCurrent()
+        assertEquals(2, agent.seen.size)
+        assertEquals(1, context.reteTable.query("block:appended").size)
+        assertEquals(1, context.reteTable.query("block:updated").size)
+        context.drain()
     }
 
     @Test
