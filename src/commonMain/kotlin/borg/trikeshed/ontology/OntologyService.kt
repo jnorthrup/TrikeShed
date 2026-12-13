@@ -1,5 +1,6 @@
 package borg.trikeshed.ontology
 
+import borg.trikeshed.kif.KifExpr
 import borg.trikeshed.lib.toSeries
 import borg.trikeshed.lib.view
 import narchy.spacegraph.Disc
@@ -49,6 +50,12 @@ interface OntologyService {
  * queries walk its edges with a visited set so a cyclic corpus terminates.
  */
 class SumoOntologyService(val hyperarchy: SumoHyperarchy) : OntologyService {
+    companion object {
+        /** The service over a SUO-KIF corpus: its taxonomy projected, then the hyperarchy over its classes. */
+        fun of(kif: String): SumoOntologyService =
+            SumoOntologyService(SumoHyperarchy.of(SumoClassifier.taxonomy(KifExpr.parseAll(kif))))
+    }
+
     override val name: String get() = "sumo"
     override val size: Int get() = hyperarchy.size
 

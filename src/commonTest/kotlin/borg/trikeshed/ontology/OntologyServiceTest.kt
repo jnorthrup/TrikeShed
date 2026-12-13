@@ -72,4 +72,19 @@ class OntologyServiceTest {
         assertTrue(contains(service.hyperarchy.room(0), induced))
         assertTrue(contains(service.hyperarchy.ground, induced))
     }
+
+    @Test
+    fun theServiceReadsAKifCorpus() {
+        val kif = """
+            (subclass Dog Canine)
+            (subclass Canine Mammal)
+            (subclass Cat Mammal)
+        """.trimIndent()
+        val service = SumoOntologyService.of(kif)
+        assertEquals(4, service.size, "Dog, Canine, Mammal and Cat are all classes")
+        assertEquals(setOf("Canine", "Mammal"), service.ancestors(service.classify("Dog")).map { service.name(it) }.toSet(), "Dog up through Canine to Mammal")
+        assertEquals(listOf("Mammal", "Canine", "Dog"), service.path(service.classify("Dog")))
+        assertEquals(service.home(listOf("Mammal", "Canine")), SumoOntologyService.of(kif).home(listOf("Mammal", "Canine")),
+            "the same corpus homes a class the same")
+    }
 }
