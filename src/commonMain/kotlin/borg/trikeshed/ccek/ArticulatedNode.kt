@@ -54,6 +54,11 @@ class ArticulatedNode(
     autoStart: Boolean = true,
     fanoutSubscribers: List<CoroutineContext.Element> = emptyList(),
 ) : AbstractCoroutineContextElement(Key) {
+    // Validated before the supervisor is made: a rejected constructor must not leave an active job on the caller's scope.
+    init {
+        require(maxConcurrency in 1..256) { "maxConcurrency must be in 1..256" }
+    }
+
     companion object Key : CoroutineContext.Key<ArticulatedNode>
 
     override val key: CoroutineContext.Key<*> get() = Key
@@ -97,7 +102,6 @@ class ArticulatedNode(
         get() = !input.isClosedForSend && supervisor.isActive
 
     init {
-        require(maxConcurrency in 1..256) { "maxConcurrency must be in 1..256" }
         supervisor.invokeOnCompletion { cause ->
             if (cause != null) {
                 terminalFailure = cause
