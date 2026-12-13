@@ -182,14 +182,20 @@ let
     builder = "/bin/sh";
     args = [ "-c" ''/bin/mkdir -p "$out/META-INF" && /bin/cp ${builtins.toFile "MANIFEST.MF" "Manifest-Version: 1.0\r\n\r\n"} "$out/META-INF/MANIFEST.MF"'' ];
   };
+  # The manifest first, then each directory's files by their exact names.  Info-ZIP and not the JDK's jar tool: jar
+  # rewrites a non-ASCII file name (the α of `inlined$α$1.class`) as `+246`, while zip writes the name the file
+  # system holds (measured 2026-12-13; the classes themselves are already right).
   jar = derivation {
     name = "${project.name}-jvm-${project.version}.jar";
     inherit system;
     inherit (utf8) LC_ALL LANG;
-    builder = "${home}/bin/jar";
-    args = [ "-J-XX:+UseSerialGC" "-J-XX:TieredStopAtLevel=1" "--create" "--file" (builtins.placeholder "out") "--no-manifest"
-      "--date" "1980-02-01T00:00:00Z" "-C" "${manifest}" "META-INF/MANIFEST.MF" ]
-      ++ concatLists (map (d: [ "-C" "${d}" "." ]) ([ classes javaClasses ] ++ resources));
+    builder = "/bin/sh";
+    args = [ "-c" (
+      ''set -e; cd ${manifest} && /usr/bin/zip -X -q "$out" META-INF/MANIFEST.MF''
+      + concatStringsSep "" (map (d:
+        ''; cd ${d} && /usr/bin/find . | /usr/bin/sed 's|^\./||' | /usr/bin/zip -X -q "$out" -@'')
+        ([ classes javaClasses ] ++ resources))
+    ) ];
   };
 in
 { inherit testClasses copyResources utf8 metadataKlib classes javaClasses jar home classpath cp file sourcesOf srcDir closure kotlinOf jvmFlags srcRoot copyOf fetchurl lock project system; }
