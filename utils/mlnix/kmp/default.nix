@@ -1,5 +1,10 @@
 # TrikeShed and Oroboros without Gradle: the one entry point.
 #
+# On a machine whose mlnix CLI takes no attribute option (mlnix 2.35.4 here), the build is the
+# flake's default output, run from the checkout root with the store named:
+#   NIX_STORE_DIR=~/.mlnix/store nix build
+# (the store is chosen by environment: NIX_STORE_DIR / MLNIX_STORE_ROOT, tools/mlnix.cpp).
+# Where `-A` is supported:
 #   mlnix build utils/mlnix/kmp -A jar                   the jvm target's jar (Gradle's: build/libs/TrikeShed-jvm-0.1.0-SNAPSHOT.jar)
 #   mlnix build utils/mlnix/kmp -A repository            the Maven repository: every module, POMs, Gradle metadata, checksums
 #   mlnix build utils/mlnix/kmp -A macos.klib            the macos_arm64 klib
