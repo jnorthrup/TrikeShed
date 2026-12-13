@@ -1,0 +1,4 @@
+{
+  "compilerOptions": { "strict": true, "target": "es2022", "module": "esnext", "noEmit": true, "types": [] },
+  "files": ["ts/borg/trikeshed/ts/kernels.ts"]
+}

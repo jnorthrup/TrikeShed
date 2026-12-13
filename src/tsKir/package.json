@@ -1,0 +1,9 @@
+{
+  "name": "trikeshed-ts-kir",
+  "private": true,
+  "type": "module",
+  "description": "TypeScript to kir: tsgo's checked AST through TypeScript 7's sync API.",
+  "dependencies": {
+    "typescript": "7.0.2"
+  }
+}

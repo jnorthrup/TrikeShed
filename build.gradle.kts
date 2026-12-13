@@ -1,3 +1,5 @@
+import java.io.OutputStream
+import java.lang.classfile.ClassFile
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -516,19 +518,19 @@ kotlin {
         getByName("jsMain") {
             dependencies {
                 // Browser libraries the Kotlin/JS pages bind (were hand-vendored copies under web/vendor).
-                implementation(npm("lucide", "0.468.0"))
-                implementation(npm("d3-force", "3.0.0"))
-                implementation(npm("fflate", "0.8.2"))
+                npm("lucide", "0.468.0")
+                npm("d3-force", "3.0.0")
+                npm("fflate", "0.8.2")
             }
         }
         getByName("jsTest") {
             dependencies {
-                implementation(npm("fake-indexeddb", "6.0.0"))
+                npm("fake-indexeddb", "6.0.0")
             }
         }
         getByName("wasmJsTest") {
             dependencies {
-                implementation(npm("fake-indexeddb", "6.0.0"))
+                npm("fake-indexeddb", "6.0.0")
             }
         }
 
@@ -927,6 +929,430 @@ tasks.named<Test>("jvmTest") {
         include("**/src/**/kotlin/**/*.kt", "**/src/**/java/**/*.java")
         exclude("**/build/**", "**/node_modules/**", "**/.*/**")
     }).withPropertyName("confixBoundarySources")
+}
+
+// The mlnix front end, opt in: -PmlnixFrontEnd=<package> (borg.trikeshed.lib first). The Kotlin compiler's IR of that package
+// is imported to kir (src/kirPlugin), K2's own backend lowers none of it, mlnix-opt schedules it through Son (--kir-defer), and
+// the kir JVM backend writes its classes; jvmTest then runs against those in place of K2's. Without the property nothing changes.
+// -PmlnixTs: the TypeScript front end. src/tsMain's module goes through tsgo (TypeScript 7's sync API, src/tsKir) to kir,
+// Son and the same JVM backend; jvmTest's src/mlnixTsTest then calls it from Kotlin and runs it against Node.
+val mlnixFrontEnd = providers.gradleProperty("mlnixFrontEnd").orNull
+val mlnixTs = providers.gradleProperty("mlnixTs").isPresent
+if (mlnixFrontEnd != null || mlnixTs) {
+    val mlirNixDir = providers.gradleProperty("mlirNix.dir").orNull ?: "${rootDir}/../mlir-nix"
+    val root = projectDir
+    val kirCompiler = configurations.create("kirCompiler")
+    dependencies {
+        kirCompiler("org.jetbrains.kotlin:kotlin-compiler-embeddable:2.5.0")
+        kirCompiler("org.jetbrains.kotlin:kotlin-script-runtime:2.5.0")
+    }
+    val kirCp = files(kirCompiler)
+    val jvmCompileClasspath = files(configurations.getByName("jvmCompileClasspath"))
+    val stdlib = jvmCompileClasspath.filter { it.name.startsWith("kotlin-stdlib-") }
+    val kotlinc = "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler"
+    val toolchainJava = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) }
+    val backendDir = layout.buildDirectory.dir("mlnix/backend")
+    // the kir to JVM class backend, one for every front end
+    val kirBackend = tasks.register<JavaExec>("kirBackend") {
+        group = "mlnix"; description = "Compile the kir JVM class backend."
+        val src = files("src/kirPlugin/kotlin/borg/trikeshed/mlir/KirToClass.kt", "src/kirPlugin/kotlin/borg/trikeshed/mlir/KirClasses.kt")
+        inputs.files(src); outputs.dir(backendDir)
+        javaLauncher.set(toolchainJava); mainClass.set(kotlinc); classpath(kirCp)
+        argumentProviders.add(CommandLineArgumentProvider { listOf("-no-stdlib", "-no-reflect", "-jvm-target", "25",
+            "-classpath", stdlib.asPath, "-d", backendDir.get().asFile.path) + src.files.map { it.path } })
+    }
+
+mlnixFrontEnd?.let { pkg ->
+    val pkgPath = pkg.replace('.', '/')
+    val mlnixDir = layout.buildDirectory.dir("mlnix/$pkg")
+    val jvmMainClasses = kotlin.jvm().compilations.getByName("main").output.classesDirs
+    val mainDirs = jvmMainClasses.files
+    val pluginDir = mlnixDir.map { it.dir("plugin") }
+    val sansDir = mlnixDir.map { it.dir("main-sans") }
+    val sansFiles = files(sansDir)
+
+    // the importer, a K2 compiler plugin, and its service registrations
+    val kirPlugin = tasks.register<JavaExec>("kirPlugin") {
+        group = "mlnix"; description = "Compile the Kotlin IR to kir importer plugin."
+        val src = file("src/kirPlugin/kotlin/borg/trikeshed/mlir/IrToKir.kt")
+        inputs.file(src); outputs.dir(pluginDir)
+        javaLauncher.set(toolchainJava); mainClass.set(kotlinc); classpath(kirCp)
+        argumentProviders.add(CommandLineArgumentProvider { listOf("-no-stdlib", "-no-reflect", "-jvm-target", "25",
+            "-classpath", (kirCp + stdlib).asPath, "-d", pluginDir.get().asFile.path, src.path) })
+    }
+    val kirPluginResources = tasks.register<Copy>("kirPluginResources") {
+        group = "mlnix"; description = "The importer plugin's service registrations."
+        mustRunAfter(kirPlugin)
+        from("src/kirPlugin/resources"); into(mlnixDir.map { it.dir("plugin-resources") })
+    }
+    // the rest of the JVM main classes, without K2's build of the package
+    val sansPkg = tasks.register<Sync>("kirJvmMainSansPackage") {
+        group = "mlnix"; description = "JVM main classes without K2's $pkg."
+        dependsOn("compileKotlinJvm")
+        from(jvmMainClasses) { exclude("$pkgPath/**") }
+        into(sansDir)
+    }
+    // the package's sources through K2's front end into the importer; K2's backend lowers none of it
+    val kirImport = tasks.register<JavaExec>("kirImport") {
+        group = "mlnix"; description = "Import $pkg's Kotlin IR to kir."
+        dependsOn(kirPlugin, kirPluginResources, sansPkg)
+        val frags = listOf("commonMain", "nonPosixMain", "jvmMain")
+        val srcs = frags.associateWith { f -> fileTree("src/$f/kotlin/$pkgPath") { include("**/*.kt") } }
+        val out = mlnixDir.map { it.file("kir.mlir") }; val k2Dir = mlnixDir.map { it.dir("k2") }
+        srcs.values.forEach { inputs.files(it) }; outputs.file(out)
+        javaLauncher.set(toolchainJava); mainClass.set(kotlinc); classpath(kirCp)
+        jvmArgs("-Xmx6g", "-Xss16m", "--enable-native-access=ALL-UNNAMED")
+        argumentProviders.add(CommandLineArgumentProvider {
+            val rel = { f: File -> f.relativeTo(root).path }
+            // the rest of TrikeShed as K2 built it, but not this package: its declarations come from its sources alone
+            listOf("-no-stdlib", "-no-reflect", "-classpath", (sansFiles + jvmCompileClasspath).asPath,
+                "-d", k2Dir.get().asFile.path,
+                "-jvm-target", "25", "-language-version", "2.5", "-api-version", "2.5", "-module-name", "borg.trikeshed:$pkg",
+                "-Xmulti-platform", "-Xfragments=${frags.joinToString(",")}",
+                "-Xfragment-refines=nonPosixMain:commonMain,jvmMain:nonPosixMain",
+                "-Xfragment-sources=" + frags.flatMap { f -> srcs.getValue(f).files.sorted().map { "$f:${rel(it)}" } }.joinToString(","),
+                "-opt-in=kotlin.RequiresOptIn", "-opt-in=kotlin.ExperimentalUnsignedTypes", "-Xsuppress-version-warnings",
+                "-Xexpect-actual-classes", "-Xallow-kotlin-package",
+                "-Xplugin=${pluginDir.get().asFile.path},${mlnixDir.get().dir("plugin-resources").asFile.path}",
+                "-P", "plugin:borg.trikeshed.kir:out=${out.get().asFile.path}") +
+                frags.flatMap { f -> srcs.getValue(f).files.sorted().map(rel) }
+        })
+        doFirst { k2Dir.get().asFile.deleteRecursively() }
+        doLast {
+            val k2 = k2Dir.get().asFile.walk().count { it.name.endsWith(".class") }
+            check(k2 == 0) { "K2 lowered $k2 classes of $pkg: its backend must lower none" }
+        }
+    }
+    // Son as an ordered ladder: stage n is its mlnix-opt pipeline, and each stage is taken only through kirSonGate (the classes
+    // it yields, byte for byte, are those of the unscheduled kir). Stage 0 is the identity schedule.
+    // stage 1, lifecycle and async: a coroutine keeps across a suspension point only what it reads after it (kir-suspend-live)
+    // stage 2, escape analysis: a var's cell is a JVM local unless it escapes its frame (kir-cell-escape); a Ref otherwise
+    val sonLadder = arrayOf(arrayOf("--kir-defer"), arrayOf("--kir-defer", "--kir-suspend-live"),
+        arrayOf("--kir-defer", "--kir-suspend-live", "--kir-cell-escape"),
+        // stage 3, peepholes: a cell read right after its write takes the written value; identity conversions go (kir-peephole)
+        arrayOf("--kir-defer", "--kir-suspend-live", "--kir-cell-escape", "--kir-peephole"),
+        // stage 4, SSA register coloring: the same schedule; the backend gives values never live at once one JVM local
+        arrayOf("--kir-defer", "--kir-suspend-live", "--kir-cell-escape", "--kir-peephole"),
+        // stage 5, JIT counters: the same, each method counting its calls; jvmTest writes the profile (jit-counters.txt)
+        arrayOf("--kir-defer", "--kir-suspend-live", "--kir-cell-escape", "--kir-peephole"))
+    val sonStage = providers.gradleProperty("mlnixSonStage").orNull?.toInt() ?: 0
+    check(sonStage in sonLadder.indices) { "mlnixSonStage $sonStage: the ladder has stages 0..${sonLadder.size - 1}" }
+    val sonPasses = sonLadder[sonStage].toList()
+    val sonColor = sonStage >= 4
+    val sonCounters = sonStage >= 5
+    fun schedule(name: String, passes: List<String>, outName: String) = tasks.register<Exec>(name) {
+        group = "mlnix"; description = "$pkg's kir through mlnix-opt ${passes.joinToString(" ").ifEmpty { "(no pass)" }}."
+        dependsOn(kirImport)
+        val inp = mlnixDir.map { it.file("kir.mlir") }; val out = mlnixDir.map { it.file(outName) }
+        inputs.file(inp); inputs.property("passes", passes); outputs.file(out)
+        executable("$mlirNixDir/build/bin/mlnix-opt")
+        argumentProviders.add(CommandLineArgumentProvider { listOf(inp.get().asFile.path) + passes })
+        doFirst { standardOutput = out.get().asFile.outputStream() }
+    }
+    val kirSon = schedule("kirSon", sonPasses, "son.mlir")
+    val kirCanon = schedule("kirCanon", emptyList(), "canon.mlir")
+    // the JVM backend: Son's schedule to class files. It reads the class path for what lies outside the package; the rest of
+    // TrikeShed links to this package, so it runs again against its own previous pass (never K2's build of the package)
+    // until two passes write the same classes.
+    fun pass(n: Int) = tasks.register<JavaExec>(if (n == 2) "kirJvm" else "kirJvmPass$n") {
+        group = "mlnix"; description = "Write $pkg's classes from its Son schedule (pass $n)."
+        dependsOn(kirSon, kirBackend, sansPkg)
+        if (n > 1) dependsOn(if (n == 2) "kirJvmPass1" else "kirJvm")
+        val inp = mlnixDir.map { it.file("son.mlir") }; val out = mlnixDir.map { it.dir("classes-$n") }
+        val prev = mlnixDir.map { it.dir("classes-${n - 1}") }
+        inputs.file(inp); outputs.dir(out)
+        javaLauncher.set(toolchainJava); mainClass.set("borg.trikeshed.mlir.KirClassesKt")
+        classpath(files(backendDir), if (n > 1) files(prev) else files(), files(sansDir), jvmCompileClasspath)
+        if (sonColor) jvmArgs("-Dkir.color=true")
+        if (sonCounters) jvmArgs("-Dkir.counters=$pkgPath/KirCounters")
+        argumentProviders.add(CommandLineArgumentProvider { listOf(inp.get().asFile.path, out.get().asFile.path) })
+        doFirst { out.get().asFile.deleteRecursively() }
+    }
+    pass(1); val kirJvm = pass(2); val pass3 = pass(3)
+    // the LLVM edge of the Kotlin module, opt in (-PmlnixFrontEnd.clang=<clang>): the functions kir-to-std writes in func, cf,
+    // arith and memref (the numeric core; the rest stays kir and is dropped here), lowered by the mlir-opt beside clang, built
+    // as a shared library, and called through the JVM's FFM against K2's methods of the same names (src/mlnixStdTest)
+    providers.gradleProperty("mlnixFrontEnd.clang").orNull?.let { clang ->
+        val stdDir = mlnixDir.map { it.dir("std") }
+        val kirStd = tasks.register<Exec>("kirStd") {
+            group = "mlnix"; description = "$pkg's numeric core in func, cf, arith and memref (kir-to-std)."
+            dependsOn(kirSon)
+            val inp = mlnixDir.map { it.file("son.mlir") }; val out = stdDir.map { it.file("std.mlir") }
+            inputs.file(inp); outputs.file(out)
+            inputs.file("$mlirNixDir/build/bin/mlnix-opt") // the pass itself
+            executable("$mlirNixDir/build/bin/mlnix-opt")
+            argumentProviders.add(CommandLineArgumentProvider { listOf(inp.get().asFile.path, "--kir-to-std=drop-kept=true", "-o", out.get().asFile.path) })
+            doFirst { stdDir.get().asFile.mkdirs(); errorOutput = OutputStream.nullOutputStream() } // a remark per function kept as kir
+        }
+        val mlirBin = File(clang).parentFile
+        val kirStdLib = tasks.register<Exec>("kirStdLib") {
+            group = "mlnix"; description = "mlir-opt, mlir-translate and clang: $pkg's numeric core as a shared library."
+            dependsOn(kirStd)
+            val inp = stdDir.map { it.file("std.mlir") }; val out = stdDir.map { it.file("libkirstd.dylib") }
+            inputs.file(inp); outputs.file(out)
+            executable("sh")
+            argumentProviders.add(CommandLineArgumentProvider { listOf("-c", "\"$1/mlir-opt\" \"$2\" --finalize-memref-to-llvm --convert-arith-to-llvm " +
+                "--convert-cf-to-llvm --convert-func-to-llvm --reconcile-unrealized-casts | \"$1/mlir-translate\" --mlir-to-llvmir -o \"$3.ll\" && " +
+                "\"$4\" -O2 -shared -Wno-override-module \"$3.ll\" -o \"$3\"", "lib", mlirBin.path, inp.get().asFile.path, out.get().asFile.path, clang) })
+        }
+        val stdDiffCp = files(jvmMainClasses) + jvmCompileClasspath
+        tasks.register<Exec>("kirStdDiff") {
+            group = "mlnix"; description = "$pkg's native numeric core against K2's methods, call for call."
+            dependsOn(kirStdLib, "jvmMainClasses")
+            val src = file("src/mlnixStdTest/StdDiff.java"); val std = stdDir.map { it.file("std.mlir") }; val lib = stdDir.map { it.file("libkirstd.dylib") }
+            inputs.file(src); inputs.file(std); inputs.file(lib)
+            executable(toolchainJava.get().executablePath.asFile.path)
+            argumentProviders.add(CommandLineArgumentProvider { listOf("--enable-native-access=ALL-UNNAMED", "-cp", stdDiffCp.asPath, src.path,
+                std.get().asFile.path, lib.get().asFile.path) })
+        }
+    }
+    val kirJvmFixedPoint = tasks.register("kirJvmFixedPoint") {
+        group = "mlnix"; description = "Check that $pkg's classes are a fixed point of the backend's passes."
+        dependsOn(pass3)
+        val a = mlnixDir.map { it.dir("classes-2") }; val b = mlnixDir.map { it.dir("classes-3") }
+        inputs.dir(a); inputs.dir(b)
+        doLast {
+            fun tree(d: File) = d.walk().filter { it.isFile }.associate { it.relativeTo(d).path to it.readBytes() }
+            val x = tree(a.get().asFile); val y = tree(b.get().asFile)
+            val differ = (x.keys + y.keys).filter { k -> !(x[k] contentEquals y[k]) }
+            check(differ.isEmpty()) { "passes 2 and 3 differ in ${differ.size} files: ${differ.take(5)}" }
+            println("$pkg: ${x.keys.count { it.endsWith(".class") }} classes, a fixed point of the backend")
+        }
+    }
+    // the gate: the unscheduled kir through the same backend (against the scheduled build's own classes, never K2's)
+    val kirJvmCanon = tasks.register<JavaExec>("kirJvmCanon") {
+        group = "mlnix"; description = "Write $pkg's classes from its unscheduled kir."
+        dependsOn(kirCanon, kirBackend, sansPkg, kirJvm)
+        val inp = mlnixDir.map { it.file("canon.mlir") }; val out = mlnixDir.map { it.dir("classes-canon") }
+        inputs.file(inp); outputs.dir(out)
+        javaLauncher.set(toolchainJava); mainClass.set("borg.trikeshed.mlir.KirClassesKt")
+        classpath(files(backendDir), files(mlnixDir.map { it.dir("classes-1") }), files(sansDir), jvmCompileClasspath)
+        argumentProviders.add(CommandLineArgumentProvider { listOf(inp.get().asFile.path, out.get().asFile.path) })
+        doFirst { out.get().asFile.deleteRecursively() }
+    }
+    val kirSonGate = tasks.register("kirSonGate") {
+        group = "mlnix"; description = "Son stage $sonStage's classes against the unscheduled kir's, byte for byte."
+        dependsOn(kirJvmCanon, kirJvm)
+        val a = mlnixDir.map { it.dir("classes-canon") }; val b = mlnixDir.map { it.dir("classes-2") }
+        inputs.dir(a); inputs.dir(b)
+        doLast {
+            fun tree(d: File) = d.walk().filter { it.isFile }.associate { it.relativeTo(d).path to it.readBytes() }
+            val x = tree(a.get().asFile); val y = tree(b.get().asFile)
+            // a coroutine's frame class (its superclass a SuspendLambda) is what stage 1 reshapes: its fields, A/B; every other class byte for byte
+            fun frame(bytes: ByteArray?) = bytes != null && String(bytes, Charsets.ISO_8859_1).contains("kotlin/coroutines/jvm/internal/") && String(bytes, Charsets.ISO_8859_1).contains("SuspendLambda")
+            fun fields(bytes: ByteArray) = ClassFile.of().parse(bytes).fields().size
+            val differ = (x.keys + y.keys).filter { k -> !(x[k] contentEquals y[k]) }
+            val frames = differ.filter { sonStage > 0 && frame(x[it]) && frame(y[it]) }
+            // stage 2 (escape analysis) rewrites bodies: its classes are measured by their Ref allocations, never more than before;
+            // their behaviour is jvmTest's (and the differential's), run on them after this gate
+            fun refs(bytes: ByteArray) = ClassFile.of().parse(bytes).methods().sumOf { m -> m.code().map { c -> c.elementList()
+                .count { it is java.lang.classfile.instruction.NewObjectInstruction && it.className().asInternalName().startsWith("kotlin/jvm/internal/Ref$") } }.orElse(0) }
+            if (sonStage >= 2) {
+                val ra = x.values.sumOf(::refs); val rb = y.values.sumOf(::refs)
+                println("Son stage $sonStage A/B: $ra Ref cells allocated unscheduled, $rb scheduled, in ${differ.size} changed classes")
+                check(rb <= ra) { "Son stage $sonStage allocates more Ref cells: $rb > $ra" }
+                fun code(bytes: ByteArray): Int = ClassFile.of().parse(bytes).methods().sumOf { m -> m.code().map { (it as java.lang.classfile.attribute.CodeAttribute).codeLength() }.orElse(0) }
+                val ca = x.values.sumOf(::code); val cb = y.values.sumOf(::code)
+                println("Son stage $sonStage A/B: $ca bytes of bytecode unscheduled, $cb scheduled")
+                if (sonStage in 3..4) check(cb <= ca) { "Son stage $sonStage grows the bytecode: $cb > $ca" }
+                fun locals(bytes: ByteArray): Int = ClassFile.of().parse(bytes).methods().sumOf { m -> m.code().map { (it as java.lang.classfile.attribute.CodeAttribute).maxLocals() }.orElse(0) }
+                val la = x.values.sumOf(::locals); val lb = y.values.sumOf(::locals)
+                println("Son stage $sonStage A/B: $la JVM local slots unscheduled, $lb scheduled")
+                if (sonStage >= 4) check(lb < la) { "Son stage $sonStage colors no locals away: $lb >= $la" }
+                println("Son stage $sonStage (${sonPasses.joinToString(" ")}): ${y.keys.count { it.endsWith(".class") }} classes")
+                return@doLast
+            }
+            check((differ - frames.toSet()).isEmpty()) { "Son stage $sonStage changes ${(differ - frames.toSet()).size} files of $pkg: ${(differ - frames.toSet()).take(5)}" }
+            for (f in frames) println("Son stage $sonStage A/B $f: ${fields(x.getValue(f))} fields unscheduled, ${fields(y.getValue(f))} scheduled")
+            println("Son stage $sonStage (${sonPasses.joinToString(" ")}): ${y.keys.count { it.endsWith(".class") }} classes, ${y.size - frames.size - (y.keys - x.keys).size} identical to the unscheduled kir's, ${frames.size} coroutine frames reshaped")
+        }
+    }
+    tasks.named<Test>("jvmTest") {
+        dependsOn(kirJvmFixedPoint, kirSonGate, sansPkg)
+        // stage 5: the run's profile, every method kir wrote that the suite called, by its count
+        if (sonCounters) {
+            val profile = mlnixDir.map { it.file("jit-counters.txt") }
+            outputs.file(profile)
+            doFirst { profile.get().asFile.delete(); systemProperty("kir.counters.out", profile.get().asFile.path) }
+            doLast {
+                val lines = profile.get().asFile.takeIf { it.exists() }?.readLines().orEmpty()
+                check(lines.isNotEmpty()) { "Son stage $sonStage: jvmTest wrote no JIT counters to ${profile.get().asFile}" }
+                val total = lines.sumOf { it.substringBefore(' ').toLong() }
+                println("Son stage $sonStage JIT counters: ${lines.size} methods called, $total calls; hottest:")
+                lines.sortedByDescending { it.substringBefore(' ').toLong() }.take(5).forEach { println("  $it") }
+            }
+        }
+        classpath = files(mlnixDir.map { it.dir("classes-2") }, sansDir) + classpath.filter { it !in mainDirs }
+        // the package's classes come from kir alone: no other class path directory holds any
+        doFirst {
+            val k2 = (classpath.files - testClassesDirs.files).filter { it.isDirectory && File(it, pkgPath).walk().any { f -> f.name.endsWith(".class") } && !it.endsWith("classes-2") }
+            check(k2.isEmpty()) { "$pkg classes on jvmTest's class path besides kir's: $k2" }
+            println("jvmTest: $pkg from ${classpath.files.first { it.endsWith("classes-2") }}")
+        }
+    }
+}
+
+if (mlnixTs) {
+    val tsDir = layout.buildDirectory.dir("mlnix/ts")
+    val toolDir = tsDir.get().dir("tool").asFile
+    val node = providers.gradleProperty("mlnixTs.node").orNull ?: "node"
+    val facade = "borg/trikeshed/ts/KernelsTs"
+    val source = file("src/tsMain/ts/borg/trikeshed/ts/kernels.ts")
+    val tsKir = tasks.register<Sync>("tsKirTool") {
+        group = "mlnix"; description = "The TypeScript to kir importer."
+        from("src/tsKir"); into(toolDir); preserve { include("node_modules/**", "package-lock.json") }
+    }
+    // tsgo, as the typescript@7 package the importer's package.json pins
+    val tsKirInstall = tasks.register<Exec>("tsKirInstall") {
+        group = "mlnix"; description = "Install tsgo beside the importer."
+        dependsOn(tsKir)
+        inputs.file("src/tsKir/package.json"); outputs.dir(File(toolDir, "node_modules"))
+        workingDir = toolDir
+        commandLine(File(node).parentFile?.let { File(it, "npm").path } ?: "npm", "install", "--no-audit", "--no-fund")
+    }
+    val tsImport = tasks.register<Exec>("tsImport") {
+        group = "mlnix"; description = "Import src/tsMain to kir through tsgo."
+        dependsOn(tsKirInstall)
+        val out = tsDir.map { it.file("kir.mlir") }
+        inputs.dir("src/tsMain"); inputs.file("src/tsKir/tsToKir.mjs"); outputs.file(out)
+        workingDir = toolDir
+        argumentProviders.add(CommandLineArgumentProvider { listOf(File(toolDir, "tsToKir.mjs").path, File(root, "src/tsMain/tsconfig.json").path, facade, out.get().asFile.path) })
+        executable(node)
+    }
+    val tsSon = tasks.register<Exec>("tsSon") {
+        group = "mlnix"; description = "Schedule the TypeScript module's kir through Son (mlnix-opt --kir-defer)."
+        dependsOn(tsImport)
+        val inp = tsDir.map { it.file("kir.mlir") }; val out = tsDir.map { it.file("son.mlir") }
+        inputs.file(inp); outputs.file(out)
+        executable("$mlirNixDir/build/bin/mlnix-opt")
+        argumentProviders.add(CommandLineArgumentProvider { listOf(inp.get().asFile.path, "--kir-defer") })
+        doFirst { standardOutput = out.get().asFile.outputStream() }
+    }
+    val tsClasses = tsDir.map { it.dir("classes") }
+    val tsJvm = tasks.register<JavaExec>("tsJvm") {
+        group = "mlnix"; description = "Write the TypeScript module's classes from its Son schedule."
+        dependsOn(tsSon, kirBackend)
+        val inp = tsDir.map { it.file("son.mlir") }
+        inputs.file(inp); outputs.dir(tsClasses)
+        javaLauncher.set(toolchainJava); mainClass.set("borg.trikeshed.mlir.KirClassesKt")
+        classpath(files(backendDir), stdlib)
+        argumentProviders.add(CommandLineArgumentProvider { listOf(inp.get().asFile.path, tsClasses.get().asFile.path) })
+        doFirst { tsClasses.get().asFile.deleteRecursively() }
+    }
+    // the LLVM edge target, opt in beside it (-PmlnixTs.clang=<clang>): Son's schedule in MLIR's shared dialects (mlnix-opt
+    // --kir-to-std: func, cf, arith, memref), lowered by the mlir-opt beside clang to the llvm dialect, written as LLVM IR, built by clang,
+    // run on the cases src/mlnixTsTest/llvm/llvm-cases.mjs writes and compared with Node's results bit for bit
+    providers.gradleProperty("mlnixTs.clang").orNull?.let { clang ->
+        val llDir = tsDir.map { it.dir("llvm") }
+        val tsLlvm = tasks.register<Exec>("tsLlvm") {
+            group = "mlnix"; description = "The TypeScript module's Son schedule in func, cf, arith and memref (kir-to-std)."
+            dependsOn(tsSon)
+            val inp = tsDir.map { it.file("son.mlir") }; val out = llDir.map { it.file("kernels.mlir") }
+            inputs.file(inp); outputs.file(out)
+            inputs.file("$mlirNixDir/build/bin/mlnix-opt") // the pass itself
+            executable("$mlirNixDir/build/bin/mlnix-opt")
+            argumentProviders.add(CommandLineArgumentProvider { listOf(inp.get().asFile.path, "--kir-to-std", "-o", out.get().asFile.path) })
+            doFirst { llDir.get().asFile.mkdirs() }
+        }
+        val mlirBin = File(clang).parentFile
+        val tsLlvmLower = tasks.register<Exec>("tsLlvmLower") {
+            group = "mlnix"; description = "mlir-opt and mlir-translate: the shared dialects to LLVM IR."
+            dependsOn(tsLlvm)
+            val inp = llDir.map { it.file("kernels.mlir") }; val out = llDir.map { it.file("kernels.ll") }
+            inputs.file(inp); outputs.file(out)
+            executable("sh")
+            argumentProviders.add(CommandLineArgumentProvider { listOf("-c", "\"$1/mlir-opt\" \"$2\" --finalize-memref-to-llvm --convert-arith-to-llvm " +
+                "--convert-cf-to-llvm --convert-func-to-llvm --reconcile-unrealized-casts | \"$1/mlir-translate\" --mlir-to-llvmir -o \"$3\"",
+                "lower", mlirBin.path, inp.get().asFile.path, out.get().asFile.path) })
+        }
+        val tsLlvmRun = tasks.register<Exec>("tsLlvmRun") {
+            group = "mlnix"; description = "clang: the LLVM IR and its case runner."
+            dependsOn(tsLlvmLower)
+            val ll = llDir.map { it.file("kernels.ll") }; val run = file("src/mlnixTsTest/llvm/llvm-run.c"); val exe = llDir.map { it.file("llvm-run") }
+            inputs.file(ll); inputs.file(run); outputs.file(exe)
+            executable(clang)
+            argumentProviders.add(CommandLineArgumentProvider { listOf("-O2", "-Wno-override-module", run.path, ll.get().asFile.path, "-o", exe.get().asFile.path) })
+        }
+        tasks.register("tsLlvmDiff") {
+            group = "mlnix"; description = "The LLVM edge build of the TypeScript module against Node, bit for bit."
+            dependsOn(tsLlvmRun)
+            val cases = file("src/mlnixTsTest/llvm/llvm-cases.mjs"); val exe = llDir.map { it.file("llvm-run") }
+            inputs.file(cases); inputs.file(source); inputs.file(exe)
+            doLast {
+                // each process reads and writes files, so no pipe fills while another waits on it
+                val dir = llDir.get().asFile
+                fun run(cmd: List<String>, out: String, stdin: File? = null): List<String> {
+                    val o = File(dir, out); val pb = ProcessBuilder(cmd).redirectOutput(o).redirectError(File(dir, "$out.err"))
+                    stdin?.let { pb.redirectInput(it) }
+                    check(pb.start().waitFor() == 0) { "${cmd.first()} failed: ${File(dir, "$out.err").readText()}" }
+                    return o.readLines()
+                }
+                run(listOf(node, cases.path), "cases.txt")
+                val want = run(listOf(node, "--experimental-strip-types", "--no-warnings", cases.path, source.path), "node.txt")
+                val got = run(listOf(exe.get().asFile.path), "llvm.txt", File(dir, "cases.txt"))
+                check(want.size == got.size && want.isNotEmpty()) { "cases: Node ${want.size}, LLVM ${got.size}" }
+                val wrong = want.indices.filter { want[it] != got[it] }
+                wrong.take(3).forEach { println("DIFF Node: ${want[it]} | LLVM: ${got[it]}") }
+                check(wrong.isEmpty()) { "the LLVM edge differs from Node on ${wrong.size} of ${want.size} cases" }
+                println("LLVM edge vs Node: ${want.size} same, 0 wrong")
+            }
+        }
+    }
+    // the Graal edge target, opt in beside it (-PmlnixTs.graal=<native-image>): the kir-built classes compiled ahead of time by
+    // GraalVM native-image with a case runner (src/mlnixTsTest/graal), run on llvm-cases.mjs's cases against Node, bit for bit
+    providers.gradleProperty("mlnixTs.graal").orNull?.let { nativeImage ->
+        val gDir = tsDir.map { it.dir("graal") }
+        val runner = file("src/mlnixTsTest/graal/GraalRun.java")
+        val tsGraalImage = tasks.register<Exec>("tsGraalImage") {
+            group = "mlnix"; description = "native-image: the TypeScript module's kir-built classes and their case runner."
+            dependsOn(tsJvm)
+            val exe = gDir.map { it.file("graal-run") }
+            inputs.dir(tsClasses); inputs.file(runner); outputs.file(exe)
+            executable(nativeImage)
+            doFirst {
+                val d = gDir.get().asFile; d.mkdirs()
+                val javac = File(File(nativeImage).parentFile, "javac").path
+                check(ProcessBuilder(javac, "-cp", tsClasses.get().asFile.path, "-d", d.path, runner.path).inheritIO().start().waitFor() == 0) { "javac GraalRun failed" }
+            }
+            // the C compiler native-image runs needs the macOS SDK named (xcrun), as clang finds it by itself
+            val sdk = providers.exec { commandLine("xcrun", "--show-sdk-path"); isIgnoreExitValue = true }.standardOutput.asText.map { it.trim() }
+            val imageCp = files(gDir, tsClasses) + stdlib
+            argumentProviders.add(CommandLineArgumentProvider { listOf("-cp", imageCp.asPath, "-O2", "--no-fallback") +
+                (sdk.orNull?.takeIf { it.isNotEmpty() }?.let { listOf("--native-compiler-options=-isysroot$it") } ?: emptyList()) +
+                listOf("-o", exe.get().asFile.path, "GraalRun") })
+        }
+        tasks.register("tsGraalDiff") {
+            group = "mlnix"; description = "The Graal edge build of the TypeScript module against Node, bit for bit."
+            dependsOn(tsGraalImage)
+            val cases = file("src/mlnixTsTest/llvm/llvm-cases.mjs"); val exe = gDir.map { it.file("graal-run") }
+            inputs.file(cases); inputs.file(source); inputs.file(exe)
+            doLast {
+                val dir = gDir.get().asFile
+                fun run(cmd: List<String>, out: String, stdin: File? = null): List<String> {
+                    val o = File(dir, out); val pb = ProcessBuilder(cmd).redirectOutput(o).redirectError(File(dir, "$out.err"))
+                    stdin?.let { pb.redirectInput(it) }
+                    check(pb.start().waitFor() == 0) { "${cmd.first()} failed: ${File(dir, "$out.err").readText()}" }
+                    return o.readLines()
+                }
+                run(listOf(node, cases.path), "cases.txt")
+                val want = run(listOf(node, "--experimental-strip-types", "--no-warnings", cases.path, source.path), "node.txt")
+                val got = run(listOf(exe.get().asFile.path), "graal.txt", File(dir, "cases.txt"))
+                check(want.size == got.size && want.isNotEmpty()) { "cases: Node ${want.size}, Graal ${got.size}" }
+                val wrong = want.indices.filter { want[it] != got[it] }
+                wrong.take(3).forEach { println("DIFF Node: ${want[it]} | Graal: ${got[it]}") }
+                check(wrong.isEmpty()) { "the Graal edge differs from Node on ${wrong.size} of ${want.size} cases" }
+                println("Graal edge vs Node: ${want.size} same, 0 wrong")
+            }
+        }
+    }
+    kotlin.sourceSets.getByName("jvmTest").kotlin.srcDir("src/mlnixTsTest/kotlin")
+    dependencies { "jvmTestImplementation"(files(tsClasses).builtBy(tsJvm)) }
+    tasks.named<Test>("jvmTest") {
+        systemProperty("trikeshed.ts.node", node)
+        systemProperty("trikeshed.ts.source", source.path)
+        inputs.file(source)
+    }
+}
 }
 
 // The aria2/IPFS RPC client CLI on the JVM: ./gradlew aria2 --args="ipfs id" (or --args="rpc getVersion", --args="URI...").
