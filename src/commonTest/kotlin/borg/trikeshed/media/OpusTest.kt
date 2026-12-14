@@ -1,29 +1,30 @@
 package borg.trikeshed.media
 
+import borg.trikeshed.lib.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /** Ogg's pages and Opus's headers. */
 class OpusTest {
-    private fun le32(v: Long): ByteArray = ByteArray(4) { k -> (v shr (8 * k)).toByte() }
-    private fun le64(v: Long): ByteArray = ByteArray(8) { k -> (v shr (8 * k)).toByte() }
+    fun le32(v: Long): ByteArray = ((0 until 4).toSeries() α { k -> (v shr (8 * k)).toByte() }).toArray()
+    fun le64(v: Long): ByteArray = ((0 until 8).toSeries() α { k -> (v shr (8 * k)).toByte() }).toArray()
 
-    private fun page(headerType: Int, granule: Long, serial: Long, sequence: Long, payload: ByteArray): ByteArray =
-        "OggS".encodeToByteArray() + byteArrayOf(0, headerType.toByte()) + le64(granule) + le32(serial) +
-            le32(sequence) + le32(0) + byteArrayOf(1, payload.size.toByte()) + payload
+    fun page(headerType: Int, granule: Long, serial: Long, sequence: Long, payload: ByteArray): ByteArray =
+        "OggS".encodeToByteArray() + _a[0.toByte(), headerType.toByte()] + le64(granule) + le32(serial) +
+            le32(sequence) + le32(0) + _a[1.toByte(), payload.size.toByte()] + payload
 
-    private fun headPayload(channels: Int = 2, preSkip: Int = 312, rate: Long = 48000, gain: Int = 0, family: Int = 0): ByteArray =
-        "OpusHead".encodeToByteArray() + byteArrayOf(1, channels.toByte()) +
-            byteArrayOf((preSkip and 0xff).toByte(), ((preSkip shr 8) and 0xff).toByte()) +
-            le32(rate) + byteArrayOf((gain and 0xff).toByte(), ((gain shr 8) and 0xff).toByte()) +
-            byteArrayOf(family.toByte())
+    fun headPayload(channels: Int = 2, preSkip: Int = 312, rate: Long = 48000, gain: Int = 0, family: Int = 0): ByteArray =
+        "OpusHead".encodeToByteArray() + _a[1.toByte(), channels.toByte()] +
+            _a[(preSkip and 0xff).toByte(), ((preSkip shr 8) and 0xff).toByte()] +
+            le32(rate) + _a[(gain and 0xff).toByte(), ((gain shr 8) and 0xff).toByte()] +
+            _a[family.toByte()]
 
-    private val serial = 0x1234L
-    private val head = page(2, 0, serial, 0, headPayload())
-    private val tags = page(0, 0, serial, 1, "OpusTags".encodeToByteArray() + le32(4) + "test".encodeToByteArray())
-    private val audio = page(0, 48312, serial, 2, ByteArray(10))
-    private val file = head + tags + audio
+    val serial = 0x1234L
+    val head = page(2, 0, serial, 0, headPayload())
+    val tags = page(0, 0, serial, 1, "OpusTags".encodeToByteArray() + le32(4) + "test".encodeToByteArray())
+    val audio = page(0, 48312, serial, 2, ByteArray(10))
+    val file = head + tags + audio
 
     @Test
     fun notOggOpusIsNull() {

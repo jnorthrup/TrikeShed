@@ -1,12 +1,13 @@
 package borg.trikeshed.openfoam
 
+import borg.trikeshed.lib.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 /** OpenFOAM dictionaries: keywords, blocks, directives and list values. */
 class OpenFoamTest {
-    private val controlDict = """
+    val controlDict = """
         /*--------------------------------*- C++ -*----------------------------------*/
         FoamFile
         {
@@ -40,8 +41,8 @@ class OpenFoamTest {
 
     @Test
     fun directivesRunToTheEndOfTheirLine() {
-        val directives = controlDict.foamDict().filterIsInstance<FoamEntry.Directive>()
-        assertEquals(listOf("#include \"initialConditions\""), directives.map { it.text })
+        val directives = controlDict.foamDict().filter { it is FoamEntry.Directive }
+        assertEquals(_l["#include \"initialConditions\""], (directives α { (it as FoamEntry.Directive).text }).view.toList())
     }
 
     @Test

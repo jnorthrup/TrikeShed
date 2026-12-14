@@ -737,6 +737,26 @@ fun <T> Series<T>.filter(pred: (T) -> Boolean): Series<T> {
     }
 }
 
+/** Lazy unique (K's `?` / Arrow's unique): the first index of each value, scanned once and memoized, so it stays a Series. */
+fun <T> Series<T>.unique(): Series<T> {
+    val firsts: Lazy<IntArray> = lazy {
+        val seen = LinkedHashSet<T>()
+        var count = 0
+        var indices = IntArray(minOf(this.size, 16).coerceAtLeast(1))
+        for (i in 0 until this.size) {
+            if (seen.add(this[i])) {
+                if (count == indices.size) indices = indices.copyOf(indices.size * 2)
+                indices[count++] = i
+            }
+        }
+        if (count == indices.size) indices else indices.copyOf(count)
+    }
+    return object : Join<Int, (Int) -> T> {
+        override val a: Int get() = firsts.value.size
+        override val b: (Int) -> T get() = { i: Int -> this@unique[firsts.value[i]] }
+    }
+}
+
 /** Fill and sort one buffer, then transfer it to the result. */
 fun <T> Series<T>.sortedWith(comparator: Comparator<in T>): Series<T> {
     val result = SeriesBuffer<T>(size)

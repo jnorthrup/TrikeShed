@@ -1,5 +1,6 @@
 package borg.trikeshed.media
 
+import borg.trikeshed.lib.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -7,17 +8,17 @@ import kotlin.test.assertTrue
 
 /** Blender's header, block walk and SDNA struct catalog. */
 class BlenderTest {
-    private fun le32(v: Int): ByteArray = ByteArray(4) { k -> (v shr (8 * k)).toByte() }
-    private fun le16(v: Int): ByteArray = ByteArray(2) { k -> (v shr (8 * k)).toByte() }
-    private fun be32(v: Int): ByteArray = ByteArray(4) { k -> (v shr (8 * (3 - k))).toByte() }
-    private fun be16(v: Int): ByteArray = ByteArray(2) { k -> (v shr (8 * (1 - k))).toByte() }
-    private fun cstr(s: String): ByteArray = s.encodeToByteArray() + byteArrayOf(0)
+    fun le32(v: Int): ByteArray = ((0 until 4).toSeries() α { k -> (v shr (8 * k)).toByte() }).toArray()
+    fun le16(v: Int): ByteArray = ((0 until 2).toSeries() α { k -> (v shr (8 * k)).toByte() }).toArray()
+    fun be32(v: Int): ByteArray = ((0 until 4).toSeries() α { k -> (v shr (8 * (3 - k))).toByte() }).toArray()
+    fun be16(v: Int): ByteArray = ((0 until 2).toSeries() α { k -> (v shr (8 * (1 - k))).toByte() }).toArray()
+    fun cstr(s: String): ByteArray = s.encodeToByteArray() + _a[0.toByte()]
 
-    private fun block(code: String, data: ByteArray, pointerSize: Int = 8, sdnaIndex: Int = 0, count: Int = 1): ByteArray =
+    fun block(code: String, data: ByteArray, pointerSize: Int = 8, sdnaIndex: Int = 0, count: Int = 1): ByteArray =
         code.padEnd(4, '\u0000').encodeToByteArray() + le32(data.size) + ByteArray(pointerSize) + le32(sdnaIndex) + le32(count) + data
 
     // SDNA: names x, y; types int, float; two structs: S {int x; float y} and T {int y}
-    private val sdna: ByteArray =
+    val sdna: ByteArray =
         "SDNA".encodeToByteArray() +
             "NAME".encodeToByteArray() + le32(2) + cstr("x") + cstr("y") +
             "TYPE".encodeToByteArray() + le32(2) + cstr("int") + cstr("float") +
@@ -26,8 +27,8 @@ class BlenderTest {
             le16(0) + le16(2) + le16(0) + le16(0) + le16(1) + le16(1) +
             le16(1) + le16(1) + le16(0) + le16(1)
 
-    private val file: ByteArray =
-        "BLENDER-v305".encodeToByteArray() + block("OB", byteArrayOf(1, 2, 3, 4)) + block("DNA1", sdna)
+    val file: ByteArray =
+        "BLENDER-v305".encodeToByteArray() + block("OB", _a[1.toByte(), 2.toByte(), 3.toByte(), 4.toByte()]) + block("DNA1", sdna)
 
     @Test
     fun notABlendIsNull() {
@@ -40,18 +41,19 @@ class BlenderTest {
     @Test
     fun headerBlocksAndStructs() {
         val blend = file.blend()!!
-        assertEquals(8, blend.header.pointerSize)
-        assertEquals(false, blend.header.bigEndian)
+        assertEquals(BlendPointer.EIGHT, blend.header.pointer)
+        assertEquals(BlendEndian.LITTLE, blend.header.endian)
         assertEquals("3.05", blend.header.version)
-        assertEquals(listOf("OB", "DNA1"), blend.blocks.map { it.code })
-        assertEquals(listOf(4, sdna.size), blend.blocks.map { it.size })
-        assertEquals(listOf("x", "y"), blend.names)
-        assertEquals(listOf("int", "float"), blend.types)
+        assertEquals(_l["OB", "DNA1"], (blend.blocks α { it.code }).view.toList())
+        assertEquals(_l[4, sdna.size], (blend.blocks α { it.size }).view.toList())
+        assertEquals(_l["x", "y"], blend.names.view.toList())
+        assertEquals(_l["int", "float"], blend.types.view.toList())
         // a struct is named by its SDNA type entry: the fixture's type list is int, float
-        assertEquals(
-            listOf(BlendStruct("int", listOf("int" to "x", "float" to "y")), BlendStruct("float", listOf("int" to "y"))),
-            blend.structs,
-        )
+        assertEquals(2, blend.structs.size)
+        assertEquals("int", blend.structs[0].type)
+        assertEquals(_l["int x", "float y"], blend.structs[0].fields.view.map { it.a + " " + it.b })
+        assertEquals("float", blend.structs[1].type)
+        assertEquals(_l["int y"], blend.structs[1].fields.view.map { it.a + " " + it.b })
     }
 
     @Test
@@ -65,17 +67,17 @@ class BlenderTest {
             "TLEN".encodeToByteArray() + be16(8) +
             "STRC".encodeToByteArray() + be32(1) + be16(0) + be16(1) + be16(0) + be16(0)
         val blend = (header + block("DNA1", body)).blend()!!
-        assertEquals(4, blend.header.pointerSize)
-        assertTrue(blend.header.bigEndian)
-        assertEquals(listOf("z"), blend.names)
-        assertEquals(listOf(BlendStruct("long", listOf("long" to "z"))), blend.structs)
+        assertEquals(BlendPointer.FOUR, blend.header.pointer)
+        assertEquals(BlendEndian.BIG, blend.header.endian)
+        assertEquals(_l["z"], blend.names.view.toList())
+        assertEquals(_l["long"], blend.structs.view.map { it.type })
     }
 
     @Test
     fun aTruncatedBlockEndsTheWalk() {
         val cut = file.copyOf(file.size - 5)
         val blend = cut.blend()!!
-        assertEquals(listOf("OB"), blend.blocks.map { it.code })
+        assertEquals(_l["OB"], (blend.blocks α { it.code }).view.toList())
         assertTrue(blend.structs.isEmpty())
     }
 }

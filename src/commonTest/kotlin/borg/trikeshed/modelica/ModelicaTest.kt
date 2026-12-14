@@ -1,5 +1,6 @@
 package borg.trikeshed.modelica
 
+import borg.trikeshed.lib.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -28,15 +29,15 @@ class ModelicaTest {
         """.trimIndent()
         val classes = source.modelicaClasses()
         assertEquals(
-            listOf(
-                ModelicaClass("package", "P", "P", 0, false),
-                ModelicaClass("model", "A", "P.A", 1, false),
-                ModelicaClass("model", "B", "P.B", 1, true),
-                ModelicaClass("model", "C", "P.C", 1, false),
-                ModelicaClass("package", "Inner", "P.C.Inner", 2, false),
-                ModelicaClass("record", "R", "P.C.Inner.R", 3, false),
-            ),
-            classes,
+            s_[
+                ModelicaClass(ModelicaKind.PACKAGE, "P", "P", 0, false),
+                ModelicaClass(ModelicaKind.MODEL, "A", "P.A", 1, false),
+                ModelicaClass(ModelicaKind.MODEL, "B", "P.B", 1, true),
+                ModelicaClass(ModelicaKind.MODEL, "C", "P.C", 1, false),
+                ModelicaClass(ModelicaKind.PACKAGE, "Inner", "P.C.Inner", 2, false),
+                ModelicaClass(ModelicaKind.RECORD, "R", "P.C.Inner.R", 3, false),
+            ].view.toList(),
+            classes.view.toList(),
         )
     }
 
@@ -50,7 +51,10 @@ class ModelicaTest {
               String s = "model InString end InString";
             end Real;
         """.trimIndent()
-        assertEquals(listOf(ModelicaClass("model", "Real", "Real", 0, false)), source.modelicaClasses())
+        assertEquals(
+            s_[ModelicaClass(ModelicaKind.MODEL, "Real", "Real", 0, false)].view.toList(),
+            source.modelicaClasses().view.toList(),
+        )
     }
 
     @Test
@@ -68,8 +72,8 @@ class ModelicaTest {
             end E;
         """.trimIndent()
         assertEquals(
-            listOf("package E", "function E.f", "record E.Money", "model E.M"),
-            source.modelicaClasses().map { "${it.kind} ${it.path}" },
+            _l["package E", "function E.f", "record E.Money", "model E.M"],
+            (source.modelicaClasses() α { "${it.kind.word} ${it.path}" }).view.toList(),
         )
     }
 
@@ -77,6 +81,6 @@ class ModelicaTest {
     fun aStrayEndPopsTheInnermost() {
         val source = "model A\nmodel B\nend A;\n"
         val classes = source.modelicaClasses()
-        assertEquals(listOf("A", "A.B"), classes.map { it.path })
+        assertEquals(_l["A", "A.B"], (classes α { it.path }).view.toList())
     }
 }

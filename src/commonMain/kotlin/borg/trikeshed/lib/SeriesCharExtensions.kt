@@ -2,6 +2,8 @@
 
 package borg.trikeshed.lib
 
+import borg.trikeshed.collections.SeriesBuffer
+
 /**
  * Centralized Series<Char> helpers backed by CharSeries.
  * Moved out of Yaml.kt to avoid duplicate inline implementations and reduce GC churn.
@@ -37,6 +39,25 @@ fun Series<Char>.leadingWhitespace(): Int {
 
 fun Series<Char>.matches(literal: CharSequence): Boolean =
     size == literal.length && literal.indices.all { index -> this[index] == literal[index] }
+
+/** A char text: the Series<Char> the text formats read. */
+typealias Chars = Series<Char>
+
+/** A line of a text: [from, to) without its newline. */
+typealias LineSpan = Twin<Int>
+
+/** The lines of the text, in order, as spans of it, drained from a SeriesBuffer. */
+fun Chars.lines(): Series<LineSpan> {
+    val out = SeriesBuffer<LineSpan>()
+    var at = 0
+    while (at < size) {
+        var end = at
+        while (end < size && this[end] != '\n') end++
+        out.append(at j end)
+        at = end + 1
+    }
+    return out.drain()
+}
 
 fun Series<Char>.isQuoted(quote: Char): Boolean =
     size >= 2 && this[0] == quote && this[size - 1] == quote

@@ -1,5 +1,6 @@
 package borg.trikeshed.mlir
 
+import borg.trikeshed.lib.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -7,17 +8,17 @@ import kotlin.test.assertEquals
 class DialectTrajectoryTest {
     @Test
     fun renderAndParseRoundTrip() {
-        val t = DialectTrajectory(listOf(DialectStep("kir", "func"), DialectStep("son", "call"), DialectStep("arith", "addi")))
-        assertEquals("kir.func\nson.call\narith.addi", t.render())
-        assertEquals(t, DialectTrajectory.parse(t.render()))
-        assertEquals(listOf("kir", "son", "arith"), t.dialects)
-        assertEquals(mapOf("kir" to 1, "son" to 1, "arith" to 1), t.counts())
+        val t = DialectTrajectory(s_[DialectStep("kir", "func"), DialectStep("son", "call"), DialectStep("arith", "addi")])
+        assertEquals("kir.func\nson.call\narith.addi", CharSeries(t.render()).asString())
+        assertEquals(t.steps.view.toList(), DialectTrajectory.parse(t.render()).steps.view.toList())
+        assertEquals(s_["kir", "son", "arith"].view.toList(), t.dialects.view.toList())
+        assertEquals(_m["kir" j 1, "son" j 1, "arith" j 1], t.counts())
     }
 
     @Test
     fun parseSkipsLinesThatAreNotSteps() {
         val t = DialectTrajectory.parse("// a comment\n\nkir.func\nno dot here\n.leading\n")
-        assertEquals(listOf(DialectStep("kir", "func")), t.steps)
+        assertEquals(s_[DialectStep("kir", "func")].view.toList(), t.steps.view.toList())
     }
 
     @Test
@@ -36,17 +37,18 @@ class DialectTrajectoryTest {
               }
             }
         """.trimIndent()
+        val walk = DialectTrajectory.ofMlir(mlir)
         assertEquals(
-            listOf("func.func", "arith.constant", "kir.call", "scf.if", "arith.addi", "trikeshed.yield"),
-            DialectTrajectory.ofMlir(mlir).steps.map { it.toString() },
+            s_["func.func", "arith.constant", "kir.call", "scf.if", "arith.addi", "trikeshed.yield"].view.toList(),
+            (walk.steps α { it.toString() }).view.toList(),
         )
-        assertEquals(listOf("func", "arith", "kir", "scf", "trikeshed"), DialectTrajectory.ofMlir(mlir).dialects)
+        assertEquals(s_["func", "arith", "kir", "scf", "trikeshed"].view.toList(), walk.dialects.view.toList())
     }
 
     @Test
     fun typesAndAttributesAreNotOperations() {
         // `module` is the builtin op printed bare; !kir.type and #llvm.ptr are a type and an attribute
         val mlir = """module attributes {x = #llvm.ptr} { %0 = "not.an.op"() : () -> !kir.type }"""
-        assertEquals(emptyList(), DialectTrajectory.ofMlir(mlir).steps)
+        assertEquals(0, DialectTrajectory.ofMlir(mlir).steps.size)
     }
 }

@@ -1,70 +1,109 @@
 package borg.trikeshed.media
 
-/**
+import borg.trikeshed.collections.SeriesBuffer
+import borg.trikeshed.lib.*
+
+/*
  * WebP's container as a key: a RIFF file ("RIFF", a little-endian size, "WEBP") of chunks
  * `[FourCC:4][size:u32le][payload, padded to even]`. The image's own size sits in the bitstream
  * of its first image chunk - 24-bit canvas fields in VP8X (extended), 14-bit fields packed in
- * VP8L (lossless) and VP8 (lossy) - so [width]/[height] read whichever came first. A truncated
- * file ends the walk and keeps what was seen, as IsoBmff's box walk does.
+ * VP8L (lossless) and VP8 (lossy) - so [WebPInfo.width]/[WebPInfo.height] read whichever came
+ * first. A truncated file ends the walk and keeps what was seen, as IsoBmff's box walk does.
+ *
+ * The bytes are a Series<Byte>, a chunk's payload is a slice of them, and the chunks are drained
+ * from a SeriesBuffer.
  */
-data class WebPChunk(val fourCC: String, val offset: Int, val size: Int)
+
+/** The four-character codes WebP's container uses, the ones this key reads named. */
+enum class WebPChunkKind(val code: String) {
+    RIFF("RIFF"),
+    WEBP("WEBP"),
+    VP8X("VP8X"),
+    VP8L("VP8L"),
+    VP8("VP8 "),
+    ANIM("ANIM"),
+    ALPH("ALPH");
+
+    companion object {
+        fun of(code: String): WebPChunkKind? = entries.firstOrNull { it.code == code }
+    }
+}
+
+/** VP8X's flag bits: alpha and animation. */
+val WEBP_ALPHA_FLAG = 0x10
+val WEBP_ANIMATION_FLAG = 0x02
+
+data class WebPChunk(val fourCC: String, val payload: Series<Byte>) {
+    val kind: WebPChunkKind? get() = WebPChunkKind.of(fourCC)
+}
 
 data class WebPInfo(
     val width: Int,
     val height: Int,
     val alpha: Boolean,
     val animated: Boolean,
-    val chunks: List<WebPChunk>,
+    val chunks: Series<WebPChunk>,
 )
 
-private fun ByteArray.u32le(i: Int): Long = (0 until 4).fold(0L) { a, k -> a or ((this[i + k].toLong() and 0xff) shl (8 * k)) }
-private fun ByteArray.u24le(i: Int): Int = (this[i].toInt() and 0xff) or ((this[i + 1].toInt() and 0xff) shl 8) or ((this[i + 2].toInt() and 0xff) shl 16)
-private fun ByteArray.ascii(i: Int): String = decodeToString(i, i + 4)
+/** A little-endian unsigned 24-bit field at [at]. */
+fun Series<Byte>.u24le(at: Int): Int {
+    var v = 0
+    for (k in 0 until 3) v = v or ((this[at + k].toInt() and 0xff) shl (8 * k))
+    return v
+}
+
+/** The four ASCII bytes at [at] as a String. */
+fun Series<Byte>.fourCC(at: Int): String = CharSeries((0 until 4).toSeries() α { this[at + it].toInt().toChar() }).asString()
 
 /** The WebP container, or null when the bytes are not one. */
-fun ByteArray.webp(): WebPInfo? {
-    if (size < 12 || ascii(0) != "RIFF" || ascii(8) != "WEBP") return null
+fun Series<Byte>.webp(): WebPInfo? {
+    if (size < 12 || fourCC(0) != WebPChunkKind.RIFF.code || fourCC(8) != WebPChunkKind.WEBP.code) return null
     val end = minOf(size.toLong(), 8 + u32le(4)).toInt()
-    val chunks = ArrayList<WebPChunk>()
+    val chunks = SeriesBuffer<WebPChunk>()
     var width = 0
     var height = 0
     var alpha = false
     var animated = false
     var at = 12
     while (end - at >= 8) {
-        val fourCC = ascii(at)
+        val code = fourCC(at)
         val chunkSize = u32le(at + 4)
         if (chunkSize > Int.MAX_VALUE) break
-        val payload = at + 8
-        if (payload + chunkSize > end) break
-        chunks += WebPChunk(fourCC, payload, chunkSize.toInt())
-        when (fourCC) {
+        val payloadAt = at + 8
+        if (payloadAt + chunkSize > end) break
+        val payload = this[payloadAt until payloadAt + chunkSize.toInt()]
+        chunks.append(WebPChunk(code, payload))
+        when (WebPChunkKind.of(code)) {
             // extended format: flags (ICC, alpha, EXIF, XMP, animation), 3 reserved, canvas w-1, h-1
-            "VP8X" -> if (chunkSize >= 10) {
-                val flags = this[payload].toInt() and 0xff
-                alpha = flags and 0x10 != 0
-                animated = flags and 0x02 != 0
-                width = u24le(payload + 4) + 1
-                height = u24le(payload + 7) + 1
+            WebPChunkKind.VP8X -> if (chunkSize >= 10) {
+                val flags = payload[0].toInt() and 0xff
+                alpha = flags and WEBP_ALPHA_FLAG != 0
+                animated = flags and WEBP_ANIMATION_FLAG != 0
+                width = payload.u24le(4) + 1
+                height = payload.u24le(7) + 1
             }
             // lossless: 0x2f, then 14 bits width-1, 14 bits height-1, 1 bit alpha, 3 bits version
-            "VP8L" -> if (chunkSize >= 5 && this[payload].toInt() and 0xff == 0x2f) {
-                val bits = u32le(payload + 1)
+            WebPChunkKind.VP8L -> if (chunkSize >= 5 && payload[0].toInt() and 0xff == 0x2f) {
+                val bits = payload.u32le(1)
                 width = (bits and 0x3fff).toInt() + 1
                 height = ((bits shr 14) and 0x3fff).toInt() + 1
                 alpha = (bits shr 28) and 1 == 1L
             }
             // lossy: a 3-byte frame tag, the start code 9d 01 2a, then 14-bit width and height
-            "VP8 " -> if (chunkSize >= 10 && this[payload + 3].toInt() and 0xff == 0x9d &&
-                this[payload + 4].toInt() and 0xff == 0x01 && this[payload + 5].toInt() and 0xff == 0x2a
+            WebPChunkKind.VP8 -> if (chunkSize >= 10 && payload[3].toInt() and 0xff == 0x9d &&
+                payload[4].toInt() and 0xff == 0x01 && payload[5].toInt() and 0xff == 0x2a
             ) {
-                width = ((this[payload + 6].toInt() and 0xff) or ((this[payload + 7].toInt() and 0x3f) shl 8))
-                height = ((this[payload + 8].toInt() and 0xff) or ((this[payload + 9].toInt() and 0x3f) shl 8))
+                width = (payload[6].toInt() and 0xff) or ((payload[7].toInt() and 0x3f) shl 8)
+                height = (payload[8].toInt() and 0xff) or ((payload[9].toInt() and 0x3f) shl 8)
             }
-            "ANIM" -> animated = true
-            "ALPH" -> alpha = true
+            WebPChunkKind.ANIM -> animated = true
+            WebPChunkKind.ALPH -> alpha = true
+            else -> {}
         }
-        at = payload + chunkSize.toInt() + (chunkSize.toInt() and 1)
+        at = payloadAt + chunkSize.toInt() + (chunkSize.toInt() and 1)
     }
-    return WebPInfo(width, height, alpha, animated, chunks)
+    return WebPInfo(width, height, alpha, animated, chunks.drain())
 }
+
+/** The ByteArray bridge. */
+fun ByteArray.webp(): WebPInfo? = toSeries().webp()
