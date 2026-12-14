@@ -19,9 +19,9 @@ import kotlin.time.Instant
 import kotlin.time.TimeSource
 
 /** A provider route admitted from operator-bound model metadata, never from the client payload. */
-class FreeRoute internal constructor(val provider: String, val model: String, val base: String, val facts: ModelFacts,
-                                     val standby: Boolean = false, val catalogEpoch: Long? = null,
-                                     val auth: LlmAuth = LlmAuth.REQUIRED) {
+class FreeRoute(val provider: String, val model: String, val base: String, val facts: ModelFacts,
+                val standby: Boolean = false, val catalogEpoch: Long? = null,
+                val auth: LlmAuth = LlmAuth.REQUIRED) {
     val id = "$provider/$model"
 }
 
@@ -34,6 +34,7 @@ class FreeProxy private constructor(
     providerSlots: Int,
     private val exclusions: Set<String> = emptySet(),
     private val preferences: List<String> = emptyList(),
+    private val grouping: FreeProxyProfile.Grouping = FreeProxyProfile.Grouping.BY_PROVIDER,
 ) {
     init {
         require(routes.isNotEmpty() && routes.distinctBy { it.id }.size == routes.size)
@@ -50,7 +51,7 @@ class FreeProxy private constructor(
         }
     }
     val modelMux: ModelMux get() = mux
-    private val profile = FreeProxyProfile(routes, providerSlots)
+    private val profile = FreeProxyProfile(routes, providerSlots, grouping)
     private val host = OpenAiModelHost(mux)
     private val listing = run {
         val advertised = routes.filterNot { it.standby }.ifEmpty { routes }
@@ -131,6 +132,7 @@ class FreeProxy private constructor(
         val remaining = fitting.filterNot { it.standby }.toMutableList()
         val spare = fitting.filter { it.standby }.toMutableList()
         val attemptedRoutes = mutableSetOf<String>() // track route IDs (provider/model), not just providers
+        val attemptsPerProvider = mutableMapOf<String, Int>().withDefault { 0 }
         val primaryBudget = TimeSource.Monotonic.markNow() + (attemptMs * MAX_ATTEMPTS).milliseconds
         var standby = false
         var spareAttempts = 0
@@ -164,7 +166,6 @@ class FreeProxy private constructor(
                 return trace(busy.copy(headers = (busy.headers.view + ("Retry-After" j "1")).toSeries()), tracked, attempts)
             }
             val route = dispatch.route
-            candidates.remove(route)
             if (standby) {
                 spareAttempts++
                 // Opportunistically scavenge missing model facts for hot spare
@@ -176,6 +177,14 @@ class FreeProxy private constructor(
                 }
             }
             attemptedRoutes += route.id
+            attemptsPerProvider[route.provider] = (attemptsPerProvider[route.provider] ?: 0) + 1
+            println("[PROVIDER LIMIT] provider=${route.provider} attempts=${attemptsPerProvider[route.provider]} max=$MAX_ATTEMPTS_PER_PROVIDER remaining=${remaining.size} spare=${spare.size}")
+            // Filter out providers that have exceeded their attempt limit
+            if (attemptsPerProvider[route.provider]!! >= MAX_ATTEMPTS_PER_PROVIDER) {
+                println("[PROVIDER LIMIT] Removing provider ${route.provider} from remaining and spare")
+                remaining.removeAll { it.provider == route.provider }
+                spare.removeAll { it.provider == route.provider }
+            }
             val timeout = minOf(attemptMs, (-budget.elapsedNow()).inWholeMilliseconds).coerceAtLeast(1)
             var status = 499
             val result = try {
@@ -214,7 +223,9 @@ class FreeProxy private constructor(
             }
             if (status == 200 && result != null)
                 return reply(result.getOrThrow(), stream, fields["stream_options"], tracked, attempts, route.provider)
-            if (status == 400 || status == 422)
+            // For NVIDIA, 400 often means model doesn't support chat completions; try next model
+            val isNvidia = route.provider == "nvidia"
+            if ((status == 400 || status == 422) && !isNvidia)
                 return trace(host.error(status, "invalid_request", "Upstream rejected the request"), tracked, attempts)
             // These siblings resolve the same provider credential. Don't spend the request's
             // remaining attempts repeating that rejected authentication while another slot is busy.
@@ -267,8 +278,9 @@ class FreeProxy private constructor(
         const val ID = "free-proxy"
         const val MIN_CONTEXT = 256_000
         const val KILO_FREE_BASE = "https://api.kilo.ai/api/gateway"
-        private const val MAX_ATTEMPTS = 3
-        private const val MAX_SPARE_ATTEMPTS = 2
+        private const val MAX_ATTEMPTS = 12
+        private const val MAX_SPARE_ATTEMPTS = 4
+        private const val MAX_ATTEMPTS_PER_PROVIDER = 3
         private val CHAT_FIELDS = _s["model", "messages", "tools", "tool_choice", "parallel_tool_calls", "temperature", "top_p", "stop", "response_format"]
         val catalogProviders = _s["openrouter", "nous", "opencode-zen", "kilocode", "nvidia"]
         private val NATIVE_RATE_FIELDS = _s["prompt", "completion", "input_cache_read", "input_cache_write",
@@ -322,8 +334,8 @@ class FreeProxy private constructor(
                         if (described) row else native
                     }
                     "nvidia" -> {
-                        // NVIDIA NIM models are currently free; verify zero pricing via native fields
-                        val native = nativeItem(provider, model, row) ?: return@mapNotNull null
+                        // NVIDIA NIM models: pricing/context may be null; assume free if null, use defaults
+                        val native = nvidiaItem(provider, model, row) ?: return@mapNotNull null
                         if (described) row else native
                     }
                     else -> row
@@ -371,8 +383,29 @@ class FreeProxy private constructor(
 
         private fun nativeFacts(provider: String, model: String, context: Int?, output: Int?): Map<String, Any> {
             val limit = _m["context" j context, "output" j output].filterValues { it != null }
-            val facts = jsonOf(_m["layer" j "provider", "limit" j limit, "pricing" j _m["billing" j "free"]])
+            val facts = jsonOf(_m["layer" j "provider", "limit" j limit, "pricing" j _m["billing" j "free", "tokens" j _m["input" j 0, "output" j 0]]])
             return listingItem(model, provider, facts)
+        }
+
+        private fun nvidiaItem(provider: String, model: String, row: Map<*, *>): Map<String, Any>? {
+            // NVIDIA NIM models: pricing/context may be null in /models response
+            // Treat null pricing as free (NIM free tier), use default context if not provided
+            val pricing = row["pricing"] as? Map<*, *>
+            val top = row["top_provider"] as? Map<*, *>
+            
+            // Check if explicitly free (pricing with zero values) or null (assumed free for NIM)
+            val isFree = if (pricing == null) true
+                else pricing.any { (_, value) -> value is String && NATIVE_ZERO.matches(value) }
+            
+            if (!isFree) return null
+            
+            // Use context from row or top_provider, default to 256k if not specified (MIN_CONTEXT)
+            val context = _l[positiveInt(row["context_length"]), positiveInt(top?.get("context_length"))].filterNotNull().minOrNull()
+                ?: 262144 // Default 256k for NIM models without explicit context
+            
+            val output = positiveInt(top?.get("max_completion_tokens")) ?: 4096
+            
+            return nativeFacts(provider, model, context, output)
         }
 
         private fun positiveInt(value: Any?): Int? = (value as? Number)?.toDouble()?.let {
@@ -395,8 +428,9 @@ class FreeProxy private constructor(
         }
 
         fun live(keyMux: KeyMux, routes: List<FreeRoute>, attemptMs: Long = 20_000, providerSlots: Int = 1,
-                 exclusions: Set<String> = emptySet(), preferences: List<String> = emptyList()): FreeProxy =
-            FreeProxy(keyMux, routes, attemptMs, simulated = false, providerSlots = providerSlots, exclusions = exclusions, preferences = preferences)
+                 exclusions: Set<String> = emptySet(), preferences: List<String> = emptyList(),
+                 grouping: FreeProxyProfile.Grouping = FreeProxyProfile.Grouping.BY_PROVIDER): FreeProxy =
+            FreeProxy(keyMux, routes, attemptMs, simulated = false, providerSlots = providerSlots, exclusions = exclusions, preferences = preferences, grouping = grouping)
 
         /** Fetch missing model facts from provider's /models endpoint for a standby route. */
         private suspend fun scavengeFacts(route: FreeRoute): FreeRoute {
@@ -423,7 +457,8 @@ class FreeProxy private constructor(
                 .map { FreeRoute(it.provider, it.model, it.base, it.facts, standby, it.catalogEpoch,
                     if (provider == "kilocode" && base == KILO_FREE_BASE) LlmAuth.NONE else LlmAuth.REQUIRED) }
 
-        fun fake(keyMux: KeyMux, attemptMs: Long = 250, providerSlots: Int = 1): FreeProxy {
+        fun fake(keyMux: KeyMux, attemptMs: Long = 250, providerSlots: Int = 1,
+                 grouping: FreeProxyProfile.Grouping = FreeProxyProfile.Grouping.BY_PROVIDER): FreeProxy {
             val facts = """{"layer":"provider","limit":{"context":65536,"output":16384},"pricing":{"billing":"free"}}"""
             val name = "free-proxy-${kotlin.random.Random.nextLong()}"
             val routes = _l["fake-quota", "fake-delay", "fake-ready"].flatMapIndexed { i, provider ->
@@ -440,7 +475,7 @@ class FreeProxy private constructor(
                 })
                 routes(provider, ModelScript.register(script), jsonOf(_m["data" j _l[listingItem("chat", provider, facts)]]))
             }
-            return FreeProxy(keyMux, routes, attemptMs, simulated = true, providerSlots = providerSlots)
+            return FreeProxy(keyMux, routes, attemptMs, simulated = true, providerSlots = providerSlots, grouping = grouping)
         }
     }
 }

@@ -50,18 +50,18 @@ data class JevaConfig(
         require(hostLimit == null || worker != null) { "Host memory limits require an isolated worker" }
     }
 
-    fun fields(): Map<String, Any?> = mapOf(
-        "python" to python, "model" to model, "source" to source, "device" to device,
-        "revision" to revision, "max_state_length" to maxStateLength,
-        "max_option_length" to maxOptionLength, "local_files_only" to true,
-        "timeout_ms" to timeoutMs,
-        "truncation" to "error",
-        "env" to env,
-        "runtime" to runtime.name.lowercase(),
-    ) + (worker?.let { mapOf("worker" to it) } ?: emptyMap()) +
-        (mlxMaxTokens?.let { mapOf("mlx_max_tokens" to it) } ?: emptyMap()) +
-        (mlxCheckpointLimitBytes?.let { mapOf("mlx_checkpoint_limit_bytes" to it) } ?: emptyMap()) +
-        (mlxMaxFootprintBytes?.let { mapOf("mlx_max_footprint_bytes" to it) } ?: emptyMap()) +
+    fun fields(): Map<String, Any?> = _m[
+        "python" j python, "model" j model, "source" j source, "device" j device,
+        "revision" j revision, "max_state_length" j maxStateLength,
+        "max_option_length" j maxOptionLength, "local_files_only" j true,
+        "timeout_ms" j timeoutMs,
+        "truncation" j "error",
+        "env" j env,
+        "runtime" j runtime.name.lowercase(),
+    ] + (worker?.let { _m["worker" j it] } ?: emptyMap()) +
+        (mlxMaxTokens?.let { _m["mlx_max_tokens" j it] } ?: emptyMap()) +
+        (mlxCheckpointLimitBytes?.let { _m["mlx_checkpoint_limit_bytes" j it] } ?: emptyMap()) +
+        (mlxMaxFootprintBytes?.let { _m["mlx_max_footprint_bytes" j it] } ?: emptyMap()) +
         (hostLimit?.let { _m["host_limit" j _m[
             "min_free_bytes" j it.minFreeBytes, "max_swap_bytes" j it.maxSwapBytes,
             "max_free_drop_bytes" j it.maxFreeDropBytes, "max_swap_increase_bytes" j it.maxSwapIncreaseBytes,
@@ -139,7 +139,7 @@ data class JevaConfig(
             }
             return JevaConfig(python = value("python") ?: "python3", model = value("model") ?: Jeva.MODEL,
                 source = value("source"), device = value("device") ?: "cpu", revision = value("revision"),
-                env = listOf("GRAAL_PYTHON_VM_ARGS", "PYTORCH_MPS_HIGH_WATERMARK_RATIO", "PYTORCH_MPS_LOW_WATERMARK_RATIO")
+                env = _l["GRAAL_PYTHON_VM_ARGS", "PYTORCH_MPS_HIGH_WATERMARK_RATIO", "PYTORCH_MPS_LOW_WATERMARK_RATIO"]
                     .mapNotNull { name -> environment(name)?.takeIf { it.isNotBlank() }?.let { name to it } }.toMap(),
                 runtime = value("runtime")?.let { JevaRuntime.valueOf(it.uppercase()) } ?: JevaRuntime.KOTLIN,
                 worker = value("worker"),

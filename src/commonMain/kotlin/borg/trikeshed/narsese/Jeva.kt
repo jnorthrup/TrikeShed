@@ -7,8 +7,8 @@ import kotlin.math.abs
 /** The immutable option order accompanies each request through Jeva's index-based predict API. */
 data class JevaQuestion(val type: String, val instructions: String, val labels: Series<String>,
                         val options: Series<String>, val nullLabel: String?) {
-    fun fields(): Map<String, Any?> = mapOf("decision_type" to type, "question" to instructions,
-        "options" to options.toList(), "allow_null" to (nullLabel != null), "positive_index" to 1)
+    fun fields(): Map<String, Any?> = _m["decision_type" j type, "question" j instructions,
+        "options" j options.toList(), "allow_null" j (nullLabel != null), "positive_index" j 1]
 }
 
 typealias JevaQuestions = Map<String, JevaQuestion>
@@ -59,10 +59,10 @@ object Jeva {
         }
     }
 
-    fun body(state: Any, questions: JevaQuestions): String = jsonOf(mapOf(
-        "op" to "infer", "state" to (state as? String ?: jsonOf(state)),
-        "questions" to questions.mapValues { it.value.fields() },
-    ))
+    fun body(state: Any, questions: JevaQuestions): String = jsonOf(_m[
+        "op" j "infer", "state" j (state as? String ?: jsonOf(state)),
+        "questions" j questions.mapValues { it.value.fields() },
+    ])
 
     fun probability(value: Any?, field: String): Double = requireNotNull((value as? Number)?.toDouble()
         ?.takeIf { it.isFinite() && it in 0.0..1.0 }) { "Invalid Jeva $field" }
@@ -85,7 +85,7 @@ object Jeva {
             if (question.type == "noul") {
                 val noul = probability(answer["noul"], "noul '$id'")
                 require(abs(noul - q[1]) <= 1e-5) { "Jeva noul differs from conditional probability '$id'" }
-                mapOf("noul" to noul)
+                _m["noul" j noul]
             } else {
                 val joint = LinkedHashMap<String, Double>()
                 for (i in 0 until question.labels.size) joint[question.labels[i]] = (1.0 - pNull) * q[i]
@@ -93,11 +93,11 @@ object Jeva {
                 val best = q.indices.maxBy { q[it] }
                 val choice = if (question.nullLabel != null && pNull >= joint.getValue(question.labels[best])) question.nullLabel
                     else question.labels[best]
-                mapOf("choice" to choice, "confidence" to joint.getValue(choice), "probabilities" to joint,
-                    "null_probability" to pNull,
-                    "conditional_probabilities" to (0 until question.labels.size).associate { question.labels[it] to q[it] })
+                _m["choice" j choice, "confidence" j joint.getValue(choice), "probabilities" j joint,
+                    "null_probability" j pNull,
+                    "conditional_probabilities" j (0 until question.labels.size).associate { question.labels[it] to q[it] }]
             }
         }
-        return mapOf("model" to model, "usage" to reply["usage"], "answers" to normalized)
+        return _m["model" j model, "usage" j reply["usage"], "answers" j normalized]
     }
 }

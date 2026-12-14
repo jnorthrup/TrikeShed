@@ -9,13 +9,15 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
-internal data class FreeRequest(val id: String, val inputBytes: Long, val outputTokens: Int)
-internal data class FreeAttempt(val route: FreeRoute, val status: Int, val elapsedMs: Long)
-internal data class FreeDispatch(val route: FreeRoute, val started: TimeSource.Monotonic.ValueTimeMark, val overlap: Int)
-internal data class FreeAdmission(val dispatch: FreeDispatch? = null, val waitVersion: Long? = null)
+data class FreeRequest(val id: String, val inputBytes: Long, val outputTokens: Int)
+data class FreeAttempt(val route: FreeRoute, val status: Int, val elapsedMs: Long)
+data class FreeDispatch(val route: FreeRoute, val started: TimeSource.Monotonic.ValueTimeMark, val overlap: Int)
+data class FreeAdmission(val dispatch: FreeDispatch? = null, val waitVersion: Long? = null)
 
 /** A process-local dispatch frame. A successful sample is evidence of load, not of a quota ceiling. */
-internal class FreeProxyProfile(routes: List<FreeRoute>, slots: Int) {
+class FreeProxyProfile(routes: List<FreeRoute>, slots: Int, grouping: Grouping = Grouping.BY_PROVIDER) {
+    enum class Grouping { BY_PROVIDER, BY_MODEL, BY_ROUTE }
+
     private class Frame(val slots: Int) {
         var inFlight = 0
         var peak = 0
@@ -46,7 +48,12 @@ internal class FreeProxyProfile(routes: List<FreeRoute>, slots: Int) {
     private val origin = TimeSource.Monotonic.markNow()
     private val gate = Mutex()
     private val version = MutableStateFlow(0L)
-    private val frames = routes.groupBy { it.provider }.mapValues { (_, rows) ->
+    private val keyFor: (FreeRoute) -> String = when (grouping) {
+        Grouping.BY_PROVIDER -> { route: FreeRoute -> route.provider }
+        Grouping.BY_MODEL -> { route: FreeRoute -> route.model }
+        Grouping.BY_ROUTE -> { route: FreeRoute -> route.id }
+    }
+    private val frames = routes.groupBy(keyFor).mapValues { (_, rows) ->
         Frame(rows.mapNotNull { concurrency(it) }.minOrNull()?.coerceAtMost(slots) ?: slots)
     }
     private val events = ArrayDeque<Map<String, Any?>>()
@@ -55,11 +62,11 @@ internal class FreeProxyProfile(routes: List<FreeRoute>, slots: Int) {
 
     suspend fun reserve(request: FreeRequest, candidates: List<FreeRoute>, used: Set<String>, previous: FreeAttempt?): FreeAdmission = gate.withLock {
         val available = candidates.filter { cooldown[it.id]?.hasPassedNow() != false }
-        val usable = available.filter { val frame = frames.getValue(it.provider); frame.inFlight < frame.slots }
+        val usable = available.filter { val frame = frames.getValue(keyFor(it)); frame.inFlight < frame.slots }
         // used tracks route IDs (provider/model); only filter by provider on 401 (handled in caller)
         val route = usable.firstOrNull { it.id !in used } ?: usable.firstOrNull()
         if (route == null) return@withLock if (available.isEmpty()) FreeAdmission() else FreeAdmission(waitVersion = version.value)
-        val frame = frames.getValue(route.provider)
+        val frame = frames.getValue(keyFor(route))
         frame.inFlight++
         frame.peak = maxOf(frame.peak, frame.inFlight)
         frame.started++
@@ -73,7 +80,7 @@ internal class FreeProxyProfile(routes: List<FreeRoute>, slots: Int) {
     suspend fun finish(request: FreeRequest, dispatch: FreeDispatch, status: Int): FreeAttempt = gate.withLock {
         val route = dispatch.route
         val elapsedMs = dispatch.started.elapsedNow().inWholeMilliseconds
-        val frame = frames.getValue(route.provider)
+        val frame = frames.getValue(keyFor(route))
         frame.inFlight--
         frame.outcomes[status] = (frame.outcomes[status] ?: 0L) + 1
         if (status == 429) frame.sample(origin.elapsedNow().inWholeSeconds, dispatch = false)

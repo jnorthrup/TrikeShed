@@ -29,7 +29,7 @@ data class KifActivationProof(
  * [truncated] means proofs may be incomplete even when [status] is SUPPORTED.
  * This is neither registered MLIR nor an invocation of mlnixRoundTrip/evaluation.
  */
-class KifActivationPlan private constructor(
+class KifActivationPlan(
     val queryId: ContentId,
     val frameId: ContentId,
     val revision: Long,
@@ -106,10 +106,10 @@ class KifActivationPlan private constructor(
                 result.semantics, result.status, result.truncated, result.steps, limits, sources, proofs)
         }
 
-        private fun identity(vararg fields: String): ContentId =
+        fun identity(vararg fields: String): ContentId =
             ContentId.of(buildString { fields(*fields) }.encodeToByteArray(throwOnInvalidSequence = true))
 
-        private fun StringBuilder.fields(vararg values: String) {
+        fun StringBuilder.fields(vararg values: String) {
             for (value in values) append(value.encodeToByteArray(throwOnInvalidSequence = true).size).append(':').append(value)
         }
     }
