@@ -459,14 +459,14 @@ D3M is the endorsed integration technique for distributed branch work.
 
  3. git add . 
 
- 4. git commit wip - plus relevant commit details is fine here
+ 4. git commit wip - plus relevant commit details 
 
- 5. git 3-way merge all unmerged branches in relation to origin master in ascending order by time; UNBIASED.  not 3 way merging with tip, you are sequentially merge the 3 oldest unmerged, in a loop,  UNBIASED means you do not keep existing, or keep new, you merge all, and retain all conflicts. 
+ 5. git 3-way merge all unmerged branches sharing origin master history in ascending order by time; UNBIASED.  not 3 way merging with tip, you are sequentially merging the 3 oldest unmerged, in a loop,  UNBIASED means you do not keep existing, or keep new, you merge all, and retain all conflicts. 
 
  6. do not delete, "hide", or "bury" remote or local branches after merge or push, irrespective of the merge outcome.
  
  7. at the end you identify the intent of each conflict or blocks of conflicts for the intent and the fix.
 
- 8. git push to origin master.  
+ 8. git push to origin master.
 
- 9. fix compilation and tests.  tests older than 30 days are no longer considered current tests.  better to delete them than fix them. follow up previous merge/commit with new passing master commit.
+ 9. fix compilation and tests.  tests older than 30 days are no longer considered current tests.  better to deletei or validate thier intent before trusting them; working additions are subject to test review not summary rollback. follow up previous merge/commit with new passing master commit.
