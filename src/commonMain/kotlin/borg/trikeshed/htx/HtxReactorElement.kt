@@ -10,6 +10,7 @@ import borg.trikeshed.reactor.TlsApplicationProtocol
 import borg.trikeshed.reactor.TlsCodecBackend
 import borg.trikeshed.reactor.TlsConfig
 import borg.trikeshed.userspace.nio.channels.spi.ChannelOperations
+import borg.trikeshed.userspace.nio.channels.spi.ReactorOperations
 import borg.trikeshed.userspace.nio.spi.NioSupervisor
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.CancellationException
@@ -38,7 +39,9 @@ class HtxDispatch(
 /**
  * The HTX reactor: exchanges admitted by a channel send and run side by side under one supervisor, each on an
  * [HtxWire] over the uring channel SPI, in HTTP/1.1, or in HTTP/2 when [tlsConfig] offers `h2` and the server's
- * TLS agrees to it; one HTTP/2 connection then carries every exchange to its origin. With [keepAlive] a connection whose response ended cleanly is kept for
+ * TLS agrees to it; one HTTP/2 connection then carries every exchange to its origin. An `htx3` target goes as HTTP/3
+ * framing on an SCTP association over UDP ([Http3Session]), one stream per exchange, which needs [reactorOperations]
+ * and datagram-capable [channelOperations]. With [keepAlive] a connection whose response ended cleanly is kept for
  * the next exchange to its origin, at most [idlePerOrigin] of them idle; without it every exchange sends
  * `Connection: close` and owns its connection. A [HtxBodySink] in the caller's context takes the body as it
  * arrives. Drain stops admission, joins the exchanges, then closes the idle connections.
@@ -53,6 +56,7 @@ class HtxReactorElement(
     val ownedSupervisor: NioSupervisor? = null,
     val keepAlive: Boolean = false,
     val idlePerOrigin: Int = 16,
+    val reactorOperations: ReactorOperations? = null,
 ) : HtxRouteService, Drain {
     override val key get() = HtxRouteService.Key
     val supervisor: CompletableJob = SupervisorJob(parentJob)
@@ -179,6 +183,7 @@ class HtxReactorElement(
         worker?.join()
         idle.withLock { idleWires.values.flatten().also { idleWires.clear() } }.forEach { it.close() }
         idle.withLock { sessions.values.flatten().also { sessions.clear() } }.forEach { it.drain() }
+        idle.withLock { h3Sessions.values.flatten().also { h3Sessions.clear() } }.forEach { it.drain() }
         supervisor.complete()
         supervisor.join()
         ownedSupervisor?.drain()
@@ -193,12 +198,16 @@ class HtxReactorElement(
     /** HTTP/2 connections by origin, shared by the exchanges to it; touched under [idle]. */
     val sessions = HashMap<String, ArrayList<Http2Session>>()
 
+    /** HTTP/3 sessions by origin, shared by the exchanges to it; touched under [idle]. */
+    val h3Sessions = HashMap<String, ArrayList<Http3Session>>()
+
     /**
      * One exchange on the protocol its connection speaks: a stream on an HTTP/2 connection already open to the
      * origin, else [exchangeHttp1], which hands a new connection whose TLS agreed on `h2` to [exchangeHttp2].
      */
     suspend fun exchangeWire(request: HtxRequest, sink: HtxBodySink?): HtxResponse {
         val idleMs = request.idleTimeoutMs ?: request.timeoutMs
+        if (request.target.transportProtocol == HtxTransportProtocol.HTX3) return exchangeHttp3(request, sink, idleMs)
         val (live, closed) = idle.withLock {
             val open = sessions[request.origin] ?: return@withLock null j emptyList()
             val (usable, done) = open.partition { it.usable }
@@ -213,6 +222,29 @@ class HtxReactorElement(
     suspend fun exchangeHttp2(wire: HtxWire, request: HtxRequest, sink: HtxBodySink?, idleMs: Long): HtxResponse {
         val session = Http2Session.open(wire, idleMs, supervisor)
         if (keepAlive && !requests.isClosedForSend) idle.withLock { sessions.getOrPut(request.origin) { ArrayList() } += session }
+        try {
+            return session.exchange(request, sink, idleMs)
+        } finally {
+            if (!keepAlive) session.drain()
+        }
+    }
+
+    /**
+     * [request] on an HTTP/3 session to its origin: one already open there, else a new one, kept for the origin's next
+     * exchanges when [keepAlive].
+     */
+    suspend fun exchangeHttp3(request: HtxRequest, sink: HtxBodySink?, idleMs: Long): HtxResponse {
+        val (live, closed) = idle.withLock {
+            val open = h3Sessions[request.origin] ?: return@withLock null j emptyList()
+            val (usable, done) = open.partition { it.usable }
+            open.retainAll(usable)
+            usable.firstOrNull() j done
+        }
+        closed.forEach { CoroutineScope(supervisor).launch { it.drain() } }
+        if (live != null) return live.exchange(request, sink, idleMs)
+        val reactor = checkNotNull(reactorOperations) { "HTX reactor has no ReactorOperations for htx3" }
+        val session = Http3Session.open(channelOperations, reactor, request.target.host, request.target.port, idleMs, supervisor)
+        if (keepAlive && !requests.isClosedForSend) idle.withLock { h3Sessions.getOrPut(request.origin) { ArrayList() } += session }
         try {
             return session.exchange(request, sink, idleMs)
         } finally {
@@ -323,5 +355,6 @@ suspend fun openHtxReactorElement(
         parentJob = parentJob ?: currentCoroutineContext()[Job],
         ownedSupervisor = activeSupervisor.takeIf { ownsSupervisor },
         keepAlive = keepAlive,
+        reactorOperations = activeSupervisor.service<ReactorOperations>(),
     ).also { it.open() }
 }

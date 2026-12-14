@@ -525,6 +525,7 @@ private fun resolveRedirectUrl(
     val scheme = when (target.transportProtocol) {
         HtxTransportProtocol.HTTP -> "http"
         HtxTransportProtocol.HTTPS -> "https"
+        HtxTransportProtocol.HTX3 -> "htx3"
     }
     val authority = if (target.port == target.transportProtocol.defaultPort()) {
         target.host
