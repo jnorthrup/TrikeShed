@@ -88,8 +88,12 @@ collection value with its literal operator, never with `listOf`, `arrayOf`/`intA
 | `_s[a, b, ...]` | `Set<T>` | `setOf(a, b, ...)` |
 | `_m[k j v, ...]` | `Map<K, V>` | `mapOf(k to v, ...)` |
 | `s_[a, b, ...]` | `Series<T>` | `listOf(a, b, ...).toSeries()` |
+| `s_[]` | the empty `Series<T>` (also `emptySeries()`, `0 j { _: Int -> ... }`) | `"".toSeries()`, `emptyList()`, `List(0) { }` |
 
-`s_` is the default: a literal that is only read is a Series (maxim of categorical idempotency below). Reach for
+Each row is binding, not a menu: a reviewer greps for the replaced forms and every hit is a defect, not
+a style note. `String` is the text boundary, not a resting type: the algebra's text is `Series<Char>`
+(`Chars`, walked by `CharSeries`), and a `String` appears only where stdlib demands a `CharSequence`
+(a literal, `Regex`, a `String` constructor) or as a token's recorded text. `s_` is the default: a literal that is only read is a Series (maxim of categorical idempotency below). Reach for
 `_l`, `_a`, `_s` or `_m` only where the consumer needs that type. Tests follow the same rule: expected values are
 literals or `α` projections, not Lists built to satisfy `assertEquals`.
 
@@ -133,6 +137,9 @@ demands `List` (kotlinx `JsonArray`, stdlib `joinToString`, etc.); otherwise the
 Idempotency check: `xs.toSeries().toList().toSeries() == xs.toSeries()`. If a
 refactor introduces a step that breaks this equality by materializing, that
 step is the debt.
+
+An empty value is the algebra's identity, never a converted empty collection:
+`s_[]`, not `"".toSeries()`, `emptyList()` or `List(0) { }`.
 
 ## Cursor algebra
 
@@ -390,6 +397,19 @@ completion. This file is the implementation contract.
 - lead with zero-cost taxonomical abstractions favoring value classes and type-aliases  
 - do not invent paradigm -- first-time nouns/verbs are typeo's when no intro is specific
 - conversational verbs /nouns/adjectives have no place in code naming
+
+## Algebra conformance
+- Every collection is written with its literal operator and stays a `Series` until a stdlib consumer
+  demands otherwise; `s_` is the default, `α` the projection, and the empty value is `s_[]`.
+- Coerce span/range-based projections when the cost is the same as a loop: iterate an element view
+  or a range `Series` (`xs.view`) instead of indexing a `for (k in 0 until n)`, and keep the loop
+  where the index is state (a variable stride, a write cursor advancing out of step with the input).
+  This does not license making a loop slower: `forEach` costs a lambda an element, so never wrap a
+  plain `IntRange` as `range j ::get` (or `toSeries()`) just to `fold` a scalar - the plain `for` over
+  the range is the span already, and a shift loop stays a shift loop.
+- A byte or char format is a Key over `Series<Byte>`/`Series<Char>`: walk with the cursor, index with
+  `at`/`slice`, keep every record field a slice of the input, return `Series`, and drain into reserved
+  room - never `ByteArray`/`String` indexing, a `StringBuilder`, or a `List` per field.
 
 ## Lifecycle — the Job and the Channel are the lifecycle
 - An element is `CoroutineContext.Element` with `companion object Key : CoroutineContext.Key<T>`; the Key is the factory and returns only an opened element. `AsyncContextKey` and `AsyncContextElement` are retired: never extend, import, recreate or rename them.
