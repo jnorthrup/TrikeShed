@@ -20,6 +20,14 @@ rec {
   fst = j: j.fst;
   snd = j: j.snd;
 
+  # Either, the other sum: one of two things, read by the matching function.
+  left = x: {tag = "left"; value = x;};
+  right = x: {tag = "right"; value = x;};
+  eitherLeft = e: e.tag == "left";
+  eitherRight = e: e.tag == "right";
+  either = onLeft: onRight: e: if e.tag == "left" then onLeft e.value else onRight e.value;
+  eitherFold = either;
+
   size = s: s.size;
   at = s: i: s.at i;
 
@@ -91,7 +99,8 @@ rec {
   # (include/Nix/Confix.h): { [ ( ... } ] ), a string, an indented string, a ${...}
   # interpolation and a let ... in each open a band. Comments are skipped, a \ escapes inside
   # a string, and ''${ ''' ''\ are literal inside an indented string. Each band is a Join of
-  # its open and close index, ordered by open; an unmatched close lowers depth below zero.
+  # its open and close index, ordered by open; balanced is false when a band never closed or a
+  # closer matched nothing, which is when Confix's own scan fails.
   # A let is found as a whole word in code, so a set attribute named let would hide one in;
   # that is the degree of faithfulness this model has.
   # The text is walked by builtins.foldl' over its indices, not by Nix recursion, so its length
@@ -165,7 +174,10 @@ rec {
       }
       else if c == "}" || c == "]" || c == ")" then
         (if state.stack == []
-         then state // {depth = state.depth - 1;}
+         then state // {
+           depth = state.depth - 1;
+           unmatched = state.unmatched + 1;
+         }
          else let top = builtins.head state.stack; in
            if top.kind == "bracket"
            then (closeBand state i) // {depth = state.depth - 1;}
@@ -179,12 +191,14 @@ rec {
       skip = 0;
       lets = [];
       depth = 0;
+      unmatched = 0;
       stack = [];
       bands = [];
     };
     final = builtins.foldl' step initial (builtins.genList (i: i) n);
   in {
     inherit (final) depth;
+    balanced = final.stack == [] && final.unmatched == 0 && final.lets == [];
     bands = series (builtins.sort (a: b: a.fst < b.fst) final.bands);
   };
 }

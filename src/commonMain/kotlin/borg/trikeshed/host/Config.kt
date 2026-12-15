@@ -18,8 +18,45 @@ data class ConfigRoot(
 class ConfigRoots(val roots: List<ConfigRoot>) {
     fun settings(): Settings = Settings(roots)
 
+    /**
+     * The roots' settings, each trusted root's `config.json` read through [read] - a binding's
+     * file access - and flattened by [JsonSettings]. An untrusted root is never read; a root
+     * with no file contributes nothing; malformed JSON is an [IllegalArgumentException].
+     */
+    fun load(read: (String) -> String?): Settings = Settings(
+        roots.map { root ->
+            root.copy(
+                values = if (root.trusted) read(root.locator)?.let(JsonSettings::parse) ?: emptyMap() else emptyMap(),
+            )
+        },
+    )
+
     /** The root settings are saved to: the closest trusted one. */
     fun closest(): ConfigRoot? = roots.firstOrNull { it.trusted }
+}
+
+/**
+ * The roots that apply to [cwd], closest first, as a0lite orders them: for the folder and every
+ * parent up to `/`, the user's own root ([home]`.a0lite/config/<folder>/.a0lite`), then the
+ * folder's own `.a0lite` when [trusted] says the user trusts it; the installation's config is
+ * last. Every user root is trusted; a folder root is trusted because it was listed.
+ */
+fun configRoots(
+    cwd: String,
+    home: String,
+    trusted: (String) -> Boolean = { false },
+    installation: String = "$home/.a0lite/app",
+): ConfigRoots {
+    val roots = mutableListOf<ConfigRoot>()
+    var dir = normalize("/", cwd)
+    while (true) {
+        roots += ConfigRoot(home + "/.a0lite/config" + (if (dir == "/") "" else dir) + "/.a0lite")
+        if (trusted(dir)) roots += ConfigRoot("$dir/.a0lite")
+        if (dir == "/") break
+        dir = dir.substringBeforeLast('/').ifEmpty { "/" }
+    }
+    roots += ConfigRoot(installation)
+    return ConfigRoots(roots)
 }
 
 /**

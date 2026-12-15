@@ -55,7 +55,17 @@ assert p.toList indented.bands == [(p.join 0 7)];
 assert p.toList letBand.bands == [(p.join 0 11)];
 assert p.fst (p.join 1 2) == 1;
 assert p.snd (p.join 1 2) == 2;
+# either reads one side of a sum
+assert p.either (x: x + 1) (x: x * 2) (p.left 3) == 4;
+assert p.either (x: x + 1) (x: x * 2) (p.right 3) == 6;
+assert p.eitherLeft (p.left 1) && !(p.eitherRight (p.left 1));
+assert p.eitherRight (p.right 1);
 # a close with no open goes negative, as the scanner reports it
 assert nested.depth == -1;
 assert p.toList nested.bands == [ ];
+# balanced says what Confix's scan says: a closer with no opener or a band left open is not
+assert !nested.balanced;
+assert !(p.scan "let x = 1;").balanced;
+assert (p.scan "{ \"a\" }").balanced;
+assert (p.scan "").balanced;
 "preload: ok"
