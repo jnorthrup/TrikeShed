@@ -69,7 +69,7 @@ class ShellIrTest {
             %1 = shell.lit "hi" : !shell.word
             %2 = shell.run %0, %1 : !shell.plan
             %3 = shell.lit "f" : !shell.word
-            %4 = shell.redirect %2 1 "out" %3 : !shell.plan
+            %4 = shell.redirect %2 1 out %3 : !shell.plan
             shell.print %4
 
             """.trimIndent(),

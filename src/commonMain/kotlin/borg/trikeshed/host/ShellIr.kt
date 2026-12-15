@@ -33,8 +33,9 @@ class ShellModule {
         ops += "%$v = shell.$op %$left, %$right : !shell.plan"
     }
 
+    /** [kind] is the dialect's keyword (out, append, err, err_append, in, heredoc, err_to_out). */
     fun redirect(plan: Int, fd: Int, kind: String, target: Int? = null): Int = fresh().also { v ->
-        ops += "%$v = shell.redirect %$plan $fd ${literal(kind)}" + (target?.let { " %$it" } ?: "") + " : !shell.plan"
+        ops += "%$v = shell.redirect %$plan $fd $kind" + (target?.let { " %$it" } ?: "") + " : !shell.plan"
     }
 
     fun print(plan: Int) {
