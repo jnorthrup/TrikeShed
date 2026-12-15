@@ -350,6 +350,96 @@ class ShellSession(
                     err = err,
                 )
             }
+            "sort" -> {
+                val reverse = args.contains("-r")
+                val numeric = args.contains("-n")
+                val unique = args.contains("-u")
+                val rest = args.filterNot { it.startsWith("-") && it.length > 1 }
+                val (ins, err) = inputs(rest, stdin, name)
+                val cmp = if (numeric) compareBy<String> { it.trim().toLongOrNull() ?: Long.MIN_VALUE } else naturalOrder()
+                var all = ins.flatMap { (_, t) -> lines(t) }.sortedWith(if (reverse) cmp.reversed() else cmp)
+                if (unique) all = all.distinct()
+                ShellOutcome.Done(if (err.isEmpty()) 0 else 1, all.joinToString("") { it + "\n" }, err)
+            }
+            "uniq" -> {
+                val counted = args.contains("-c")
+                val onlyDups = args.contains("-d")
+                val rest = args.filterNot { it.startsWith("-") && it.length > 1 }
+                val (ins, err) = inputs(rest, stdin, name)
+                val text = StringBuilder()
+                for ((_, t) in ins) {
+                    val ls = lines(t)
+                    var k = 0
+                    while (k < ls.size) {
+                        var n = 1
+                        while (k + n < ls.size && ls[k + n] == ls[k]) n++
+                        if (!onlyDups || n > 1) {
+                            if (counted) text.append(n.toString().padStart(7)).append(' ')
+                            text.append(ls[k]).append('\n')
+                        }
+                        k += n
+                    }
+                }
+                ShellOutcome.Done(if (err.isEmpty()) 0 else 1, text.toString(), err)
+            }
+            "tr" -> {
+                val delete = args.contains("-d")
+                val sets = args.filterNot { it == "-d" }
+                val from = sets.firstOrNull()?.let(::expandSet)
+                val to = if (delete) "" else sets.getOrNull(1)?.let(::expandSet)
+                when {
+                    from == null || (!delete && to.isNullOrEmpty()) ->
+                        ShellOutcome.Done(1, err = "tr: needs ${if (delete) "a set" else "two sets"}\n")
+                    delete -> ShellOutcome.Done(0, (stdin ?: "").filterNot { it in from })
+                    else -> ShellOutcome.Done(
+                        0,
+                        (stdin ?: "").map { c ->
+                            val i = from.indexOf(c)
+                            if (i >= 0) to!!.getOrElse(i) { to.last() } else c
+                        }.joinToString(""),
+                    )
+                }
+            }
+            "cut" -> {
+                var delim = "\t"
+                var fields: String? = null
+                var chars: String? = null
+                val rest = mutableListOf<String>()
+                var i = 0
+                while (i < args.size) {
+                    val a = args[i]
+                    when {
+                        a == "-d" -> delim = args.getOrNull(++i) ?: ""
+                        a.startsWith("-d") && a.length > 2 -> delim = a.substring(2)
+                        a == "-f" -> fields = args.getOrNull(++i)
+                        a.startsWith("-f") && a.length > 2 -> fields = a.substring(2)
+                        a == "-c" -> chars = args.getOrNull(++i)
+                        a.startsWith("-c") && a.length > 2 -> chars = a.substring(2)
+                        else -> rest += a
+                    }
+                    i++
+                }
+                if (fields == null && chars == null) return ShellOutcome.Done(2, err = "cut: needs -f or -c\n")
+                val keep = parseList(fields ?: chars!!)
+                val (ins, err) = inputs(rest, stdin, name)
+                val text = StringBuilder()
+                for ((_, t) in ins) for (l in lines(t)) {
+                    text.append(
+                        if (chars != null) l.filterIndexed { k, _ -> (k + 1) in keep }
+                        else l.split(delim).filterIndexed { k, _ -> (k + 1) in keep }.joinToString(delim),
+                    ).append('\n')
+                }
+                ShellOutcome.Done(if (err.isEmpty()) 0 else 1, text.toString(), err)
+            }
+            "tee" -> {
+                val append = args.contains("-a")
+                val text = stdin ?: ""
+                for (f in args.filterNot { it == "-a" }) {
+                    val path = normalize(cwd, f)
+                    files[path] = if (append) (files[path] ?: "") + text else text
+                }
+                ShellOutcome.Done(0, text)
+            }
             "export" -> {
                 for (a in args) {
                     val eq = a.indexOf('=')
@@ -381,10 +471,41 @@ sealed class ShellOutcome {
     data class Refused(val refusal: ShellRefusal) : ShellOutcome()
 }
 
-private val BUILTINS = setOf("cd", "pwd", "echo", "cat", "true", "false", ":", "export", "unset", "exit", "printf", "test", "[", "head", "tail", "wc", "grep")
+private val BUILTINS = setOf("cd", "pwd", "echo", "cat", "true", "false", ":", "export", "unset", "exit", "printf", "test", "[", "head", "tail", "wc", "grep", "sort", "uniq", "tr", "cut", "tee")
 
 private fun identifier(name: String): Boolean =
     name.isNotEmpty() && (name[0].isLetter() || name[0] == '_') && name.all { it.isLetterOrDigit() || it == '_' }
+
+/** A tr set with its ranges expanded: "a-z" is the 26 letters. */
+private fun expandSet(set: String): String {
+    val out = StringBuilder()
+    var i = 0
+    while (i < set.length) {
+        if (i + 2 < set.length && set[i + 1] == '-') {
+            for (c in set[i]..set[i + 2]) out.append(c)
+            i += 3
+        } else {
+            out.append(set[i++])
+        }
+    }
+    return out.toString()
+}
+
+/** A cut list ("1,3-5") as the 1-based positions it keeps; an open range stops at a sane bound. */
+private fun parseList(spec: String): Set<Int> {
+    val out = mutableSetOf<Int>()
+    for (part in spec.split(',')) {
+        val dash = part.indexOf('-')
+        if (dash < 0) {
+            part.trim().toIntOrNull()?.let { out += it }
+        } else {
+            val from = part.substring(0, dash).trim().toIntOrNull() ?: 1
+            val to = part.substring(dash + 1).trim().toIntOrNull() ?: Int.MAX_VALUE
+            for (k in from..minOf(to, from + 100_000)) out += k
+        }
+    }
+    return out
+}
 
 /**
  * [target] read from [base], as a virtual path: `.` and `..` and empty segments settled, no

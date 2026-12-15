@@ -9,6 +9,53 @@ package borg.trikeshed.host
 object JsonSettings {
     fun parse(text: String): Map<String, String> = Reader(text).document()
 
+    /**
+     * The inverse of [parse]: dotted keys become nested objects again, and a value that the
+     * reader gives back unchanged is written as JSON (a number, true, an array), anything else
+     * as a quoted string. A key that is both a value and a prefix keeps the object.
+     */
+    fun write(values: Map<String, String>): String {
+        val root = linkedMapOf<String, Any>()
+        for ((key, value) in values) {
+            val parts = key.split('.')
+            var node: MutableMap<String, Any> = root
+            for (part in parts.dropLast(1)) {
+                @Suppress("UNCHECKED_CAST")
+                node = (node[part] as? MutableMap<String, Any>)
+                    ?: linkedMapOf<String, Any>().also { node[part] = it }
+            }
+            node[parts.last()] = value
+        }
+        return render(root)
+    }
+
+    private fun render(node: Map<String, Any>): String =
+        node.entries.joinToString(", ", "{", "}") { (k, v) ->
+            @Suppress("UNCHECKED_CAST")
+            quote(k) + ": " + if (v is Map<*, *>) render(v as Map<String, Any>) else rawOrQuoted(v.toString())
+        }
+
+    /** [s] as JSON when the reader gives it back unchanged, quoted otherwise. */
+    private fun rawOrQuoted(s: String): String =
+        if (runCatching { parse("{\"k\": $s}")["k"] == s }.getOrDefault(false)) s else quote(s)
+
+    private fun quote(s: String): String = buildString {
+        append('"')
+        for (c in s) {
+            when (c) {
+                '"' -> append("\\\"")
+                '\\' -> append("\\\\")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                '\b' -> append("\\b")
+                '\u000C' -> append("\\f")
+                else -> if (c < ' ') append("\\u").append(c.code.toString(16).padStart(4, '0')) else append(c)
+            }
+        }
+        append('"')
+    }
+
     private class Reader(val text: String) {
         var i = 0
         val out = LinkedHashMap<String, String>()
