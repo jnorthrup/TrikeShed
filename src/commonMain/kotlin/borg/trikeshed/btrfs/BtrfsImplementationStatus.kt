@@ -198,13 +198,13 @@ object BtrfsImplementationStatus {
             BtrfsCapability.MOUNTED_VOLUME_GROWTH,
             BtrfsSupportStatus.IMPLEMENTED,
             BtrfsOracleKind.LOCAL_INVARIANT,
-            "The mounted filesystem retains its identity while migrating into larger fresh file members. Queued operations settle across publication; shrink and aliased destinations are refused. BtrfsRaidRebalanceTest and BtrfsToolTest exercise reopening after addition.",
+            "The mounted filesystem retains its identity while migrating into larger fresh file members (BtrfsRaidRebalance.migrate/relocate: copy into fresh unaliased members, same block size, capacity >= previous, atomic manifest publication, old image drained; a failed publication poisons the view). Queued operations settle across publication; shrink and aliased destinations are refused. Reviewed from source: the migration needs FileOperations and uring fixtures this tree does not have, so no test runs it here.",
         ),
         BtrfsCapabilityStatus(
             BtrfsCapability.USERSPACE_REBALANCE,
             BtrfsSupportStatus.IMPLEMENTED,
             BtrfsOracleKind.LOCAL_INVARIANT,
-            "BtrfsRaidRebalance copies or rewrites into a fresh supported userspace RAID/SPAN geometry, syncs and atomically publishes its manifest. This is backing relocation, not native Btrfs block-group conversion. Failed and ambiguous publication tests preserve recovery behavior.",
+            "BtrfsRaidRebalance copies or rewrites into a fresh supported userspace RAID/SPAN geometry, syncs and atomically publishes its manifest. This is backing relocation, not native Btrfs block-group conversion. Failed and ambiguous publication paths are handled by poisoning the view; reviewed from source, as no harness runs them here.",
         ),
         BtrfsCapabilityStatus(
             BtrfsCapability.METADATA_COMPRESSION,
