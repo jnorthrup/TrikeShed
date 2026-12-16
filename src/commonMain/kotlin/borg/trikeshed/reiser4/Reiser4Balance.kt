@@ -1,12 +1,13 @@
 package borg.trikeshed.reiser4
 
 import borg.trikeshed.lib.*
+import borg.trikeshed.media.u64le
 
 /*
- * Balancing, the first round: the split, and the drop of a node a remove emptied. carry.c's make_space tries the left neighbour, then the
+ * Balancing: the split, and the two ways a remove shrinks the tree. carry.c's make_space tries the left neighbour, then the
  * right, then a fresh node on the right of the full one; only that last step is here. Its carry_shift_data(RIGHT_SIDE) moves into the fresh
- * node everything on the right of the insertion point - whole items, node40.c estimate_shift, and all of them fit, they fitted in the node they
- * left. So the point where a node splits is the insertion point, not a byte midpoint; the bytes decide only where the new item itself goes:
+ * node everything on the right of the insertion point - whole items, node40.c estimate_shift, and all of them fit, they fitted in the node
+ * they left. So the point where a node splits is the insertion point, not a byte midpoint; the bytes decide only where the new item itself goes:
  *
  *   the point is after the last item     the item is the fresh node's first (gointo: coord_is_after_rightmost)
  *   else the left part has room for it   the item stays, the right part is the fresh node
@@ -17,12 +18,24 @@ import borg.trikeshed.lib.*
  * gets a new root over it at height + 1 (tree_mod.c reiser4_add_tree_root), its first pointer keyed by the minimum key (znode_set_ld_key
  * with reiser4_min_key) - the old root's own delimiting key. Fresh blocks are the bitmap's first fit ([allocate]).
  *
- * Every write goes through an image [within] a transaction, so the tree edit is the transaction's dirty set and [commit] writes it.
+ * A remove has no lower bound in the C: cut_node40 and kill_node40 post prepare_removal_node40 - COP_DELETE on the parent - only when
+ * node_is_empty (no item), and otherwise only the first key's change (COP_UPDATE). So a node leaves the tree when it holds nothing
+ * ([carryDelete]); a thin one stays until flush, where squeeze_right_non_twig calls shift_everything_left to move all of a right node into its
+ * left neighbour and, when it all fits, removes the right node by the same COP_DELETE ([shiftEverythingLeft]). The C moves as many whole items
+ * as fit (a borrow when not all do); here the move is all or nothing, and it is done at the remove instead of at flush, so no node holds its
+ * thin leftovers once the left neighbour could hold them.
  *
- * Not here: shifting to the neighbours before splitting, the parent's delimiting key when an insert becomes a node's first item (a lookup
- * below the first pointer's key takes the leftmost child, as before), a pointer's key rising when its child's first item is removed, merging
- * a thin node into its neighbour, and shrinking the tree (reiser4_kill_root).
+ * Every write goes through an image [within] a transaction, so the tree edit is the transaction's dirty set and [commit] writes it. A block the
+ * tree lets go is free in the transaction's bitmap at once, and the next [allocate] can take it (the C holds a block it freed in the delete set,
+ * apply_dset, until the commit; the write-ahead log makes the early reuse safe here).
+ *
+ * Not here: shifting to the neighbours before splitting, borrowing, the parent's delimiting key when an insert becomes a node's first item
+ * (a lookup below the first pointer's key takes the leftmost child, as before), a pointer's key rising when its child's first item is removed,
+ * a merge across a parent (the left neighbour is the previous pointer of the same parent), and the thin parents a drop leaves.
  */
+
+/** forward.h TWIG_LEVEL, which is reiser4.h REISER4_MIN_TREE_HEIGHT: a root at or below it is never killed and keeps its last pointer (carry_delete). */
+const val TWIG_LEVEL = 2
 
 /** A node pointer item's body: the child's block as a d64 (plugin/item/internal.h). */
 fun nodePointerBody(block: Long): Series<Byte> = ByteArray(8).also { it.putU64le(0, block) }.toSeries()
@@ -126,26 +139,66 @@ suspend fun Reiser4Image.insertAt(tx: Reiser4Transaction, level: Int, key: Reise
 }
 
 /**
- * The item at [key] removed, on the image [within] [tx]. A leaf the remove empties is dropped when its parent holds another pointer: the
- * parent's pointer to it is removed and its block is free again - the parent keeps a pointer, so it never empties and nothing cascades. A leaf
- * that is the root, or its parent's only child, stays as an empty node, and the tree still walks (the C would remove the pointer and
- * shrink the tree, reiser4_kill_root; that is the shrink this round does not do).
+ * The node at the end of [path] holds no item and leaves the tree (carry_delete, tree_mod.c reiser4_kill_tree_root). A parent that would hold
+ * nothing after it leaves with it, and so on up, so the pointer is removed from the first ancestor that keeps another item; every block that
+ * left is free again. A root that is above [TWIG_LEVEL] and holds one pointer after that is killed: its child is the root, the height one less,
+ * and the old root's block is free too. Answers false, and writes nothing, when the node stays: it is the root, or the last node pointer of the
+ * ancestor it would leave (carry_delete keeps the last pointer of a root at the twig level; a twig with extents beside it keeps it too, for
+ * the walk, which needs a pointer at every level).
+ */
+suspend fun Reiser4Image.carryDelete(path: List<Reiser4Step>): Boolean {
+    var top = path.size - 1
+    while (top >= 2 && node(path[top - 1].block, path[top - 1].level).itemCount == 1) top--
+    if (top == 0) return false
+    val above = path[top - 1]
+    val parent = node(above.block, above.level)
+    if (parent.items.view.count { it.pluginId == NODE_POINTER_ID } == 1) return false
+    val rest = parent.remove(above.item)
+    for (k in top until path.size) deallocate(path[k].block)
+    if (top == 1 && above.level > TWIG_LEVEL && rest.itemCount == 1) {
+        editFormat {
+            putU64le(16, rest.items[0].body.u64le(0))
+            putU16le(68, above.level - 1)
+        }
+        deallocate(above.block)
+    } else {
+        writeNode(above.block, rest)
+    }
+    return true
+}
+
+/**
+ * [right], the node at the end of [path] after a remove left it items, moved whole into its left neighbour - the previous pointer of the same
+ * parent - when all of them fit its free space (flush.c shift_everything_left): the neighbour holds them after its own, the parent's pointer to
+ * [right] is removed and its block is free again. The neighbour's key range grows, and its own pointer's key stays. Answers false, and writes
+ * nothing, when there is no such neighbour or the items do not fit.
+ */
+suspend fun Reiser4Image.shiftEverythingLeft(path: List<Reiser4Step>, right: Reiser4Node): Boolean {
+    if (path.size < 2) return false
+    val above = path[path.size - 2]
+    val parent = node(above.block, above.level)
+    val at = above.item - 1
+    if (at < 0 || parent.pluginIdAt(at) != NODE_POINTER_ID) return false
+    val place = parent.items[at].body.u64le(0)
+    val left = node(place, right.level)
+    val moved = right.items
+    if (moved.view.sumOf { it.body.size + ih40Bytes(keyBytes) } > left.freeSpace) return false
+    writeNode(place, left.withItems(left.items + moved))
+    writeNode(above.block, parent.remove(above.item))
+    deallocate(path.last().block)
+    return true
+}
+
+/**
+ * The item at [key] removed, on the image [within] [tx]. A leaf the remove empties leaves the tree ([carryDelete]); one it leaves items is
+ * moved into its left neighbour when they all fit ([shiftEverythingLeft]); otherwise it is written as it is.
  */
 suspend fun Reiser4Image.remove(tx: Reiser4Transaction, key: Reiser4Key): Reiser4Transaction {
     val view = within(tx)
     val walk = view.lookup(key)
     require(walk.found) { "the key $key is not in the tree" }
     val leaf = walk.leaf.remove(walk.position)
-    val own = walk.path.last()
-    val above = if (walk.path.size > 1) walk.path[walk.path.size - 2] else null
-    if (leaf.itemCount == 0 && above != null) {
-        val parent = view.node(above.block, above.level)
-        if (parent.items.view.count { it.pluginId == NODE_POINTER_ID } >= 2) {
-            view.writeNode(above.block, parent.remove(above.item))
-            view.deallocate(own.block)
-            return tx
-        }
-    }
-    view.writeNode(own.block, leaf)
+    val done = if (leaf.itemCount == 0) view.carryDelete(walk.path) else view.shiftEverythingLeft(walk.path, leaf)
+    if (!done) view.writeNode(walk.path.last().block, leaf)
     return tx
 }

@@ -415,4 +415,105 @@ class Reiser4RealImageTest {
             copy.delete()
         }
     }
+
+    /**
+     * M10 on a COPY of the real file: both items of the leaf (block 24, the stat-data and the directory) are removed through one transaction. The leaf is
+     * the only child of the level-2 root, so carry_delete keeps the pointer and the leaf stays as an empty node. Committed, reopened with replay: the walk
+     * reaches nothing, the tree is as high as it was, the bitmap is the original's block for block, and the original file's sha256 is unchanged.
+     */
+    @Test
+    fun theItemsOfTheRootLeafRemovedOnACopyOfTheRealFileLeaveAnEmptyWalkAfterReopeningAndTheOriginalIsUntouched() {
+        assumeTrue(path.isFile, "the real reiser4 image is absent: $path")
+        val original = sha256(path)
+        val copy = File.createTempFile("test.reiser4-m10-", ".img", path.parentFile)
+        try {
+            path.copyTo(copy, overwrite = true)
+            val was = onFile(copy, readOnly = true) { image -> image.items(null).toList().map { it.key } }
+            assertEquals(2, was.size)
+            onFile(copy, readOnly = false) { image ->
+                val tx = image.transaction()
+                for (k in was) image.remove(tx, k)
+                println("emptied copy: dirty blocks ${tx.dirty.view.toList()}, root ${image.within(tx).root().items.view.map { it.body.u64le(0) }}")
+                image.commit(tx)
+            }
+            onFile(copy, readOnly = true) { image ->
+                val reopened = Reiser4Image.open(image.volume, replay = true)
+                println("emptied copy reopened: flushes ${reopened.format.flushes}, height ${reopened.format.treeHeight}, free_blocks ${reopened.format.freeBlocks}, leaf items ${reopened.node(24, 1).itemCount}")
+                assertEquals(1L, reopened.format.flushes)
+                assertTrue(reopened.journal().empty)
+                assertEquals(0, reopened.items(null).toList().size)
+                for (k in was) assertTrue(!reopened.lookup(k).found, "$k")
+                assertEquals(2, reopened.format.treeHeight)
+                assertEquals(_l[24L], reopened.root().items.view.map { it.body.u64le(0) })
+                assertEquals(0, reopened.node(24, 1).itemCount)
+                assertEquals(8167L, reopened.format.freeBlocks)
+                assertEquals(reopened.format.freeBlocks, reopened.bitmap().freeBlocks)
+            }
+            println("original sha256 before $original, after ${sha256(path)}; emptied copy sha256 ${sha256(copy)}")
+            assertEquals(original, sha256(path))
+            assertTrue(sha256(copy) != original)
+        } finally {
+            copy.delete()
+        }
+    }
+
+    /**
+     * The grown copy of M9 (177 items of 1500 bytes: height 3, root block 114 over the level-2 node 23 and a fresh level-2 node) committed, then every
+     * added item removed in a second transaction and committed again. Leaves empty and are dropped, thin ones move left, the fresh level-2 node empties
+     * and goes, and the root left with one pointer above the twig level is killed: the tree is height 2 and block 23 is the root again. Every block the
+     * growth allocated is free, so the bitmap block is the original's byte for byte, and the walk is the two original keys.
+     */
+    @Test
+    fun aGrownCopyOfTheRealFileShrinksBackWhenEveryAddedItemIsRemovedAndTheBitmapIsTheOriginalsAgain() {
+        assumeTrue(path.isFile, "the real reiser4 image is absent: $path")
+        val original = sha256(path)
+        val copy = File.createTempFile("test.reiser4-m10-", ".img", path.parentFile)
+        try {
+            path.copyTo(copy, overwrite = true)
+            val was = onFile(copy, readOnly = true) { image -> image.items(null).toList().map { it.key } }
+            val bitmapWas = onFile(copy, readOnly = true) { image -> image.block(18).toArray() }
+            val added = mutableListOf<Reiser4Key>()
+            onFile(copy, readOnly = false) { image ->
+                val tx = image.transaction()
+                while (image.within(tx).format.treeHeight < 3) {
+                    val k = key(0x1000L + added.size, Reiser4ItemType.BODY, 1)
+                    image.insert(tx, k, 6, ByteArray(1500) { (added.size + it).toByte() }.toSeries())
+                    added.add(k)
+                    check(added.size < 400) { "the tree did not grow in 400 inserts" }
+                }
+                image.commit(tx)
+            }
+            onFile(copy, readOnly = true) { image ->
+                val grown = Reiser4Image.open(image.volume, replay = true)
+                assertEquals(3, grown.format.treeHeight)
+                assertEquals(8077L, grown.format.freeBlocks)
+            }
+            onFile(copy, readOnly = false) { image ->
+                val reopened = Reiser4Image.open(image.volume, replay = true)
+                val tx = reopened.transaction()
+                added.forEach { reopened.remove(tx, it) }
+                val view = reopened.within(tx)
+                println("shrunk copy: ${added.size} removes, dirty blocks ${tx.dirty.view.toList()}, height ${view.format.treeHeight}, root block ${view.format.rootBlock}, free_blocks ${view.format.freeBlocks}")
+                reopened.commit(tx)
+            }
+            onFile(copy, readOnly = true) { image ->
+                val reopened = Reiser4Image.open(image.volume, replay = true)
+                println("shrunk copy reopened: flushes ${reopened.format.flushes}, height ${reopened.format.treeHeight}, root block ${reopened.format.rootBlock}, free_blocks ${reopened.format.freeBlocks}")
+                assertEquals(2L, reopened.format.flushes)
+                assertTrue(reopened.journal().empty)
+                assertEquals(2, reopened.format.treeHeight)
+                assertEquals(23L, reopened.format.rootBlock)
+                assertEquals(was.map { it.toString() }, reopened.items(null).toList().map { it.key.toString() })
+                for (k in added) assertTrue(!reopened.lookup(k).found, "$k")
+                for (k in was) assertTrue(reopened.lookup(k).found, "$k")
+                assertEquals(8167L, reopened.format.freeBlocks)
+                assertEquals(reopened.format.freeBlocks, reopened.bitmap().freeBlocks)
+                assertTrue(bitmapWas.contentEquals(reopened.block(18).toArray()), "every block the growth took is free: the bitmap block is the original's")
+            }
+            println("original sha256 before $original, after ${sha256(path)}; shrunk copy sha256 ${sha256(copy)}")
+            assertEquals(original, sha256(path))
+        } finally {
+            copy.delete()
+        }
+    }
 }
