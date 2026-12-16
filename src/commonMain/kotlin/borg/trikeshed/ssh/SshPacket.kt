@@ -10,6 +10,9 @@ const val SSH_MAX_PACKET = 262144
 object SshAlgorithms {
     val kex = _l["curve25519-sha256", "curve25519-sha256@libssh.org", "ecdh-sha2-nistp256"]
     val hostKey = _l["ssh-ed25519", "rsa-sha2-512", "rsa-sha2-256", "ecdsa-sha2-nistp256"]
+
+    /** User authentication keys this implementation verifies (RFC 4252 5.6.1, RFC 8332, RFC 5656): a different purpose from the host key. */
+    val userKey = _l["ssh-ed25519", "rsa-sha2-512", "rsa-sha2-256", "ecdsa-sha2-nistp256"]
     val cipher = _l["chacha20-poly1305@openssh.com", "aes256-gcm@openssh.com", "aes128-gcm@openssh.com", "aes256-ctr", "aes128-ctr"]
     val mac = _l["hmac-sha2-256-etm@openssh.com", "hmac-sha2-512-etm@openssh.com", "hmac-sha2-256", "hmac-sha2-512"]
     const val strictClient = "kex-strict-c-v00@openssh.com"

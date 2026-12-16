@@ -1,7 +1,5 @@
 package borg.trikeshed.ssh
 
-import borg.trikeshed.ipns.X25519_BASE_POINT
-import borg.trikeshed.ipns.x25519
 import borg.trikeshed.job.*
 import borg.trikeshed.lib.*
 import borg.trikeshed.torrent.PeerStream
@@ -9,48 +7,6 @@ import borg.trikeshed.userspace.nio.platform.spi.platformGetRandom
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-
-/** The algorithms one side offers, each list in preference order; the client's order decides (RFC 4253 7.1). */
-class SshPreference(
-    val kex: List<String> = SshAlgorithms.kex,
-    val hostKey: List<String> = SshAlgorithms.hostKey,
-    val cipher: List<String> = SshAlgorithms.cipher,
-    val mac: List<String> = SshAlgorithms.mac,
-)
-
-/** RFC 4253 7.1 SSH_MSG_KEXINIT after the cookie. */
-class SshKexInit(
-    val kex: List<String>, val hostKey: List<String>, val cipherC2s: List<String>, val cipherS2c: List<String>,
-    val macC2s: List<String>, val macS2c: List<String>, val firstFollows: Boolean,
-) {
-    companion object {
-        fun parse(payload: ByteArray): SshKexInit {
-            if (payload.isEmpty() || payload[0].toInt() != SshMessageNumber.KEXINIT.code) throw SshException(SshDisconnectReason.PROTOCOL_ERROR, "expected KEXINIT")
-            val r = SshReader(payload, 17)
-            val kex = r.nameList()
-            val hostKey = r.nameList()
-            val cipherC2s = r.nameList()
-            val cipherS2c = r.nameList()
-            val macC2s = r.nameList()
-            val macS2c = r.nameList()
-            repeat(4) { r.nameList() }
-            return SshKexInit(kex, hostKey, cipherC2s, cipherS2c, macC2s, macS2c, r.boolean())
-        }
-    }
-}
-
-/** One ephemeral key agreement of the negotiated kex method: curve25519-sha256 (RFC 8731) or ecdh-sha2-nistp256 (RFC 5656). */
-class SshEphemeral(val kex: String) {
-    val curve = kex == "ecdh-sha2-nistp256"
-    val secret: ByteArray = if (curve) WeierstrassCurve.P256.privateKey() else ByteArray(32).also(::platformGetRandom)
-    val public: ByteArray = if (curve) WeierstrassCurve.P256.publicKey(secret) else x25519(secret, X25519_BASE_POINT)
-
-    fun agree(peer: ByteArray): ByteArray {
-        val shared = if (curve) WeierstrassCurve.P256.ecdh(secret, peer) else if (peer.size == 32) x25519(secret, peer) else null
-        if (shared == null || shared.all { it == 0.toByte() }) throw SshException(SshDisconnectReason.KEY_EXCHANGE_FAILED, "invalid $kex public value")
-        return shared
-    }
-}
 
 /**
  * RFC 4253 transport over [wire]: identification exchange, binary packets under the negotiated cipher, key exchange and rekeying,
@@ -81,6 +37,9 @@ class SshTransport(
     val sendLock = Mutex()
     val roundLock = Mutex()
     var round: CompletableDeferred<ByteArray>? = null
+
+    /** Guarded by [roundLock]: the round in flight holds [sendLock] until it ends (whoever started it). */
+    var roundLocked = false
 
     /** The sequence number of the packet [receive] returned last, for an UNIMPLEMENTED reply. */
     val lastInbound: Int get() = inSeq.seq - 1
@@ -291,13 +250,14 @@ class SshTransport(
         val mine = roundLock.withLock { round ?: own.also { round = it } }
         if (mine === own) {
             sendLock.lock()
+            roundLock.withLock { roundLocked = true }
             try {
                 val init = kexInit(false)
                 writePacket(init)
                 own.complete(init)
             } catch (failure: Throwable) {
                 own.completeExceptionally(failure)
-                roundLock.withLock { round = null }
+                roundLock.withLock { round = null; roundLocked = false }
                 sendLock.unlock()
                 throw failure
             }
@@ -305,23 +265,28 @@ class SshTransport(
         try {
             runKex(mine.await(), theirs, false)
         } finally {
-            roundLock.withLock { round = null }
-            sendLock.unlock()
+            // The round, not this call, owns the send lock: startRekey may have taken it before the peer's KEXINIT arrived.
+            val held = roundLock.withLock { round = null; roundLocked.also { roundLocked = false } }
+            if (held) sendLock.unlock()
         }
     }
 
     /** This side's volume or packet count is due: send KEXINIT and hold [sendLock] until the reader finishes the exchange. */
     suspend fun startRekey() {
         val mine = CompletableDeferred<ByteArray>()
-        if (roundLock.withLock { if (round == null) { round = mine; false } else true }) return
         sendLock.lock()
+        // The lock is held before the round is visible, so a reader that sees the round knows the send side is closed.
+        if (!roundLock.withLock { if (round == null) { round = mine; roundLocked = true; true } else false }) {
+            sendLock.unlock()
+            return
+        }
         try {
             val init = kexInit(false)
             writePacket(init)
             mine.complete(init)
         } catch (failure: Throwable) {
             mine.completeExceptionally(failure)
-            roundLock.withLock { round = null }
+            roundLock.withLock { round = null; roundLocked = false }
             sendLock.unlock()
             throw failure
         }
