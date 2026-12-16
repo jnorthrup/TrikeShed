@@ -75,3 +75,26 @@ fun nodeRecord(kind: Reiser4NodeKind, bodies: List<String>, level: Int = 1, size
 
 /** True when these bytes are exactly the ASCII of [s]. */
 fun Series<Byte>.isAscii(s: String): Boolean = size == s.length && (0 until size).all { this[it] == s[it].code.toByte() }
+
+/*
+ * The oracle: bytes of a real image, made by mkfs.reiser4 (reiser4progs on the Kali host), 32 MiB, block size 4096.
+ * Only the non-zero heads are kept here; the rest of each block in the image is zero. Offsets in the image:
+ * master 65536, format40 69632 (block 17), root node block 23 (94208), a level-2 node of one node pointer.
+ */
+fun hex(s: String): ByteArray = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+
+private fun ByteArray.block(at: Int, s: String): ByteArray = also { hex(s).copyInto(it, at) }
+
+const val REAL_MASTER = "5265497345723400000000000000000000000010163e93e1c56648ca867ac55ad5229e4100000000000000000000000000000000"
+
+const val REAL_FORMAT40 = "0020000000000000e71f000000000000170000000000000000000100000000000100000000000000000000000000000046e5671b5265497345723430466f526d417400000200020001000000000000000200000000000000"
+
+const val REAL_NODE_HEAD = "00000100b60f24005346345246e5671b0000000000000000000002001800000000000000"
+
+const val REAL_NODE_ITEM_HEADER = "00000000000000002a0000000000000000000000000000001c0000000300"
+
+fun realMaster(): ByteArray = ByteArray(4096).block(0, REAL_MASTER)
+
+fun realFormat40(): ByteArray = ByteArray(4096).block(0, REAL_FORMAT40)
+
+fun realRootNode(): ByteArray = ByteArray(4096).block(0, REAL_NODE_HEAD).block(4096 - IH40_BYTES, REAL_NODE_ITEM_HEADER)

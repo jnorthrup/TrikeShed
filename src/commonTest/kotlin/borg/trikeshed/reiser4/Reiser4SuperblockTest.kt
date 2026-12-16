@@ -68,4 +68,32 @@ class Reiser4SuperblockTest {
         assertFailsWith<IllegalArgumentException> { Reiser4MasterSuper.parse(odd.toSeries()) }
         assertFalse(Reiser4MasterSuper.parse(masterRecord(blockSize = 1024).toSeries()).blockSize == 4096)
     }
+
+    @Test
+    fun theMasterOfARealMkfsImageReadsAsDformatSays() {
+        val m = Reiser4MasterSuper.parse(realMaster().toSeries())
+        assertEquals(FORMAT40_ID, m.diskPluginId)
+        assertEquals(4096, m.blockSize)
+        assertEquals(0L, m.diskmap)
+        assertEquals(hex("163e93e1c56648ca867ac55ad5229e41").toList(), (0 until 16).map { m.uuid[it] })
+        assertTrue((0 until 16).all { m.label[it] == 0.toByte() })
+        assertEquals(69632L, m.format40Offset)
+    }
+
+    @Test
+    fun theFormat40OfARealMkfsImageReadsAsDiskFormat40Says() {
+        val f = Reiser4Format40Super.parse(realFormat40().toSeries())
+        assertEquals(8192L, f.blockCount) // 32 MiB of 4096
+        assertEquals(0x1fe7L, f.freeBlocks)
+        assertEquals(23L, f.rootBlock)
+        assertEquals(0x10000L, f.oid)
+        assertEquals(1L, f.fileCount)
+        assertEquals(0L, f.flushes)
+        assertEquals(0x1b67e546L, f.mkfsId)
+        assertEquals(2, f.treeHeight)
+        assertEquals(1L, f.flags)
+        assertTrue(f.largeKeys)
+        assertEquals(2L, f.version)
+        assertEquals(Reiser4NodeKind.NODE40.pluginId, f.nodePluginId)
+    }
 }

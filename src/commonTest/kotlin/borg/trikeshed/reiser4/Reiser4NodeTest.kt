@@ -1,6 +1,7 @@
 package borg.trikeshed.reiser4
 
 import borg.trikeshed.lib.*
+import borg.trikeshed.media.u64le
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -78,5 +79,26 @@ class Reiser4NodeTest {
         val raw = nodeRecord(Reiser4NodeKind.NODE40, bodies)
         raw.putLe(ih40At(512, 1) + IH40_OFFSET, 20, 2)
         assertFailsWith<IllegalArgumentException> { Reiser4Node.parse(raw.toSeries()) }
+    }
+
+    @Test
+    fun theRootNodeOfARealMkfsImageReads() {
+        val sb = Reiser4Format40Super.parse(realFormat40().toSeries())
+        val n = Reiser4Node.parse(realRootNode().toSeries())
+        assertEquals(Reiser4NodeKind.NODE40, n.kind)
+        assertEquals(sb.treeHeight, n.level) // the root is the numerically largest level
+        assertEquals(sb.mkfsId, n.mkfsId)
+        assertEquals(1, n.itemCount)
+        assertEquals(36, n.freeSpaceStart)
+        // mkfs wrote 4022, 8 less than blocksize - free_space_start - table: free_space is the header's own count, not derived
+        assertEquals(4022, n.freeSpace)
+        val item = n.items[0]
+        assertEquals(0L, item.key.locality)
+        assertEquals(42L, item.key.objectId) // the root directory's objectid
+        assertEquals(0L, item.key.offset)
+        assertEquals(3, item.pluginId)
+        assertEquals(28, item.offset)
+        assertEquals(8, item.body.size) // a node pointer: one d64 block number
+        assertEquals(24L, item.body.u64le(0))
     }
 }
