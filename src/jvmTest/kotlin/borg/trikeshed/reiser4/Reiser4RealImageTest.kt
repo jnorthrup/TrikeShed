@@ -149,6 +149,119 @@ class Reiser4RealImageTest {
         assertEquals(0L, image.format.flushes)
     }
 
+    @Test
+    fun theRealFileHasNothingToReplayAndReplayOnOpenWritesNothing() {
+        assumeTrue(path.isFile, "the real reiser4 image is absent: $path")
+        val before = sha256(path)
+        // read-only: a replay that tried to write a block would fail on this volume
+        onFile(path, readOnly = true) { image ->
+            val journal = image.journal()
+            val opened = Reiser4Image.open(image.volume, replay = true)
+            println("real file: journal header ${journal.header.lastCommittedTx}, footer ${journal.footer.lastFlushedTx} (free_blocks ${journal.footer.freeBlocks}, nr_files ${journal.footer.nrFiles}, next_oid ${journal.footer.nextOid}); " +
+                "log ${journal.log.records.size} records, stop ${journal.log.stop}, ${journal.summary().size} transactions; replay played ${image.replay().size}; flushes ${opened.format.flushes}")
+            assertTrue(journal.empty)
+            assertEquals(0, image.replay().size)
+            assertEquals(0L, opened.format.flushes)
+        }
+        assertEquals(before, sha256(path))
+    }
+
+    private fun blocksDiffering(was: File, now: File): List<Int> {
+        val a = was.readBytes()
+        val b = now.readBytes()
+        return (0 until a.size / 4096).filter { n -> !a.copyOfRange(n * 4096, n * 4096 + 4096).contentEquals(b.copyOfRange(n * 4096, n * 4096 + 4096)) }
+    }
+
+    /**
+     * The commit on a COPY of the real file: the leaf under the root gets an item, as the M7 test does, but through the transaction - the records, the
+     * header, the blocks, the superblock, the footer. The copy reopened (with replay) finds the item, flushes is 1, and the blocks that differ from the
+     * original are exactly the superblock, the two journal blocks, the leaf, and the log: two after-images, a head and a wander record.
+     */
+    @Test
+    fun aCommittedItemOnACopyOfTheRealFileIsFoundAfterReopeningAndTheOriginalIsUntouched() {
+        assumeTrue(path.isFile, "the real reiser4 image is absent: $path")
+        val original = sha256(path)
+        val copy = File.createTempFile("test.reiser4-m8-", ".img", path.parentFile)
+        try {
+            path.copyTo(copy, overwrite = true)
+            val newKey = key(0xFFFF, Reiser4ItemType.BODY, 1)
+            onFile(copy, readOnly = false) { image ->
+                val walk = image.leftmostLeaf()
+                image.commit(image.transaction().capture(walk.path.last().block, walk.leaf.insert(newKey, 6, "item committed by the m8 write-ahead".encodeToByteArray().toSeries()).bytes))
+            }
+            onFile(copy, readOnly = true) { image ->
+                val reopened = Reiser4Image.open(image.volume, replay = true)
+                val journal = reopened.journal()
+                val found = reopened.lookup(newKey)
+                println("committed copy: flushes ${reopened.format.flushes}, header ${journal.header.lastCommittedTx}, footer ${journal.footer.lastFlushedTx} (free_blocks ${journal.footer.freeBlocks}, nr_files ${journal.footer.nrFiles}, next_oid ${journal.footer.nextOid}); lookup found ${found.found} at ${found.position} of ${found.leaf.itemCount}")
+                assertEquals(1L, reopened.format.flushes)
+                assertTrue(journal.empty)
+                assertEquals(27L, journal.footer.lastFlushedTx)
+                assertTrue(found.found)
+                assertEquals(3, found.leaf.itemCount)
+                assertTrue(found.item!!.body.isAscii("item committed by the m8 write-ahead"))
+                assertTrue(reopened.lookup(key(41, Reiser4ItemType.STAT_DATA, 42)).found, "the stat-data item is still there")
+            }
+            val changed = blocksDiffering(path, copy)
+            println("blocks that differ between the committed copy and the original: $changed of ${path.length() / 4096}")
+            assertEquals(_l[17, 19, 20, 24, 25, 26, 27, 28], changed)
+            println("original sha256 before $original, after ${sha256(path)}; committed copy sha256 ${sha256(copy)}")
+            assertEquals(original, sha256(path))
+        } finally {
+            copy.delete()
+        }
+    }
+
+    /**
+     * A crash after each step, on files: the five steps run on a copy, a copy of that file taken after each; each of those is reopened with replay and
+     * must hold the item exactly when the header named the transaction. Then the record is torn - its front half zeroed in a copy of the file taken after
+     * the header - and the open with replay refuses, naming the block and its byte offset, with the file's sha256 the same before and after.
+     */
+    @Test
+    fun aCrashAfterEachStepOnFileCopiesReplaysAndATornRecordIsRefusedWithTheFileUnchanged() {
+        assumeTrue(path.isFile, "the real reiser4 image is absent: $path")
+        val made = mutableListOf<File>()
+        fun snapshot(of: File, tag: String): File = File.createTempFile("test.reiser4-m8-$tag-", ".img", path.parentFile).also { made.add(it); of.copyTo(it, overwrite = true) }
+        try {
+            val work = snapshot(path, "work")
+            val newKey = key(0xFFFF, Reiser4ItemType.BODY, 1)
+            val steps = mutableListOf<Join<String, File>>()
+            onFile(work, readOnly = false) { image ->
+                val walk = image.leftmostLeaf()
+                val c = image.layout(image.transaction().capture(walk.path.last().block, walk.leaf.insert(newKey, 6, "item committed by the m8 write-ahead".encodeToByteArray().toSeries()).bytes))
+                image.writeRecords(c); steps.add("records" j snapshot(work, "records"))
+                image.writeHeader(c); steps.add("header" j snapshot(work, "header"))
+                image.writeBack(c); steps.add("blocks" j snapshot(work, "blocks"))
+                image.writeSuper(c); steps.add("superblock" j snapshot(work, "superblock"))
+                image.writeFooter(c); steps.add("footer" j snapshot(work, "footer"))
+            }
+            val torn = snapshot(steps[1].b, "torn") // before the loop: the loop replays the files it reopens
+            for ((name, file) in steps) onFile(file, readOnly = false) { image ->
+                val before = Reiser4Image.read(image.volume)
+                val pending = !before.journal().empty
+                val played = before.replay()
+                val reopened = Reiser4Image.open(image.volume)
+                val found = reopened.lookup(newKey)
+                println("crash after the $name: pending $pending, replay ${played.view.joinToString { "tx ${it.tx} generation ${it.generation} applied ${it.applied}" }.ifEmpty { "nothing" }}; reopened flushes ${reopened.format.flushes}, found ${found.found} of ${found.leaf.itemCount} items, journal empty ${reopened.journal().empty}")
+                assertEquals(name != "records", found.found, name)
+                assertEquals(if (name == "records") 0L else 1L, reopened.format.flushes, name)
+                assertEquals(if (name == "records" || name == "footer") 0 else 1, played.size, name)
+                assertTrue(reopened.journal().empty, name)
+            }
+            // a record torn: the front half of the wander record's block (28) never reached the disk, in a copy of the file after the header
+            java.io.RandomAccessFile(torn, "rw").use { it.seek(28L * 4096); it.write(ByteArray(2048)) }
+            val before = sha256(torn)
+            onFile(torn, readOnly = false) { image ->
+                val e = kotlin.test.assertFailsWith<IllegalArgumentException> { Reiser4Image.open(image.volume, replay = true) }
+                println("torn record: refused: ${e.message}; sha256 before $before, after ${sha256(torn)}")
+                assertTrue(e.message!!.contains("the log ends at block 28 (byte offset ${28 * 4096})"), e.message)
+            }
+            assertEquals(before, sha256(torn), "the torn image is unchanged")
+        } finally {
+            made.forEach { it.delete() }
+        }
+    }
+
     /**
      * The write on real bytes, on a COPY in the profile scratch dir next to the original: insert one item into the leaf under the root, write
      * that block through the read-write volume, reopen the copy from its file, find the item by lookup. The original's sha256 is taken before

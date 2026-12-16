@@ -64,6 +64,11 @@ fun ByteArray.putU32le(at: Int, v: Long) {
     for (k in 0 until 4) this[at + k] = (v ushr (8 * k)).toByte()
 }
 
+/** A little-endian 64-bit word [v] at [at]. */
+fun ByteArray.putU64le(at: Int, v: Long) {
+    for (k in 0 until 8) this[at + k] = (v ushr (8 * k)).toByte()
+}
+
 /** The bytes of [s] at [at]. */
 fun ByteArray.putSeries(at: Int, s: Series<Byte>) {
     for (k in 0 until s.size) this[at + k] = s[k]

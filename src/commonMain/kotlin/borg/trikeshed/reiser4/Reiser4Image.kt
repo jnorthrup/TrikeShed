@@ -37,6 +37,9 @@ class Reiser4Image private constructor(val volume: Volume, val master: Reiser4Ma
     /** The master superblock's block (progs REISER4_MASTER_BLOCKNR): the fixed blocks follow it - format40 +1, the first bitmap block +2, the journal header +3 and footer +4. */
     val masterBlock: Long get() = REISER4_MASTER_OFFSET.toLong() / blockSize
 
+    /** The format40 superblock's block: the one after the master's. */
+    val formatBlock: Long get() = master.format40Offset / blockSize
+
     /** The width of a key in this image's nodes, by format40's large-keys flag. */
     val keyBytes: Int get() = if (format.largeKeys) Reiser4Key.LARGE_KEY_BYTES else Reiser4Key.KEY_BYTES
 
@@ -76,7 +79,16 @@ class Reiser4Image private constructor(val volume: Volume, val master: Reiser4Ma
     suspend fun root(): Reiser4Node = node(format.rootBlock, format.treeHeight)
 
     companion object {
-        suspend fun open(volume: Volume): Reiser4Image {
+        /**
+         * The image on [volume]. With [replay] the journal is replayed first, as the kernel's mount does (reiser4_journal_replay, then the
+         * superblock is read again): a log that cannot be replayed refuses the open, and nothing was written. Without it the volume is only read.
+         */
+        suspend fun open(volume: Volume, replay: Boolean = false): Reiser4Image {
+            val image = read(volume)
+            return if (replay && image.replay().size > 0) read(volume) else image
+        }
+
+        suspend fun read(volume: Volume): Reiser4Image {
             val master = Reiser4MasterSuper.parse(volume.readBytes(REISER4_MASTER_OFFSET.toLong(), Reiser4MasterSuper.BYTES).toSeries())
             val format = Reiser4Format40Super.parse(volume.readBytes(master.format40Offset, Reiser4Format40Super.BYTES).toSeries())
             val volumeBlocks = volume.blockSize.toLong() * volume.capacity / master.blockSize
