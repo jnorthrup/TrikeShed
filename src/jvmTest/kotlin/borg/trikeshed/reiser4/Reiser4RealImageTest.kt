@@ -111,5 +111,36 @@ class Reiser4RealImageTest {
         assertEquals(0L, journal.header.lastCommittedTx)
         assertTrue(image.block(image.masterBlock + JOURNAL_HEADER_AFTER_MASTER).view.all { it == 0.toByte() }, "the header block is all zero")
         assertTrue(image.block(image.masterBlock + JOURNAL_FOOTER_AFTER_MASTER).view.all { it == 0.toByte() }, "the footer block is all zero")
+        assertEquals(0, journal.log.records.size)
+        assertEquals(null, journal.log.stop)
+        assertEquals(0, journal.summary().size)
+    }
+
+    @Test
+    fun noBlockOfTheRealFileBeginsATransactionHeadOrAWanderRecord() = onImage { image ->
+        var heads = 0
+        var records = 0
+        for (nr in 0 until image.format.blockCount) {
+            val block = image.block(nr)
+            if (block.hasMagic(0, TX_HEADER_MAGIC)) heads++
+            if (block.hasMagic(0, WANDER_RECORD_MAGIC)) records++
+        }
+        println("log: scanned ${image.format.blockCount} blocks of the real file: $heads begin with TxMagic4, $records with LogMagc4")
+        assertEquals(0, heads)
+        assertEquals(0, records)
+    }
+
+    @Test
+    fun theStatusBlockOfTheRealFileIsOkAndTheTransactionManagersOtherDiskStateIsFormat40s() = onImage { image ->
+        val status = image.status()
+        println("status block at ${image.masterBlock + STATUS_AFTER_MASTER}: magic '${status.magic.field(0, 15).view.joinToString("") { it.toInt().toChar().toString() }}' status ${status.status} extended ${status.extendedStatus} " +
+            "stacktrace ${status.stacktrace.view.toList()} message ${status.message.size} bytes; mount ${status.verdict}")
+        println("format40: flushes ${image.format.flushes}, mkfs_id ${image.format.mkfsId}; journal header last_committed_tx ${image.journal().header.lastCommittedTx}")
+        assertEquals(0L, status.status)
+        assertEquals(0L, status.extendedStatus)
+        assertTrue(status.stacktrace.view.all { it == 0L })
+        assertEquals(0, status.message.size)
+        assertEquals(Reiser4MountVerdict.Ok, status.verdict)
+        assertEquals(0L, image.format.flushes)
     }
 }

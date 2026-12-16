@@ -148,6 +148,14 @@ fun bitmapRecord(blockSize: Int, used: List<Int>, padFrom: Int = Int.MAX_VALUE):
     b.putLe(0, adler32Naive(b.copyOfRange(4, blockSize)), 4)
 }
 
+/**
+ * The real image's status block (block 21, master + 5): the magic "ReiSeR4StATusBl" and its NUL, 16 bytes, and 4080 zero bytes -
+ * status 0 (OK), extended_status 0, the ten stacktrace words 0, texterror empty. mkfs wrote exactly this.
+ */
+const val REAL_STATUS_HEAD = "52656953655234537441547573426c00"
+
+fun realStatus(): ByteArray = ByteArray(4096).put(0, REAL_STATUS_HEAD)
+
 fun realMaster(): ByteArray = ByteArray(4096).put(0, REAL_MASTER)
 
 fun realFormat40(): ByteArray = ByteArray(4096).put(0, REAL_FORMAT40)
@@ -160,12 +168,12 @@ fun realLeaf(): ByteArray = ByteArray(4096).put(0, REAL_LEAF_HEAD).put(4096 - RE
 const val NODE41_EMPTY = "010000002000200066190519efbe00000900000000000000000001001578bde80000000000000000000000000000000000000000000000000000000000000000"
 
 /**
- * The real image's 8192 blocks as a Volume with only the blocks kept here written: master (16), format40 (17), bitmap (18), root (23),
- * leaf (24). The journal header and footer (19, 20) are all zero in the image and stay unwritten.
+ * The real image's 8192 blocks as a Volume with only the blocks kept here written: master (16), format40 (17), bitmap (18), status (21),
+ * root (23), leaf (24). The journal header and footer (19, 20) are all zero in the image and stay unwritten.
  */
 fun realVolume(): InMemoryVolume = InMemoryVolume(4096, 8192).also { v ->
     runBlocking {
-        for ((lba, bytes) in _l[16L j realMaster(), 17L j realFormat40(), 18L j realBitmap(), 23L j realRootNode(), 24L j realLeaf()]) v.write(lba, ByteBuffer.wrap(bytes))
+        for ((lba, bytes) in _l[16L j realMaster(), 17L j realFormat40(), 18L j realBitmap(), 21L j realStatus(), 23L j realRootNode(), 24L j realLeaf()]) v.write(lba, ByteBuffer.wrap(bytes))
     }
 }
 
