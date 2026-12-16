@@ -24,8 +24,8 @@ import borg.trikeshed.lib.*
  * The C touches nothing else: magic, mkfs_id, flush_id (set by no kernel code), flags and level are as they were, and
  * the bytes a move leaves behind in the free space are not cleared.
  *
- * Not here: the tree. An insert that fills the node (carry's split), a first item (the parent's delimiting key,
- * prepare_for_update) and a last one removed (the node leaves the tree) are carry's, not the node's.
+ * Not here: the tree. An insert that fills the node (carry's split) and a last item removed (the node leaves the tree) are
+ * Reiser4Balance.kt's; a first item (the parent's delimiting key, prepare_for_update) is carry's, and still not done.
  */
 
 /** csum_node41 with check = 0: the checksum field of a node41 block set to the computed one; a node40 block is as it is. */

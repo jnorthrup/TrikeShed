@@ -1,6 +1,8 @@
 package borg.trikeshed.reiser4
 
 import borg.trikeshed.lib.*
+import borg.trikeshed.userspace.nio.ByteBuffer
+import borg.trikeshed.userspace.nio.Volume
 
 /*
  * The transaction model, in memory only: the set of blocks an edit has made dirty and the generation they would be
@@ -32,3 +34,37 @@ class Reiser4Transaction(val generation: Long, val blockSize: Int, val blockCoun
 
 /** A transaction over this image: generation `flushes + 1`, no block dirty. */
 fun Reiser4Image.transaction(): Reiser4Transaction = Reiser4Transaction(format.flushes + 1, blockSize, format.blockCount)
+
+/**
+ * The volume a transaction would leave: a read is the volume's block unless the transaction holds that block, and a write is a capture - the
+ * block is dirty in the transaction and nothing reaches [volume]. An image read over it ([within]) is the tree as the edits so far leave it,
+ * and every [Reiser4Image.writeBlock] / [Reiser4Image.writeNode] on that image dirties the transaction; [commit] then writes the dirty set.
+ */
+class Reiser4TransactionVolume(val volume: Volume, val transaction: Reiser4Transaction) : Volume {
+    init {
+        require(volume.blockSize == transaction.blockSize) { "the volume's blocks are ${volume.blockSize} bytes, the transaction's ${transaction.blockSize}" }
+    }
+
+    override val blockSize: Int get() = volume.blockSize
+    override val capacity: Long get() = volume.capacity
+
+    override suspend fun read(lba: Long, count: Int): ByteBuffer {
+        val all = ByteArray(count * blockSize)
+        volume.read(lba, count).get(all)
+        for (k in 0 until count) transaction.blocks[lba + k]?.let { all.putSeries(k * blockSize, it) }
+        return ByteBuffer.wrap(all)
+    }
+
+    override suspend fun write(lba: Long, data: ByteBuffer) {
+        val all = ByteArray(data.remaining())
+        data.get(all)
+        require(all.size % blockSize == 0) { "a write of ${all.size} bytes is not whole blocks of $blockSize" }
+        for (k in 0 until all.size / blockSize) transaction.capture(lba + k, all.copyOfRange(k * blockSize, (k + 1) * blockSize).toSeries())
+    }
+
+    /** Nothing is on the disk until the commit: there is nothing to sync. */
+    override suspend fun sync() {}
+}
+
+/** This image as [tx] would leave it, read again: its superblock, root and height are the transaction's if it holds them. */
+suspend fun Reiser4Image.within(tx: Reiser4Transaction): Reiser4Image = Reiser4Image.read(Reiser4TransactionVolume(volume, tx))

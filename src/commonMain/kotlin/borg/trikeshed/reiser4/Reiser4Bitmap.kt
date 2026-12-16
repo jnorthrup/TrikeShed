@@ -2,6 +2,7 @@ package borg.trikeshed.reiser4
 
 import borg.trikeshed.lib.*
 import borg.trikeshed.media.u32le
+import borg.trikeshed.media.u64le
 
 /*
  * The block allocation map. There are no allocation items in the tree (item_id has none; the key types are files', directories' and
@@ -79,6 +80,36 @@ class Reiser4Bitmap(val blockCount: Long, val blockSize: Int, val blocks: Series
 
 /** Where bitmap block [k] sits: the first follows format40's superblock, the others are the blocks their own first bits stand for. */
 fun Reiser4Image.bitmapBlockNumber(k: Int): Long = if (k == 0) masterBlock + BITMAP_AFTER_MASTER else k.toLong() * bitmapBits(blockSize)
+
+/**
+ * Block [nr]'s bit set or cleared in its bitmap block, the block's checksum made again, and format40's free_blocks moved with it (bitmap.c
+ * reiser4_set_bits, reiser4_clear_bits; the counter is the superblock's, super.c reiser4_set_free_blocks). Written through the volume: on an image
+ * [within] a transaction that dirties the bitmap block and the superblock, and nothing else.
+ */
+suspend fun Reiser4Image.setUsed(nr: Long, used: Boolean) {
+    require(nr in 0 until format.blockCount) { "block $nr is outside the filesystem's ${format.blockCount} blocks" }
+    val at = bitmapBlockNumber((nr / bitmapBits(blockSize)).toInt())
+    val bit = (nr % bitmapBits(blockSize)).toInt()
+    val byte = BITMAP_CHECKSUM_BYTES + (bit shr 3)
+    val mask = 1 shl (bit and 7)
+    val record = block(at).toArray()
+    require((record[byte].toInt() and mask != 0) != used) { "block $nr is already ${if (used) "used" else "free"}" }
+    record[byte] = (if (used) record[byte].toInt() or mask else record[byte].toInt() and mask.inv()).toByte()
+    record.putU32le(0, record.toSeries()[BITMAP_CHECKSUM_BYTES until blockSize].adler32())
+    writeBlock(at, record.toSeries())
+    editFormat { putU64le(8, toSeries().u64le(8) + if (used) -1 else 1) }
+}
+
+/** The lowest free block, first fit, now used (bitmap.c bitmap_alloc_forward from block 0); refused when every block is used. */
+suspend fun Reiser4Image.allocate(): Long {
+    val map = bitmap()
+    val nr = requireNotNull((0L until map.blockCount).firstOrNull { map.isFree(it) }) { "no free block: all ${map.blockCount} blocks are used" }
+    setUsed(nr, true)
+    return nr
+}
+
+/** Block [nr] free again (bitmap.c bitmap_dealloc_blocks); refused when it already was. */
+suspend fun Reiser4Image.deallocate(nr: Long) = setUsed(nr, false)
 
 /** Every bitmap block of the image, read and checked. */
 suspend fun Reiser4Image.bitmap(): Reiser4Bitmap {

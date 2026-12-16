@@ -75,6 +75,11 @@ class Reiser4Image private constructor(val volume: Volume, val master: Reiser4Ma
         writeBlock(nr, node.bytes)
     }
 
+    /** format40's block through [edit] and written back (through the volume, as [writeBlock]): the superblock a commit then stamps with its generation. */
+    suspend fun editFormat(edit: ByteArray.() -> Unit) {
+        writeBlock(formatBlock, block(formatBlock).toArray().also(edit).toSeries())
+    }
+
     /** The root: format40's root block, at format40's tree height. */
     suspend fun root(): Reiser4Node = node(format.rootBlock, format.treeHeight)
 

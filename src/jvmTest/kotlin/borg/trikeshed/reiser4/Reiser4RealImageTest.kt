@@ -2,9 +2,11 @@ package borg.trikeshed.reiser4
 
 import borg.trikeshed.btrfs.BtrfsUringFileVolume
 import borg.trikeshed.lib.*
+import borg.trikeshed.media.u64le
 import borg.trikeshed.userspace.nio.channels.UringChannels
 import borg.trikeshed.userspace.nio.spi.currentNioCapabilityReport
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.io.File
@@ -309,6 +311,105 @@ class Reiser4RealImageTest {
             assertEquals(_l[leafBlock.toInt()], changed)
             println("original sha256 before ${original}, after ${sha256(path)}; copy sha256 ${sha256(copy)}")
             assertEquals(original, sha256(path), "the original is untouched")
+            assertTrue(sha256(copy) != original)
+        } finally {
+            copy.delete()
+        }
+    }
+
+    /** The keys of the file's tree in walk order and then [added], sorted: what a walk after the edits must answer. */
+    fun inOrder(was: List<Reiser4Key>, added: List<Reiser4Key>): List<String> = (was + added).sortedWith { a, b -> a.compareTo(b) }.map { it.toString() }
+
+    /**
+     * M9 on a COPY of the real file: four items of 1500 bytes go into the leaf (block 24, 3796 bytes free) through one transaction. The third does not
+     * fit, so the leaf splits at the insertion point - the end - and the fresh leaf, the bitmap's first free block 25, holds it and the fourth. The parent,
+     * the root (block 23), gets the pointer. Committed, reopened with replay: the walk reaches the two original keys and the four new ones in order, and
+     * the blocks that differ from the original are the superblock, the bitmap, the two journal blocks, the root, the two leaves and the log.
+     */
+    @Test
+    fun aLeafThatSplitsOnACopyOfTheRealFileIsCommittedAndEveryKeyIsFoundAfterReopeningAndTheOriginalIsUntouched() {
+        assumeTrue(path.isFile, "the real reiser4 image is absent: $path")
+        val original = sha256(path)
+        val copy = File.createTempFile("test.reiser4-m9-", ".img", path.parentFile)
+        try {
+            path.copyTo(copy, overwrite = true)
+            val added = (0 until 4).map { key(0x1000L + it, Reiser4ItemType.BODY, 1) }
+            val was = onFile(copy, readOnly = true) { image -> image.items(null).toList().map { it.key } }
+            onFile(copy, readOnly = false) { image ->
+                val tx = image.transaction()
+                added.forEachIndexed { i, k -> image.insert(tx, k, 6, ByteArray(1500) { (i + it).toByte() }.toSeries()) }
+                println("split copy: dirty blocks ${tx.dirty.view.toList()}, root now ${image.within(tx).root().itemCount} pointers")
+                image.commit(tx)
+            }
+            onFile(copy, readOnly = true) { image ->
+                val reopened = Reiser4Image.open(image.volume, replay = true)
+                val journal = reopened.journal()
+                val root = reopened.root()
+                println("split copy reopened: flushes ${reopened.format.flushes}, free_blocks ${reopened.format.freeBlocks}, height ${reopened.format.treeHeight}, root ${root.itemCount} pointers -> ${root.items.view.map { it.body.u64le(0) }}")
+                assertEquals(1L, reopened.format.flushes)
+                assertTrue(journal.empty)
+                assertEquals(2, root.itemCount)
+                assertEquals(_l[24L, 25L], root.items.view.map { it.body.u64le(0) })
+                assertEquals(inOrder(was, added), reopened.items(null).toList().map { it.key.toString() })
+                for (k in added) assertTrue(reopened.lookup(k).found, "$k")
+                assertEquals(8166L, reopened.format.freeBlocks)
+                assertEquals(reopened.format.freeBlocks, reopened.bitmap().freeBlocks)
+                assertTrue(reopened.lookup(key(41, Reiser4ItemType.STAT_DATA, 42)).found, "the stat-data item is still there")
+            }
+            val changed = blocksDiffering(path, copy)
+            println("blocks that differ between the split copy and the original: $changed of ${path.length() / 4096}")
+            assertEquals(_l[17, 18, 19, 20, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32], changed)
+            println("original sha256 before $original, after ${sha256(path)}; split copy sha256 ${sha256(copy)}")
+            assertEquals(original, sha256(path))
+            assertTrue(sha256(copy) != original)
+        } finally {
+            copy.delete()
+        }
+    }
+
+    /**
+     * The same copy, inserts until the root splits: each 1500-byte item that does not fit makes a leaf and a pointer to it, the level-2 root (block 23,
+     * 4022 bytes free, 46 a pointer) fills, and the insert that does not fit it splits it. Both halves are level-2 nodes, a new root over them is level 3
+     * with the minimum key's pointer to block 23 first, and format40 says height 3 and the new root's block. Committed and reopened: the walk reaches
+     * every key.
+     */
+    @Test
+    fun aRootThatSplitsOnACopyOfTheRealFileGrowsTheTreeAndEveryKeyIsFoundAfterReopeningAndTheOriginalIsUntouched() {
+        assumeTrue(path.isFile, "the real reiser4 image is absent: $path")
+        val original = sha256(path)
+        val copy = File.createTempFile("test.reiser4-m9-", ".img", path.parentFile)
+        try {
+            path.copyTo(copy, overwrite = true)
+            val was = onFile(copy, readOnly = true) { image -> image.items(null).toList().map { it.key } }
+            val added = mutableListOf<Reiser4Key>()
+            onFile(copy, readOnly = false) { image ->
+                val tx = image.transaction()
+                while (image.within(tx).format.treeHeight < 3) {
+                    val k = key(0x1000L + added.size, Reiser4ItemType.BODY, 1)
+                    image.insert(tx, k, 6, ByteArray(1500) { (added.size + it).toByte() }.toSeries())
+                    added.add(k)
+                    check(added.size < 400) { "the tree did not grow in 400 inserts" }
+                }
+                println("grown copy: ${added.size} inserts, ${tx.dirty.size} dirty blocks, root block ${image.within(tx).format.rootBlock}")
+                image.commit(tx)
+            }
+            onFile(copy, readOnly = true) { image ->
+                val reopened = Reiser4Image.open(image.volume, replay = true)
+                val root = reopened.root()
+                println("grown copy reopened: flushes ${reopened.format.flushes}, height ${reopened.format.treeHeight}, root block ${reopened.format.rootBlock} level ${root.level} with ${root.itemCount} pointers, free_blocks ${reopened.format.freeBlocks}")
+                assertEquals(3, reopened.format.treeHeight)
+                assertEquals(3, root.level)
+                assertEquals(2, root.itemCount)
+                assertTrue(root.keyAt(0).bytes.toArray().all { it == 0.toByte() }, "the first pointer carries the minimum key")
+                assertEquals(23L, root.items[0].body.u64le(0))
+                assertEquals(1L, reopened.format.flushes)
+                assertTrue(reopened.journal().empty)
+                assertEquals(inOrder(was, added), reopened.items(null).toList().map { it.key.toString() })
+                for (k in added) assertTrue(reopened.lookup(k).found, "$k")
+                assertEquals(reopened.format.freeBlocks, reopened.bitmap().freeBlocks)
+            }
+            println("original sha256 before $original, after ${sha256(path)}; grown copy sha256 ${sha256(copy)}")
+            assertEquals(original, sha256(path))
             assertTrue(sha256(copy) != original)
         } finally {
             copy.delete()
