@@ -431,6 +431,18 @@ class ShellSession(
                 }
                 ShellOutcome.Done(if (err.isEmpty()) 0 else 1, text.toString(), err)
             }
+            "sed" -> {
+                val script = args.firstOrNull()
+                val subst = script?.let(::sedSubst)
+                    ?: return ShellOutcome.Done(1, err = "sed: only 's/PATTERN/REPLACEMENT/[g]' is a script here\n")
+                val (regex, replacement, global) = subst
+                val (ins, err) = inputs(args.drop(1), stdin, name)
+                val text = StringBuilder()
+                for ((_, t) in ins) for (l in lines(t)) {
+                    text.append(if (global) regex.replace(l, replacement) else regex.replaceFirst(l, replacement)).append('\n')
+                }
+                ShellOutcome.Done(if (err.isEmpty()) 0 else 1, text.toString(), err)
+            }
             "tee" -> {
                 val append = args.contains("-a")
                 val text = stdin ?: ""
@@ -471,7 +483,7 @@ sealed class ShellOutcome {
     data class Refused(val refusal: ShellRefusal) : ShellOutcome()
 }
 
-private val BUILTINS = setOf("cd", "pwd", "echo", "cat", "true", "false", ":", "export", "unset", "exit", "printf", "test", "[", "head", "tail", "wc", "grep", "sort", "uniq", "tr", "cut", "tee")
+private val BUILTINS = setOf("cd", "pwd", "echo", "cat", "true", "false", ":", "export", "unset", "exit", "printf", "test", "[", "head", "tail", "wc", "grep", "sort", "uniq", "tr", "cut", "tee", "sed")
 
 private fun identifier(name: String): Boolean =
     name.isNotEmpty() && (name[0].isLetter() || name[0] == '_') && name.all { it.isLetterOrDigit() || it == '_' }
@@ -505,6 +517,36 @@ private fun parseList(spec: String): Set<Int> {
         }
     }
     return out
+}
+
+/**
+ * The sed script `s/PATTERN/REPLACEMENT/[g]` as its regex, replacement and global flag. The
+ * pattern is a Kotlin regex (a superset of the sed one), the replacement is Kotlin's (`$1`,
+ * not `\1`), and a backslash escapes the delimiter. Only the s command is understood.
+ */
+private fun sedSubst(script: String): Triple<Regex, String, Boolean>? {
+    if (script.length < 4 || script[0] != 's') return null
+    val delim = script[1]
+    val parts = mutableListOf(StringBuilder())
+    var i = 2
+    while (i < script.length) {
+        val c = script[i]
+        when {
+            c == '\\' && i + 1 < script.length -> {
+                val next = script[i + 1]
+                if (next == delim) parts.last().append(delim) else parts.last().append('\\').append(next)
+                i += 2
+            }
+            c == delim -> { parts.add(StringBuilder()); i++ }
+            else -> { parts.last().append(c); i++ }
+        }
+    }
+    if (parts.size < 2) return null
+    return try {
+        Triple(Regex(parts[0].toString()), parts[1].toString(), parts.getOrNull(2)?.contains('g') == true)
+    } catch (e: IllegalArgumentException) {
+        null
+    }
 }
 
 /**

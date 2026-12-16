@@ -19,6 +19,7 @@ fun ConfigRoots.loadFromDisk(): Settings = load { locator ->
  * end of input is Ctrl-D.
  */
 class JvmTerminal : Terminal {
+    val caps: Caps = Caps.of(System.getenv())
     private val keys = ArrayDeque<Key>()
     override fun write(text: String) {
         print(text)
@@ -73,6 +74,13 @@ fun main(args: Array<String>) {
         args.firstOrNull() == "serve" && args.size == 2 -> serveSession(args[1])
         args.isNotEmpty() -> init.step(args.joinToString(" "))
         else -> {
+            // A human terminal must be able to show the editor: kitty or xterm-256color. A pipe is not one.
+            if (System.console() != null) {
+                Caps.of(System.getenv()).shortfall?.let {
+                    System.err.println(it)
+                    kotlin.system.exitProcess(2)
+                }
+            }
             val editor = LineEditor(JvmTerminal())
             while (init.running) {
                 val line = editor.readLine() ?: break
