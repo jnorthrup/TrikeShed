@@ -63,4 +63,20 @@ class Reiser4RealImageTest {
         assertTrue(!none.found)
         assertEquals(2, none.position)
     }
+
+    @Test
+    fun theMountedRootDirectoryOfTheRealFile() = onImage { image ->
+        val vfs = MountedReiser4(image)
+        val items = vfs.items(null, 10)
+        println("scan: " + (items α { "${it.key} plugin ${it.pluginId}" }).view.joinToString("; "))
+        assertEquals(2, items.size)
+        val sd = Reiser4StatData.parse(items[0])
+        val entries = vfs.entries(sd.objectId)
+        println("stat-data: objectid ${sd.objectId} mode 0${sd.mode.toString(8)} nlink ${sd.nlink} size ${sd.size}; entries " +
+            (entries α { "'${it.name.text()}' -> ${it.target}" }).view.joinToString(", "))
+        assertTrue(sd.isDirectory)
+        assertTrue(sd.nlink > 0)
+        assertEquals(2, entries.size)
+        assertEquals(sd.objectId, vfs.stat(sd.objectId)!!.objectId)
+    }
 }

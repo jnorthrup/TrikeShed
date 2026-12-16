@@ -32,7 +32,7 @@ class Reiser4Lookup(val path: List<Reiser4Step>, val leaf: Reiser4Node, val posi
 }
 
 /** The first index whose key is not less than [target]; with [past], the first whose key is greater. */
-private fun Reiser4Node.bisect(target: Reiser4Key, past: Boolean): Int {
+fun Reiser4Node.bisect(target: Reiser4Key, past: Boolean): Int {
     var lo = 0
     var hi = itemCount
     while (lo < hi) {
