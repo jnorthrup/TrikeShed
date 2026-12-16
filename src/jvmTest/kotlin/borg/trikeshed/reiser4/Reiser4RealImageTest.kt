@@ -79,4 +79,16 @@ class Reiser4RealImageTest {
         assertEquals(2, entries.size)
         assertEquals(sd.objectId, vfs.stat(sd.objectId)!!.objectId)
     }
+
+    @Test
+    fun thePathResolveOnTheRealFile() = onImage { image ->
+        val vfs = MountedReiser4(image)
+        val root = Reiser4StatData.parse(vfs.items(null, 10)[0]).key
+        println("resolve from $root: '.' ${vfs.resolve(root, ".")}, '..' ${vfs.resolve(root, "..")}, 'nope' ${vfs.resolve(root, "nope")}")
+        // by fields, not ==: a key is a data class over a Series, whose equality is by reference
+        assertEquals(root.toString(), vfs.resolve(root, "")?.toString())
+        assertEquals(root.toString(), vfs.resolve(root, ".")?.toString())
+        assertEquals(root.toString(), vfs.resolve(root, "..")?.toString()) // in this image the root is its own parent
+        assertEquals(null, vfs.resolve(root, "nope"))
+    }
 }
