@@ -82,7 +82,7 @@ class Reiser4Format40Super private constructor(val bytes: Series<Byte>) {
     /** Which node layout the tree's nodes use: NODE40_ID or NODE41_ID. */
     val nodePluginId: Int get() = bytes.u32le(84).toInt()
 
-    /** A key is 24 bytes when set; a small key is 16, which this read path does not carry. */
+    /** Keys are four elements, 32 bytes, when set; three elements, 24 bytes, when clear (key.h). */
     val largeKeys: Boolean get() = flags and FORMAT40_LARGE_KEYS != 0L
 
     companion object {

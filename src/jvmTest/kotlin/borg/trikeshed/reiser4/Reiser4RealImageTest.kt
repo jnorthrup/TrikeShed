@@ -1,42 +1,41 @@
 package borg.trikeshed.reiser4
 
+import borg.trikeshed.btrfs.BtrfsUringFileVolume
 import borg.trikeshed.lib.*
-import borg.trikeshed.userspace.nio.ByteBuffer
-import borg.trikeshed.userspace.nio.Volume
+import borg.trikeshed.userspace.nio.channels.UringChannels
+import borg.trikeshed.userspace.nio.spi.currentNioCapabilityReport
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import java.io.File
-import java.io.RandomAccessFile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** A read-only Volume over a file: the JVM's binding for the test; the reads are the Volume's blocks. */
-private class FileVolume(private val file: RandomAccessFile, override val blockSize: Int) : Volume {
-    override val capacity: Long = file.length() / blockSize
-
-    override suspend fun read(lba: Long, count: Int): ByteBuffer {
-        val bytes = ByteArray(count * blockSize)
-        file.seek(lba * blockSize)
-        file.readFully(bytes)
-        return ByteBuffer.wrap(bytes)
-    }
-
-    override suspend fun write(lba: Long, data: ByteBuffer) = throw UnsupportedOperationException("read-only")
-
-    override suspend fun sync() = Unit
-}
-
 /**
- * The whole real image, mkfs.reiser4's 32 MiB test.reiser4 in the profile scratch, through a file-backed Volume.
- * Skipped with a reason when the file is absent; the same checks run on the hex-cut blocks in Reiser4ImageTest.
+ * The whole real image, mkfs.reiser4's 32 MiB test.reiser4 in the profile scratch, through BtrfsUringFileVolume: the
+ * existing file-backed userspace.nio.Volume, read-only, over the uring channel (the emulated backend on a host with
+ * no io_uring). Skipped with a reason when the file is absent; the same checks run on the hex-cut blocks in
+ * Reiser4ImageTest.
  */
 class Reiser4RealImageTest {
     private val path = File(java.lang.System.getProperty("user.home"), ".hermes/profiles/src-trikeshed/cache/scratch/reiser4/test.reiser4")
 
     private fun <T> onImage(body: suspend (Reiser4Image) -> T): T {
         assumeTrue(path.isFile, "the real reiser4 image is absent: $path")
-        return RandomAccessFile(path, "r").use { runBlocking { body(Reiser4Image.open(FileVolume(it, 4096))) } }
+        return runBlocking {
+            coroutineScope {
+                val channel = UringChannels.open(this, 8)
+                var volume: BtrfsUringFileVolume? = null
+                try {
+                    volume = BtrfsUringFileVolume.open(channel, path.path, 4096, path.length() / 4096, create = false, resize = false,
+                        backendReport = currentNioCapabilityReport(), readOnly = true)
+                    body(Reiser4Image.open(volume))
+                } finally {
+                    try { volume?.drain() } finally { channel.drain() }
+                }
+            }
+        }
     }
 
     private fun key(locality: Long, type: Reiser4ItemType, objectId: Long) = Reiser4Key.of(locality, type, objectId, 0, large = true)
