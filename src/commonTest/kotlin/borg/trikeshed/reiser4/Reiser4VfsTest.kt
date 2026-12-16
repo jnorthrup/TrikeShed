@@ -211,4 +211,40 @@ class Reiser4VfsTest {
         assertTrue(runBlocking { vfs.lookup(statKey(42, 101)) }.found)
         assertTrue(!runBlocking { vfs.lookup(statKey(42, 105)) }.found)
     }
+
+    /** What the real image has none of: under locality 42, 100 a regular file, 110 a symlink to "/etc/motd" (bits 0, 1, 3), 111 a symlink mode whose stat-data has no symlink extension. Root 20 points at leaf 21. */
+    fun symlinkVolume(): InMemoryVolume = InMemoryVolume(4096, 32).also { v ->
+        runBlocking {
+            for ((lba, bytes) in _l[
+                16L j masterRecord(),
+                17L j format40Record(nodePluginId = 0, rootBlock = 20, height = 2, blockCount = 32),
+                20L j node(2, _l[pointer(statKey(42, 100), 21)]),
+                21L j node(1, _l[
+                    sd(42, 100, 0x81a4, 1, 11),
+                    NodeItem(statKey(42, 110), STATIC_STAT_DATA_ID, statDataBody(0xa1ff, 1, 9, mask = 0x000b, extension = hex("2f6574632f6d6f746400"))),
+                    sd(42, 111, 0xa1ff, 1, 9),
+                ]),
+            ]) v.write(lba, ByteBuffer.wrap(bytes))
+        }
+    }
+
+    val links: Reiser4Vfs = MountedReiser4(runBlocking { Reiser4Image.open(symlinkVolume()) })
+
+    @Test
+    fun aHandBuiltSymlinksTargetIsAnsweredByReadlinkAndANonSymlinkIsRefused() {
+        val target = runBlocking { links.readlink(110) }
+        println("readlink 110: '${target.text()}' (${target.size} bytes); the stat-data's mode 0${runBlocking { links.stat(110) }!!.mode.toString(8)}")
+        assertEquals("/etc/motd", target.text())
+        val regular = assertFailsWith<IllegalArgumentException> { runBlocking { links.readlink(100) } }
+        println("refused: ${regular.message}")
+        assertTrue(regular.message!!.contains("object 100 is not a symlink: mode 100644"), regular.message)
+        val bare = assertFailsWith<IllegalArgumentException> { runBlocking { links.readlink(111) } }
+        println("refused: ${bare.message}")
+        assertTrue(bare.message!!.contains("object 111 has a symlink mode but no symlink extension"), bare.message)
+        assertTrue(assertFailsWith<IllegalArgumentException> { runBlocking { links.readlink(999) } }.message!!.contains("no stat-data for object 999"))
+        // the real image's root directory is no symlink either
+        assertTrue(assertFailsWith<IllegalArgumentException> { runBlocking { real.readlink(42) } }.message!!.contains("object 42 is not a symlink: mode 40755"))
+        // a symlink is not a regular file: read stays the regular file's verb
+        assertTrue(assertFailsWith<IllegalArgumentException> { runBlocking { links.read(110, 0, 9) } }.message!!.contains("not a regular file"))
+    }
 }

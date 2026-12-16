@@ -46,6 +46,16 @@ suspend fun Reiser4Vfs.resolve(root: Reiser4Key, path: String): Reiser4Key? {
     return key
 }
 
+/**
+ * The target of symlink [objectId]: the bytes its stat-data's symlink extension holds. Refused when no stat-data names the
+ * object, when its mode is not a symlink's, or when a symlink's stat-data has no symlink extension.
+ */
+suspend fun Reiser4Vfs.readlink(objectId: Long): Series<Byte> {
+    val sd = requireNotNull(stat(objectId)) { "no stat-data for object $objectId" }
+    require(sd.isSymlink) { "object $objectId is not a symlink: mode ${sd.mode.toString(8)}" }
+    return requireNotNull(sd.symlinkTarget) { "object $objectId has a symlink mode but no symlink extension: extension mask 0x${sd.extmask.toString(16)}" }
+}
+
 /** forward.h item_id: the item plugins that hold a file's bytes; extent.h: what a unit's start says. */
 const val EXTENT_POINTER_ID = 5
 const val FORMATTING_ID = 6
