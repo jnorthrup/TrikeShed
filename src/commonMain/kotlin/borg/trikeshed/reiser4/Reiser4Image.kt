@@ -86,7 +86,8 @@ class Reiser4Image private constructor(val volume: Volume, val master: Reiser4Ma
     companion object {
         /**
          * The image on [volume]. With [replay] the journal is replayed first, as the kernel's mount does (reiser4_journal_replay, then the
-         * superblock is read again): a log that cannot be replayed refuses the open, and nothing was written. Without it the volume is only read.
+         * superblock is read again): a log that cannot be replayed refuses the open, with the transactions before the one that cannot be taken already
+         * replayed and flushed, as the kernel's mount leaves them, and nothing of that one written. Without it the volume is only read.
          */
         suspend fun open(volume: Volume, replay: Boolean = false): Reiser4Image {
             val image = read(volume)

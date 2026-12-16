@@ -169,25 +169,32 @@ suspend fun Reiser4Image.commit(tx: Reiser4Transaction) {
 class Reiser4TxReplay(val tx: Long, val generation: Long?, val applied: Boolean)
 
 /**
- * The transactions the header names and the footer has not flushed, oldest first, each completed (replay_oldest_transaction, replay_transaction). The log
- * is walked and every entry and after-image read before a block is written, so a log that cannot be taken refuses with the block and byte offset it ends at
- * and writes nothing: the walk's own stop (a wrong magic, a block outside the filesystem, a ring that is not the head's `total`), an entry outside the
+ * The transactions the header names and the footer has not flushed, oldest first, each completed (replay_oldest_transaction, replay_transaction), one at a
+ * time as the C does: a transaction's entries and after-images are read and checked, its blocks are written back, the footer names it flushed, and only then
+ * is the next taken. So a log that cannot be taken is refused at the first transaction that cannot be, with the block and byte offset it ends at, and the
+ * transactions before it stay replayed and flushed (the C's mount fails the same way, after the footer has moved), nothing of it or of the ones after it written.
+ * What cannot be taken: the walk's own stop (a wrong magic, a block outside the filesystem, a ring that is not the head's `total`), an entry outside the
  * filesystem, a record that is not the last holding fewer entries than fill one (the C fills them in order), and, for a head with an `id`, a last entry
- * that is not the superblock with `flushes` the `id`. A transaction whose generation is newer than the superblock's is written back; one that is not newer
- * is already in place (the superblock is written last) and only has its footer written; one with no `id`, as the kernel writes them, is written back as
- * the C does. Nothing pending: an empty result.
+ * that is not the superblock with `flushes` the `id`. A head that cannot be read ends the chain the walk follows back from the header, and the oldest pending
+ * transaction is never reached, so nothing is played (replay_oldest_transaction's search fails the same way). A transaction whose generation is newer than
+ * the superblock's is written back; one that is not newer is already in place (the superblock is written last) and only has its footer written; one with
+ * no `id`, as the kernel writes them, is written back as the C does. Nothing pending: an empty result. The records stay where they are: the footer is
+ * the C's only mark, and a log whose footer names the header's transaction is replayed.
  */
 suspend fun Reiser4Image.replay(): Series<Reiser4TxReplay> {
     val journal = journal()
     if (journal.empty) return emptySeriesOf()
     val stop = journal.log.stop
-    require(stop == null) { stop!!.message }
     val records = journal.log.records
+    val heads = records.filter { it.kind == Reiser4RecordKind.TxHead }
+    val whole = if (stop == null) heads.size else heads.size - 1 // the walk keeps, last, the head of the transaction whose ring it could not take
     val capacity = wanderRecordCapacity(blockSize)
     val played = mutableListOf<Reiser4TxReplay>()
+    var flushed = journal.footer.lastFlushedTx
     fun at(nr: Long, why: String) = "the log ends at block $nr (byte offset ${nr * blockSize}): $why"
-    for (head in records.filter { it.kind == Reiser4RecordKind.TxHead }.view) {
+    for (head in heads.take(whole).view) {
         val txHead = Reiser4TxHead(head.record)
+        if (txHead.prevTx != flushed) break // a chain the walk could not follow to the footer: this head is not the oldest pending one
         val own = records.filter { it.tx == head.tx && it.kind == Reiser4RecordKind.WanderRecord }
         val originals = mutableListOf<Long>()
         val wandered = mutableListOf<Long>()
@@ -224,7 +231,9 @@ suspend fun Reiser4Image.replay(): Series<Reiser4TxReplay> {
             writeSuper(c)
         }
         writeFooter(c)
+        flushed = head.tx
         played.add(Reiser4TxReplay(head.tx, generation, applied))
     }
+    require(stop == null) { stop!!.message }
     return played.toSeries()
 }

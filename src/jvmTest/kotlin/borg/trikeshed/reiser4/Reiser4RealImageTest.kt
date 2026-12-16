@@ -265,6 +265,65 @@ class Reiser4RealImageTest {
     }
 
     /**
+     * Three transactions pending in one log on a COPY of the real file (`pend`: items 1..3 into the leaf, generations 1..3, heads 43, 53, 63). In a copy of that
+     * file the third's wander record is torn (its front half zeroed): the open with replay refuses at the record's offset, the first two are in place, and the
+     * blocks that differ from the file before the open are the superblock, the footer, the leaf and the first two transactions' own blocks. In the other copy
+     * all three are replayed, flushes is 3, and a second replay and a second open with replay change no byte (sha256 before and after). The original is untouched.
+     */
+    @Test
+    fun threePendingTransactionsOnACopyOfTheRealFileAreReplayedOnceAndATornThirdStopsAfterTwo() {
+        assumeTrue(path.isFile, "the real reiser4 image is absent: $path")
+        val original = sha256(path)
+        val made = mutableListOf<File>()
+        fun snapshot(of: File, tag: String): File = File.createTempFile("test.reiser4-m11-$tag-", ".img", path.parentFile).also { made.add(it); of.copyTo(it, overwrite = true) }
+        try {
+            val work = snapshot(path, "work")
+            onFile(work, readOnly = false) { image ->
+                val a = image.pend(1, 0, 40)
+                val b = image.pend(2, a.head, 50)
+                image.pend(3, b.head, 60)
+            }
+            val torn = snapshot(work, "torn")
+            java.io.RandomAccessFile(torn, "rw").use { it.seek(64L * 4096); it.write(ByteArray(2048)) }
+            val pendingTorn = snapshot(torn, "torn-before")
+            val tornSha = sha256(torn)
+            onFile(torn, readOnly = false) { image ->
+                val e = kotlin.test.assertFailsWith<IllegalArgumentException> { Reiser4Image.open(image.volume, replay = true) }
+                println("torn third on the file copy: refused: ${e.message}; sha256 before $tornSha, after ${sha256(torn)} (the first two are in place)")
+                assertTrue(e.message!!.contains("the log ends at block 64 (byte offset ${64 * 4096})"), e.message)
+            }
+            onFile(torn, readOnly = true) { image ->
+                val journal = image.journal()
+                println("torn third on the file copy: flushes ${image.format.flushes}, header ${journal.header.lastCommittedTx}, footer ${journal.footer.lastFlushedTx}, walk stop at block ${journal.log.stop?.block}")
+                assertEquals(2L, image.format.flushes)
+                assertEquals(_l[53L, 63L], _l[journal.footer.lastFlushedTx, journal.header.lastCommittedTx])
+                assertTrue(image.lookup(pendingKey(2)).found && !image.lookup(pendingKey(3)).found)
+            }
+            println("blocks the open with replay wrote on the torn copy: ${blocksDiffering(pendingTorn, torn)}")
+            assertEquals(_l[17, 20, 24, 101, 102], blocksDiffering(pendingTorn, torn))
+            // the same three, whole
+            onFile(work, readOnly = false) { image ->
+                val played = Reiser4Image.open(image.volume, replay = true)
+                println("whole copy: replay on open, flushes ${played.format.flushes}, footer ${played.journal().footer.lastFlushedTx}")
+                assertEquals(3L, played.format.flushes)
+                assertTrue((1..3).all { played.lookup(pendingKey(it)).found })
+            }
+            val replayed = sha256(work)
+            onFile(work, readOnly = false) { image ->
+                val second = Reiser4Image.read(image.volume).replay()
+                val reopened = Reiser4Image.open(image.volume, replay = true)
+                println("a second replay played ${second.size}; flushes ${reopened.format.flushes}; sha256 before $replayed, after ${sha256(work)}")
+                assertEquals(0, second.size)
+                assertTrue(reopened.journal().empty)
+            }
+            assertEquals(replayed, sha256(work), "a replay of nothing changes no byte")
+            assertEquals(original, sha256(path))
+        } finally {
+            made.forEach { it.delete() }
+        }
+    }
+
+    /**
      * The write on real bytes, on a COPY in the profile scratch dir next to the original: insert one item into the leaf under the root, write
      * that block through the read-write volume, reopen the copy from its file, find the item by lookup. The original's sha256 is taken before
      * the copy is made and after the copy is edited, and the copy differs from the original in that one block only.
