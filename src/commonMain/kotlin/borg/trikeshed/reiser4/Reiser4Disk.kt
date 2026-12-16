@@ -47,3 +47,24 @@ fun Series<Byte>.ih40Offset(at: Int, keyBytes: Int): Int = u16le(at + keyBytes)
 fun Series<Byte>.ih40Flags(at: Int, keyBytes: Int): Int = u16le(at + keyBytes + 2)
 
 fun Series<Byte>.ih40PluginId(at: Int, keyBytes: Int): Int = u16le(at + keyBytes + 4)
+
+/*
+ * The writers, the readers' inverse: a little-endian word into a block being edited (dformat.h's cpu_to_le16 and
+ * cpu_to_le32 behind nh40_set_* and ih40_set_*). Only an edit's own copy of a block is ever written.
+ */
+
+/** A little-endian 16-bit word [v] at [at]. */
+fun ByteArray.putU16le(at: Int, v: Int) {
+    this[at] = v.toByte()
+    this[at + 1] = (v ushr 8).toByte()
+}
+
+/** A little-endian 32-bit word [v] at [at]. */
+fun ByteArray.putU32le(at: Int, v: Long) {
+    for (k in 0 until 4) this[at + k] = (v ushr (8 * k)).toByte()
+}
+
+/** The bytes of [s] at [at]. */
+fun ByteArray.putSeries(at: Int, s: Series<Byte>) {
+    for (k in 0 until s.size) this[at + k] = s[k]
+}

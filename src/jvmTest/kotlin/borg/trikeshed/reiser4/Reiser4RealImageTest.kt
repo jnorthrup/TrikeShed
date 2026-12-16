@@ -21,22 +21,27 @@ import kotlin.test.assertTrue
 class Reiser4RealImageTest {
     private val path = File(java.lang.System.getProperty("user.home"), ".hermes/profiles/src-trikeshed/cache/scratch/reiser4/test.reiser4")
 
-    private fun <T> onImage(body: suspend (Reiser4Image) -> T): T {
-        assumeTrue(path.isFile, "the real reiser4 image is absent: $path")
-        return runBlocking {
-            coroutineScope {
-                val channel = UringChannels.open(this, 8)
-                var volume: BtrfsUringFileVolume? = null
-                try {
-                    volume = BtrfsUringFileVolume.open(channel, path.path, 4096, path.length() / 4096, create = false, resize = false,
-                        backendReport = currentNioCapabilityReport(), readOnly = true)
-                    body(Reiser4Image.open(volume))
-                } finally {
-                    try { volume?.drain() } finally { channel.drain() }
-                }
+    /** [file] opened through the uring channel as a Volume, read-only or read-write, and handed to [body] as an image. */
+    private fun <T> onFile(file: File, readOnly: Boolean, body: suspend (Reiser4Image) -> T): T = runBlocking {
+        coroutineScope {
+            val channel = UringChannels.open(this, 8)
+            var volume: BtrfsUringFileVolume? = null
+            try {
+                volume = BtrfsUringFileVolume.open(channel, file.path, 4096, file.length() / 4096, create = false, resize = false,
+                    backendReport = currentNioCapabilityReport(), readOnly = readOnly)
+                body(Reiser4Image.open(volume))
+            } finally {
+                try { volume?.drain() } finally { channel.drain() }
             }
         }
     }
+
+    private fun <T> onImage(body: suspend (Reiser4Image) -> T): T {
+        assumeTrue(path.isFile, "the real reiser4 image is absent: $path")
+        return onFile(path, true, body)
+    }
+
+    private fun sha256(file: File): String = java.security.MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
 
     private fun key(locality: Long, type: Reiser4ItemType, objectId: Long) = Reiser4Key.of(locality, type, objectId, 0, large = true)
 
@@ -142,5 +147,58 @@ class Reiser4RealImageTest {
         assertEquals(0, status.message.size)
         assertEquals(Reiser4MountVerdict.Ok, status.verdict)
         assertEquals(0L, image.format.flushes)
+    }
+
+    /**
+     * The write on real bytes, on a COPY in the profile scratch dir next to the original: insert one item into the leaf under the root, write
+     * that block through the read-write volume, reopen the copy from its file, find the item by lookup. The original's sha256 is taken before
+     * the copy is made and after the copy is edited, and the copy differs from the original in that one block only.
+     */
+    @Test
+    fun anItemInsertedIntoTheLeafOfACopyIsWrittenAndFoundAfterReopening() {
+        assumeTrue(path.isFile, "the real reiser4 image is absent: $path")
+        val original = sha256(path)
+        val copy = File.createTempFile("test.reiser4-m7-", ".img", path.parentFile)
+        try {
+            path.copyTo(copy, overwrite = true)
+            assertEquals(original, sha256(copy), "the copy begins as the original")
+            val newKey = key(0xFFFF, Reiser4ItemType.BODY, 1)
+            val body = "item written by the m7 edit".encodeToByteArray()
+            val FORMATTING_ID = 6
+            val leafBlock = onFile(copy, readOnly = false) { image ->
+                val walk = image.leftmostLeaf()
+                val block = walk.path.last().block
+                val edited = walk.leaf.insert(newKey, FORMATTING_ID, body.toSeries())
+                println("copy ${copy.name}: leaf block $block, ${walk.leaf.itemCount} items, free space ${walk.leaf.freeSpace} -> ${edited.itemCount} items, free space ${edited.freeSpace}")
+                assertEquals(walk.leaf.freeSpace - body.size - ih40Bytes(image.keyBytes), edited.freeSpace)
+                image.writeNode(block, edited)
+                block
+            }
+            // reopened from the file: a new channel, a new volume, a new image
+            onFile(copy, readOnly = true) { image ->
+                val found = image.lookup(newKey)
+                println("reopened copy: lookup $newKey found ${found.found} at ${found.position} of ${found.leaf.itemCount} items, path ${found.path.joinToString(" / ")}")
+                assertTrue(found.found)
+                assertEquals(2, found.position)
+                assertEquals(3, found.leaf.itemCount)
+                assertEquals(_l[23L, leafBlock], found.path.map { it.block })
+                assertTrue(found.item!!.body.isAscii("item written by the m7 edit"))
+                assertEquals(FORMATTING_ID, found.item!!.pluginId)
+                assertTrue(image.lookup(key(41, Reiser4ItemType.STAT_DATA, 42)).found, "the stat-data item is still there")
+                assertEquals(COMPOUND_DIR_ID, image.lookup(Reiser4Key.of(42, Reiser4ItemType.FILE_NAME, 0, 0, large = true)).item!!.pluginId)
+            }
+            // the copy differs from the original in the leaf block and nowhere else
+            val was = path.readBytes()
+            val now = copy.readBytes()
+            assertEquals(was.size, now.size)
+            val changed = (0 until was.size / 4096).filter { b -> !was.copyOfRange(b * 4096, b * 4096 + 4096).contentEquals(now.copyOfRange(b * 4096, b * 4096 + 4096)) }
+            println("blocks that differ between the copy and the original: $changed of ${was.size / 4096}")
+            assertEquals(_l[leafBlock.toInt()], changed)
+            println("original sha256 before ${original}, after ${sha256(path)}; copy sha256 ${sha256(copy)}")
+            assertEquals(original, sha256(path), "the original is untouched")
+            assertTrue(sha256(copy) != original)
+        } finally {
+            copy.delete()
+        }
     }
 }

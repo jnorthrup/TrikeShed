@@ -18,6 +18,21 @@ import borg.trikeshed.media.u64le
  * (length_by_coord_node40). The offset is in bytes.
  */
 
+/**
+ * csum_node41: crc32c, seed ~0, over the node40 header and then the block from the end of the node41 header,
+ * the csum field itself skipped. The kernel's crypto_shash_update leaves the raw register with no final
+ * inversion; borg's crc32c finishes with one, so the value is its inverse. The two runs are joined in a copy
+ * because borg's crc32c takes one run of bytes.
+ */
+fun Series<Byte>.node41Csum(): Long {
+    val head = Reiser4NodeKind.NODE40.headerBytes
+    val from = Reiser4NodeKind.NODE41.headerBytes
+    val run = ByteArray(head + size - from)
+    for (k in 0 until head) run[k] = this[k]
+    for (k in from until size) run[head + k - from] = this[k]
+    return crc32c(run, 0, run.size).inv().toLong() and 0xffffffffL
+}
+
 /** reiser4_node_id: the plugin id in the node's first two bytes, its magic, and the header size. */
 enum class Reiser4NodeKind(val pluginId: Int, val magic: Long, val headerBytes: Int) {
     NODE40(0, 0x52344653L, 28),
@@ -46,24 +61,13 @@ class Reiser4Node private constructor(val bytes: Series<Byte>, val kind: Reiser4
     /** node41's checksum as stored; null in a node40. */
     val csum: Long? get() = if (kind == Reiser4NodeKind.NODE41) bytes.u32le(28) else null
 
-    /**
-     * csum_node41: crc32c, seed ~0, over the node40 header and then the block from the end of the node41 header,
-     * the csum field itself skipped. The kernel's crypto_shash_update leaves the raw register with no final
-     * inversion; borg's crc32c finishes with one, so the value is its inverse. The two runs are joined in a copy
-     * because borg's crc32c takes one run of bytes.
-     */
-    val computedCsum: Long get() {
-        val head = Reiser4NodeKind.NODE40.headerBytes
-        val from = Reiser4NodeKind.NODE41.headerBytes
-        val run = ByteArray(head + bytes.size - from)
-        for (k in 0 until head) run[k] = bytes[k]
-        for (k in from until bytes.size) run[head + k - from] = bytes[k]
-        return crc32c(run, 0, run.size).inv().toLong() and 0xffffffffL
-    }
+    /** [node41Csum] of this block. */
+    val computedCsum: Long get() = bytes.node41Csum()
 
     private fun headerAt(pos: Int): Int = ih40At(bytes.size, pos, keyBytes)
 
-    private fun offsetOf(pos: Int): Int = bytes.ih40Offset(headerAt(pos), keyBytes)
+    /** node40_ih_at + ih40_get_offset: where item [pos]'s bytes start in the block. */
+    fun offsetOf(pos: Int): Int = bytes.ih40Offset(headerAt(pos), keyBytes)
 
     /** The key of item [pos], a slice of the item table. */
     fun keyAt(pos: Int): Reiser4Key = bytes.ih40Key(headerAt(pos), keyBytes)

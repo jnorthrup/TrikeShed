@@ -1,6 +1,7 @@
 package borg.trikeshed.reiser4
 
 import borg.trikeshed.lib.*
+import borg.trikeshed.userspace.nio.ByteBuffer
 import borg.trikeshed.userspace.nio.Volume
 
 /*
@@ -20,6 +21,14 @@ suspend fun Volume.readBytes(at: Long, size: Int): ByteArray {
     require(buffer.remaining() == all.size) { "short volume read: ${buffer.remaining()} of ${all.size} bytes" }
     buffer.get(all)
     return if (skip == 0 && size == all.size) all else all.copyOfRange(skip, skip + size)
+}
+
+/** [bytes] written at byte offset [at]: whole blocks of the volume only, the write is not split or padded. */
+suspend fun Volume.writeBytes(at: Long, bytes: ByteArray) {
+    require(at >= 0 && bytes.isNotEmpty() && at % blockSize == 0L && bytes.size % blockSize == 0 && at <= blockSize.toLong() * capacity - bytes.size) {
+        "a write of ${bytes.size} bytes at $at is not whole blocks of the volume's $blockSize inside its $capacity blocks"
+    }
+    write(at / blockSize, ByteBuffer.wrap(bytes))
 }
 
 class Reiser4Image private constructor(val volume: Volume, val master: Reiser4MasterSuper, val format: Reiser4Format40Super) {
@@ -43,6 +52,24 @@ class Reiser4Image private constructor(val volume: Volume, val master: Reiser4Ma
         require(node.kind.pluginId == format.nodePluginId) { "block $nr is a ${node.kind}, the superblock's node plugin is ${format.nodePluginId}" }
         require(node.level == level) { "block $nr is at level ${node.level}, its parent said $level" }
         return node
+    }
+
+    /**
+     * Filesystem block [nr] written in place through the volume, then synced. One block, no journal and no ordering:
+     * a crash between this and the rest of an edit leaves the tree as the write left it (see [Reiser4Transaction]).
+     */
+    suspend fun writeBlock(nr: Long, bytes: Series<Byte>) {
+        require(nr >= 0 && nr < format.blockCount) { "block $nr is outside the filesystem's ${format.blockCount} blocks" }
+        require(bytes.size == blockSize) { "block $nr is $blockSize bytes, not ${bytes.size}" }
+        volume.writeBytes(nr * blockSize, bytes.toArray())
+        volume.sync()
+    }
+
+    /** [node] written as block [nr]: of the node plugin the format40 superblock names and the image's key width. */
+    suspend fun writeNode(nr: Long, node: Reiser4Node) {
+        require(node.kind.pluginId == format.nodePluginId) { "a ${node.kind} is not the superblock's node plugin ${format.nodePluginId}" }
+        require(node.keyBytes == keyBytes) { "the node's keys are ${node.keyBytes} bytes, the image's $keyBytes" }
+        writeBlock(nr, node.bytes)
     }
 
     /** The root: format40's root block, at format40's tree height. */
