@@ -28,6 +28,21 @@ interface Reiser4Vfs {
     suspend fun read(objectId: Long, offset: Long, count: Int): Series<Byte>
 }
 
+/**
+ * The stat-data key [path] names, walked from [root] (a directory's stat-data key) one component
+ * at a time; null when a component is not an entry. An empty path is [root] itself. "." and ".."
+ * are ordinary entries, as the directory item holds them.
+ */
+suspend fun Reiser4Vfs.resolve(root: Reiser4Key, path: String): Reiser4Key? {
+    var key = root
+    for (part in path.split('/')) {
+        if (part.isEmpty()) continue
+        val entry = entries(key.objectId).view.firstOrNull { it.name.asString() == part } ?: return null
+        key = entry.target
+    }
+    return key
+}
+
 /** forward.h item_id: the item plugins that hold a file's bytes; extent.h: what a unit's start says. */
 const val EXTENT_POINTER_ID = 5
 const val FORMATTING_ID = 6
