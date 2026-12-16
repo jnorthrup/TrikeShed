@@ -28,23 +28,22 @@ fun Series<Byte>.hasMagic(at: Int, magic: ByteArray): Boolean {
 }
 
 /*
- * item_header40 (plugin/node/node40.h), 30 bytes: the key, then d16 offset, d16 flags, d16 plugin_id.
- * The table sits at the END of the node, item 0 last (node40_ih_at: header at node end - pos - 1).
+ * item_header40 (plugin/node/node40.h): the key, then d16 offset, d16 flags, d16 plugin_id - 30 bytes with a
+ * small key, 38 with a large one (format40's FORMAT40_LARGE_KEYS). The table sits at the END of the node, item 0
+ * last (node40_ih_at: header at node end - pos - 1). Every accessor takes the key's width.
  */
-const val IH40_BYTES = 30
-const val IH40_KEY = 0
-const val IH40_OFFSET = Reiser4Key.KEY_BYTES
-const val IH40_FLAGS = IH40_OFFSET + 2
-const val IH40_PLUGIN_ID = IH40_FLAGS + 2
+const val IH40_TAIL_BYTES = 6
+
+fun ih40Bytes(keyBytes: Int): Int = keyBytes + IH40_TAIL_BYTES
 
 /** Where the header of item [pos] starts in a node of [nodeBytes] bytes. */
-fun ih40At(nodeBytes: Int, pos: Int): Int = nodeBytes - (pos + 1) * IH40_BYTES
+fun ih40At(nodeBytes: Int, pos: Int, keyBytes: Int): Int = nodeBytes - (pos + 1) * ih40Bytes(keyBytes)
 
 /** ih40_get_*: the item header starting at [at]. */
-fun Series<Byte>.ih40Key(at: Int): Reiser4Key = Reiser4Key(field(at + IH40_KEY, Reiser4Key.KEY_BYTES))
+fun Series<Byte>.ih40Key(at: Int, keyBytes: Int): Reiser4Key = Reiser4Key(field(at, keyBytes))
 
-fun Series<Byte>.ih40Offset(at: Int): Int = u16le(at + IH40_OFFSET)
+fun Series<Byte>.ih40Offset(at: Int, keyBytes: Int): Int = u16le(at + keyBytes)
 
-fun Series<Byte>.ih40Flags(at: Int): Int = u16le(at + IH40_FLAGS)
+fun Series<Byte>.ih40Flags(at: Int, keyBytes: Int): Int = u16le(at + keyBytes + 2)
 
-fun Series<Byte>.ih40PluginId(at: Int): Int = u16le(at + IH40_PLUGIN_ID)
+fun Series<Byte>.ih40PluginId(at: Int, keyBytes: Int): Int = u16le(at + keyBytes + 4)

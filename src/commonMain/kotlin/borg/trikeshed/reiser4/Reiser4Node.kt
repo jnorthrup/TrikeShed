@@ -1,5 +1,6 @@
 package borg.trikeshed.reiser4
 
+import borg.trikeshed.couch.isam.crc32c
 import borg.trikeshed.lib.*
 import borg.trikeshed.media.u32le
 import borg.trikeshed.media.u64le
@@ -11,7 +12,8 @@ import borg.trikeshed.media.u64le
  *
  * node40_header is 28 bytes packed: plugin_id d16, nr_items d16, free_space d16, free_space_start d16,
  * magic d32, mkfs_id d32, flush_id d64, flags d16, level d8, pad d8. node41_header is the same plus a d32
- * checksum. The item table is node40's in both: item_header40, 30 bytes, at the end, item 0 last.
+ * checksum. The item table is node40's in both: item_header40 (the key + 6 bytes: 30 with a small key, 38 with a
+ * large one), at the end, item 0 last.
  * An item has no length field; it runs to the next item's offset, the last to free_space_start
  * (length_by_coord_node40). The offset is in bytes.
  */
@@ -30,7 +32,7 @@ enum class Reiser4NodeKind(val pluginId: Int, val magic: Long, val headerBytes: 
 /** One item: its header's key, flags and plugin id, and its bytes as a slice of the node. */
 class Reiser4Item(val key: Reiser4Key, val flags: Int, val pluginId: Int, val offset: Int, val body: Series<Byte>)
 
-class Reiser4Node private constructor(val bytes: Series<Byte>, val kind: Reiser4NodeKind) {
+class Reiser4Node private constructor(val bytes: Series<Byte>, val kind: Reiser4NodeKind, val keyBytes: Int) {
     val itemCount: Int get() = bytes.u16le(2)
     val freeSpace: Int get() = bytes.u16le(4)
     val freeSpaceStart: Int get() = bytes.u16le(6)
@@ -41,26 +43,52 @@ class Reiser4Node private constructor(val bytes: Series<Byte>, val kind: Reiser4
     /** 1 is the leaf level, 2 the twig; the root is the largest. */
     val level: Int get() = bytes.u8(26)
 
-    /** node41's checksum; null in a node40. */
+    /** node41's checksum as stored; null in a node40. */
     val csum: Long? get() = if (kind == Reiser4NodeKind.NODE41) bytes.u32le(28) else null
 
-    private fun offsetOf(pos: Int): Int = bytes.ih40Offset(ih40At(bytes.size, pos))
+    /**
+     * csum_node41: crc32c, seed ~0, over the node40 header and then the block from the end of the node41 header,
+     * the csum field itself skipped. The kernel's crypto_shash_update leaves the raw register with no final
+     * inversion; borg's crc32c finishes with one, so the value is its inverse. The two runs are joined in a copy
+     * because borg's crc32c takes one run of bytes.
+     */
+    val computedCsum: Long get() {
+        val head = Reiser4NodeKind.NODE40.headerBytes
+        val from = Reiser4NodeKind.NODE41.headerBytes
+        val run = ByteArray(head + bytes.size - from)
+        for (k in 0 until head) run[k] = bytes[k]
+        for (k in from until bytes.size) run[head + k - from] = bytes[k]
+        return crc32c(run, 0, run.size).inv().toLong() and 0xffffffffL
+    }
+
+    private fun headerAt(pos: Int): Int = ih40At(bytes.size, pos, keyBytes)
+
+    private fun offsetOf(pos: Int): Int = bytes.ih40Offset(headerAt(pos), keyBytes)
+
+    /** The key of item [pos], a slice of the item table. */
+    fun keyAt(pos: Int): Reiser4Key = bytes.ih40Key(headerAt(pos), keyBytes)
+
+    /** The item plugin id of item [pos], from the item table. */
+    fun pluginIdAt(pos: Int): Int = bytes.ih40PluginId(headerAt(pos), keyBytes)
 
     /** The items in table order, each a slice; [parse] has already checked the table, so this does not throw. */
     val items: Series<Reiser4Item> get() = itemCount j { pos: Int ->
-        val at = ih40At(bytes.size, pos)
+        val at = headerAt(pos)
         val start = offsetOf(pos)
         val end = if (pos == itemCount - 1) freeSpaceStart else offsetOf(pos + 1)
-        Reiser4Item(bytes.ih40Key(at), bytes.ih40Flags(at), bytes.ih40PluginId(at), start, bytes[start until end])
+        Reiser4Item(bytes.ih40Key(at, keyBytes), bytes.ih40Flags(at, keyBytes), bytes.ih40PluginId(at, keyBytes), start, bytes[start until end])
     }
 
     companion object {
-        fun parse(bytes: Series<Byte>): Reiser4Node {
+        /** [keyBytes]: [Reiser4Key.KEY_BYTES] or [Reiser4Key.LARGE_KEY_BYTES], by the format40 superblock's large-keys flag. */
+        fun parse(bytes: Series<Byte>, keyBytes: Int): Reiser4Node {
+            require(keyBytes == Reiser4Key.KEY_BYTES || keyBytes == Reiser4Key.LARGE_KEY_BYTES) { "bad key width $keyBytes" }
             require(bytes.size >= Reiser4NodeKind.NODE40.headerBytes) { "a reiser4 node is at least ${Reiser4NodeKind.NODE40.headerBytes} bytes, not ${bytes.size}" }
             val kind = requireNotNull(Reiser4NodeKind.of(bytes.u16le(0), bytes.u32le(8))) { "not a reiser4 node: wrong plugin id or magic" }
             require(bytes.size >= kind.headerBytes) { "a ${kind.name} node is at least ${kind.headerBytes} bytes, not ${bytes.size}" }
-            val node = Reiser4Node(bytes, kind)
-            val table = node.itemCount.toLong() * IH40_BYTES
+            val node = Reiser4Node(bytes, kind, keyBytes)
+            if (kind == Reiser4NodeKind.NODE41) require(node.csum == node.computedCsum) { "node41 checksum ${node.csum} is not the computed ${node.computedCsum}" }
+            val table = node.itemCount.toLong() * ih40Bytes(keyBytes)
             require(node.freeSpaceStart >= kind.headerBytes && node.freeSpaceStart <= bytes.size - table) {
                 "${node.itemCount} items and free space start ${node.freeSpaceStart} do not fit a node of ${bytes.size} bytes"
             }

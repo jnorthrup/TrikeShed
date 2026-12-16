@@ -4,6 +4,7 @@ import borg.trikeshed.lib.get
 import borg.trikeshed.lib.size
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.assertFailsWith
 
@@ -43,5 +44,33 @@ class Reiser4KeyTest {
     fun aKeyIsTwentyFourBytes() {
         assertEquals(Reiser4Key.KEY_BYTES, k.bytes.size)
         assertFailsWith<IllegalArgumentException> { Reiser4Key(k.bytes[0 until 16]) }
+    }
+
+    @Test
+    fun aLargeKeyIsThirtyTwoBytesWithAnOrderingElement() {
+        val big = Reiser4Key.of(41, Reiser4ItemType.STAT_DATA, 42, 7, large = true, ordering = 5)
+        assertEquals(Reiser4Key.LARGE_KEY_BYTES, big.bytes.size)
+        assertTrue(big.large)
+        assertEquals(41, big.locality)
+        assertEquals(Reiser4ItemType.STAT_DATA, big.type)
+        assertEquals(5, big.ordering)
+        assertEquals(42, big.objectId)
+        assertEquals(7, big.offset)
+        assertFalse(k.large)
+        assertEquals(0, k.ordering)
+    }
+
+    @Test
+    fun aLargeKeyOrdersByOrderingBetweenTypeAndObjectid() {
+        val a = Reiser4Key.of(1, Reiser4ItemType.BODY, 999, 999, large = true, ordering = 1)
+        val b = Reiser4Key.of(1, Reiser4ItemType.BODY, 0, 0, large = true, ordering = 2)
+        assertTrue(a < b)
+        assertTrue(Reiser4Key.of(1, Reiser4ItemType.BODY, 5, 1, large = true) < Reiser4Key.of(1, Reiser4ItemType.BODY, 5, 2, large = true))
+        assertTrue(Reiser4Key.of(1, Reiser4ItemType.BODY, 5, -1L, large = true) > Reiser4Key.of(1, Reiser4ItemType.BODY, 5, 1, large = true))
+    }
+
+    @Test
+    fun keysOfDifferentWidthsAreNotComparable() {
+        assertFailsWith<IllegalArgumentException> { k.compareTo(Reiser4Key.of(1, Reiser4ItemType.BODY, 2, 3, large = true)) }
     }
 }

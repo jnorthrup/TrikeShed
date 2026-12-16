@@ -2,6 +2,7 @@ package borg.trikeshed.reiser4
 
 import borg.trikeshed.lib.*
 import borg.trikeshed.media.u64le
+import borg.trikeshed.media.u64le
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -13,12 +14,12 @@ class Reiser4NodeTest {
 
     @Test
     fun aNode40HeaderAndItemsRead() {
-        val n = Reiser4Node.parse(nodeRecord(Reiser4NodeKind.NODE40, bodies, level = 2).toSeries())
+        val n = Reiser4Node.parse(nodeRecord(Reiser4NodeKind.NODE40, bodies, level = 2).toSeries(), 24)
         assertEquals(Reiser4NodeKind.NODE40, n.kind)
         assertEquals(2, n.level)
         assertEquals(3, n.itemCount)
         assertEquals(28 + 5 + 11 + 1, n.freeSpaceStart)
-        assertEquals(512 - n.freeSpaceStart - 3 * IH40_BYTES, n.freeSpace)
+        assertEquals(512 - n.freeSpaceStart - 3 * ih40Bytes(24), n.freeSpace)
         assertEquals(0xbeefL, n.mkfsId)
         assertEquals(9L, n.flushId)
         assertNull(n.csum)
@@ -34,9 +35,9 @@ class Reiser4NodeTest {
 
     @Test
     fun aNode41HasAChecksumAndAWiderHeader() {
-        val n = Reiser4Node.parse(nodeRecord(Reiser4NodeKind.NODE41, bodies).toSeries())
+        val n = Reiser4Node.parse(nodeRecord(Reiser4NodeKind.NODE41, bodies).toSeries(), 24)
         assertEquals(Reiser4NodeKind.NODE41, n.kind)
-        assertEquals(0x1234abcdL, n.csum)
+        assertEquals(n.computedCsum, n.csum)
         assertEquals(3, n.itemCount)
         assertEquals(1, n.level)
         assertEquals(32, n.items[0].offset)
@@ -46,14 +47,14 @@ class Reiser4NodeTest {
     @Test
     fun anItemIsASliceOfTheNodeNotACopy() {
         val raw = nodeRecord(Reiser4NodeKind.NODE40, bodies)
-        val n = Reiser4Node.parse(raw.toSeries())
+        val n = Reiser4Node.parse(raw.toSeries(), 24)
         raw[28] = 'Z'.code.toByte()
         assertEquals('Z'.code.toByte(), n.items[0].body[0])
     }
 
     @Test
     fun anEmptyNodeHasNoItems() {
-        val n = Reiser4Node.parse(nodeRecord(Reiser4NodeKind.NODE40, emptyList()).toSeries())
+        val n = Reiser4Node.parse(nodeRecord(Reiser4NodeKind.NODE40, emptyList()).toSeries(), 24)
         assertEquals(0, n.itemCount)
         assertEquals(0, n.items.size)
     }
@@ -61,44 +62,92 @@ class Reiser4NodeTest {
     @Test
     fun aCountLargerThanTheBytesIsRefused() {
         val raw = nodeRecord(Reiser4NodeKind.NODE40, bodies).also { it.putLe(2, 0xffff, 2) }
-        assertFailsWith<IllegalArgumentException> { Reiser4Node.parse(raw.toSeries()) }
-        val tight = nodeRecord(Reiser4NodeKind.NODE40, bodies).also { it.putLe(2, ((512 - 28) / IH40_BYTES + 1).toLong(), 2) }
-        assertFailsWith<IllegalArgumentException> { Reiser4Node.parse(tight.toSeries()) }
+        assertFailsWith<IllegalArgumentException> { Reiser4Node.parse(raw.toSeries(), 24) }
+        val tight = nodeRecord(Reiser4NodeKind.NODE40, bodies).also { it.putLe(2, ((512 - 28) / ih40Bytes(24) + 1).toLong(), 2) }
+        assertFailsWith<IllegalArgumentException> { Reiser4Node.parse(tight.toSeries(), 24) }
     }
 
     @Test
     fun aWrongMagicOrPluginIdOrShortNodeIsRefused() {
-        assertFailsWith<IllegalArgumentException> { Reiser4Node.parse(nodeRecord(Reiser4NodeKind.NODE40, bodies).also { it.putLe(8, 1, 4) }.toSeries()) }
+        assertFailsWith<IllegalArgumentException> { Reiser4Node.parse(nodeRecord(Reiser4NodeKind.NODE40, bodies).also { it.putLe(8, 1, 4) }.toSeries(), 24) }
         // node40's magic under node41's plugin id
-        assertFailsWith<IllegalArgumentException> { Reiser4Node.parse(nodeRecord(Reiser4NodeKind.NODE40, bodies).also { it.putLe(0, 1, 2) }.toSeries()) }
-        assertFailsWith<IllegalArgumentException> { Reiser4Node.parse(nodeRecord(Reiser4NodeKind.NODE40, bodies).copyOf(20).toSeries()) }
+        assertFailsWith<IllegalArgumentException> { Reiser4Node.parse(nodeRecord(Reiser4NodeKind.NODE40, bodies).also { it.putLe(0, 1, 2) }.toSeries(), 24) }
+        assertFailsWith<IllegalArgumentException> { Reiser4Node.parse(nodeRecord(Reiser4NodeKind.NODE40, bodies).copyOf(20).toSeries(), 24) }
     }
 
     @Test
     fun anItemTableOutOfOrderIsRefused() {
         val raw = nodeRecord(Reiser4NodeKind.NODE40, bodies)
-        raw.putLe(ih40At(512, 1) + IH40_OFFSET, 20, 2)
-        assertFailsWith<IllegalArgumentException> { Reiser4Node.parse(raw.toSeries()) }
+        raw.putLe(ih40At(512, 1, 24) + 24, 20, 2)
+        assertFailsWith<IllegalArgumentException> { Reiser4Node.parse(raw.toSeries(), 24) }
+    }
+
+    @Test
+    fun aLargeKeyNodeHasThirtyEightByteItemHeaders() {
+        val n = Reiser4Node.parse(nodeRecord(Reiser4NodeKind.NODE40, bodies, keyBytes = 32).toSeries(), 32)
+        assertEquals(3, n.itemCount)
+        assertEquals(512 - n.freeSpaceStart - 3 * 38, n.freeSpace)
+        for ((i, body) in bodies.withIndex()) {
+            assertTrue(n.items[i].key.large)
+            assertEquals(100L + i, n.items[i].key.objectId)
+            assertTrue(n.items[i].body.isAscii(body), "item $i")
+        }
+        // read with the wrong width the table is not the one written: refused or different, never the same items
+        val wrong = runCatching { Reiser4Node.parse(nodeRecord(Reiser4NodeKind.NODE40, bodies, keyBytes = 32).toSeries(), 24).items[0].key.objectId }
+        assertTrue(wrong.isFailure || wrong.getOrNull() != 100L)
+    }
+
+    @Test
+    fun aNode41ChecksumIsVerifiedOnParse() {
+        val good = hex(NODE41_EMPTY)
+        val n = Reiser4Node.parse(good.toSeries(), 32)
+        assertEquals(0xe8bd7815L, n.csum) // from a Python crc32c of the header, less the csum field, and the body
+        assertEquals(0xe8bd7815L, n.computedCsum)
+        for (at in listOf(5, 28, 40)) { // a header byte, the stored csum, a body byte
+            val bad = good.copyOf().also { it[at] = (it[at] + 1).toByte() }
+            assertFailsWith<IllegalArgumentException>("byte $at") { Reiser4Node.parse(bad.toSeries(), 32) }
+        }
     }
 
     @Test
     fun theRootNodeOfARealMkfsImageReads() {
         val sb = Reiser4Format40Super.parse(realFormat40().toSeries())
-        val n = Reiser4Node.parse(realRootNode().toSeries())
+        val n = Reiser4Node.parse(realRootNode().toSeries(), Reiser4Key.LARGE_KEY_BYTES)
         assertEquals(Reiser4NodeKind.NODE40, n.kind)
         assertEquals(sb.treeHeight, n.level) // the root is the numerically largest level
         assertEquals(sb.mkfsId, n.mkfsId)
         assertEquals(1, n.itemCount)
         assertEquals(36, n.freeSpaceStart)
-        // mkfs wrote 4022, 8 less than blocksize - free_space_start - table: free_space is the header's own count, not derived
-        assertEquals(4022, n.freeSpace)
+        assertEquals(4096 - 36 - 38, n.freeSpace) // free_space is what the table's 38 bytes leave: the size says the key is 32
         val item = n.items[0]
-        assertEquals(0L, item.key.locality)
-        assertEquals(42L, item.key.objectId) // the root directory's objectid
+        assertTrue(item.key.large)
+        assertEquals(41L, item.key.locality)
+        assertEquals(Reiser4ItemType.STAT_DATA, item.key.type)
+        assertEquals(42L, item.key.objectId)
         assertEquals(0L, item.key.offset)
-        assertEquals(3, item.pluginId)
+        assertEquals(NODE_POINTER_ID, item.pluginId)
         assertEquals(28, item.offset)
         assertEquals(8, item.body.size) // a node pointer: one d64 block number
         assertEquals(24L, item.body.u64le(0))
+    }
+
+    @Test
+    fun theLeafOfARealMkfsImageReads() {
+        val n = Reiser4Node.parse(realLeaf().toSeries(), Reiser4Key.LARGE_KEY_BYTES)
+        assertEquals(1, n.level)
+        assertEquals(2, n.itemCount)
+        assertEquals(4096 - 224 - 2 * 38, n.freeSpace)
+        val stat = n.items[0]
+        assertEquals(41L, stat.key.locality)
+        assertEquals(Reiser4ItemType.STAT_DATA, stat.key.type)
+        assertEquals(42L, stat.key.objectId)
+        assertEquals(0, stat.pluginId) // STATIC_STAT_DATA_ID
+        assertEquals(94, stat.body.size)
+        val dir = n.items[1]
+        assertEquals(42L, dir.key.locality)
+        assertEquals(Reiser4ItemType.FILE_NAME, dir.key.type)
+        assertEquals(2, dir.pluginId) // COMPOUND_DIR_ID
+        assertEquals(102, dir.body.size)
+        assertEquals(122, dir.offset)
     }
 }

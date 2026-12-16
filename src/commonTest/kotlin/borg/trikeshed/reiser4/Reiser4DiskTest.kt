@@ -35,13 +35,19 @@ class Reiser4DiskTest {
 
     @Test
     fun theItemHeaderTableSitsAtTheNodeEnd() {
-        assertEquals(512 - 30, ih40At(512, 0))
-        assertEquals(512 - 90, ih40At(512, 2))
-        val raw = nodeRecord(Reiser4NodeKind.NODE40, listOf("xy", "z")).toSeries()
-        val at = ih40At(512, 1)
-        assertEquals(30, raw.ih40Offset(at))
-        assertEquals(0, raw.ih40Flags(at))
-        assertEquals(8, raw.ih40PluginId(at))
-        assertEquals(1L, raw.ih40Key(at).locality)
+        assertEquals(30, ih40Bytes(24))
+        assertEquals(38, ih40Bytes(32))
+        assertEquals(512 - 30, ih40At(512, 0, 24))
+        assertEquals(512 - 90, ih40At(512, 2, 24))
+        assertEquals(512 - 76, ih40At(512, 1, 32))
+        for (keyBytes in listOf(24, 32)) {
+            val raw = nodeRecord(Reiser4NodeKind.NODE40, listOf("xy", "z"), keyBytes = keyBytes).toSeries()
+            val at = ih40At(512, 1, keyBytes)
+            assertEquals(30, raw.ih40Offset(at, keyBytes))
+            assertEquals(0, raw.ih40Flags(at, keyBytes))
+            assertEquals(8, raw.ih40PluginId(at, keyBytes))
+            assertEquals(1L, raw.ih40Key(at, keyBytes).locality)
+            assertEquals(keyBytes, raw.ih40Key(at, keyBytes).bytes.size)
+        }
     }
 }
