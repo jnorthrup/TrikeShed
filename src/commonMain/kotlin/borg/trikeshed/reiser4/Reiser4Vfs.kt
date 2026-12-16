@@ -24,8 +24,11 @@ interface Reiser4Vfs {
     /** The stat-data of [objectId], or null when no stat-data names it. */
     suspend fun stat(objectId: Long): Reiser4StatData?
 
-    /** The bytes of regular file [objectId] from [offset], at most [count], cut short at the file's size. */
-    suspend fun read(objectId: Long, offset: Long, count: Int): Series<Byte>
+    /**
+     * The bytes of regular file [objectId] from [offset], at most [count], cut short at the file's size. A ctail body
+     * (a cryptcompress file) is answered through [inflate] and refused with its plugin id when none is given.
+     */
+    suspend fun read(objectId: Long, offset: Long, count: Int, inflate: InflateHook? = null): Series<Byte>
 }
 
 /**
@@ -83,7 +86,7 @@ class MountedReiser4(val image: Reiser4Image) : Reiser4Vfs {
     override suspend fun stat(objectId: Long): Reiser4StatData? =
         image.items(null).firstOrNull { it.key.type == Reiser4ItemType.STAT_DATA && it.key.objectId == objectId }?.let { Reiser4StatData.parse(it) }
 
-    override suspend fun read(objectId: Long, offset: Long, count: Int): Series<Byte> {
+    override suspend fun read(objectId: Long, offset: Long, count: Int, inflate: InflateHook?): Series<Byte> {
         require(offset >= 0 && count >= 0) { "a read of $count bytes at $offset" }
         val sd = requireNotNull(stat(objectId)) { "no stat-data for object $objectId" }
         require(sd.isRegular) { "object $objectId is not a regular file: mode ${sd.mode.toString(8)}" }
@@ -92,12 +95,39 @@ class MountedReiser4(val image: Reiser4Image) : Reiser4Vfs {
         val locality = sd.key.locality
         val pieces = mutableListOf<Series<Byte>>()
         var next = offset
+        var bound = end // a ctail's cluster is read whole: the keys of its items run on to the cluster's end
+        var cluster = mutableListOf<Reiser4Item>() // the ctail items of the disk cluster being gathered, from the boundary clusterAt
+        var clusterAt = 0L
+        var clusterShift = 0
+        suspend fun inflateCluster() {
+            if (cluster.isEmpty()) return
+            val logical = minOf(1L shl clusterShift, sd.size - clusterAt).toInt() // the file's size cuts the last logical cluster
+            val lo = maxOf(next, clusterAt)
+            val hi = minOf(end, clusterAt + logical)
+            if (lo < hi) { // a cluster wholly before the read is not inflated
+                require(lo == next) { "object $objectId has no bytes from $next to $lo" }
+                val bytes = Reiser4DiskCluster.of(cluster.toSeries(), sd.plugins?.compression, logical).bytes(requireNotNull(inflate))
+                pieces.add(bytes[(lo - clusterAt).toInt() until (hi - clusterAt).toInt()])
+                next = hi
+            }
+            cluster = mutableListOf() // the cluster's series hold the old list
+        }
         image.items(key(locality, Reiser4ItemType.BODY, objectId, 0))
-            .takeWhile { it.key.locality == locality && it.key.type == Reiser4ItemType.BODY && it.key.objectId == objectId && it.key.offset < end }
+            .takeWhile { it.key.locality == locality && it.key.type == Reiser4ItemType.BODY && it.key.objectId == objectId && it.key.offset < bound }
             .collect { item ->
                 val at = item.key.offset
-                when (item.pluginId) {
-                    FORMATTING_ID -> { // a tail: one byte a unit, at the key's offset
+                when {
+                    item.pluginId == CTAIL_ID && inflate != null -> { // a cryptcompress cluster: the units of the items from its boundary
+                        val ctail = Reiser4Ctail.parse(item)
+                        require(!ctail.unprepped) { "object $objectId has an unprepped ctail at $at: the C reads one as an I/O error (ctail.c, UNPR_DISK_CLUSTER)" }
+                        val start = (at shr ctail.shift) shl ctail.shift
+                        if (start != clusterAt) inflateCluster()
+                        clusterAt = start
+                        clusterShift = ctail.shift
+                        cluster.add(item)
+                        bound = maxOf(bound, (((end - 1) shr ctail.shift) + 1) shl ctail.shift)
+                    }
+                    item.pluginId == FORMATTING_ID -> { // a tail: one byte a unit, at the key's offset
                         val lo = maxOf(next, at)
                         val hi = minOf(end, at + item.body.size)
                         if (lo < hi) {
@@ -106,7 +136,7 @@ class MountedReiser4(val image: Reiser4Image) : Reiser4Vfs {
                             next = hi
                         }
                     }
-                    EXTENT_POINTER_ID -> { // units of whole blocks, one after another from the key's offset
+                    item.pluginId == EXTENT_POINTER_ID -> { // units of whole blocks, one after another from the key's offset
                         require(item.body.size % EXTENT_UNIT_BYTES == 0) { "an extent item of ${item.body.size} bytes is not whole units" }
                         var unitAt = at
                         for (unit in 0 until item.body.size / EXTENT_UNIT_BYTES) {
@@ -124,6 +154,7 @@ class MountedReiser4(val image: Reiser4Image) : Reiser4Vfs {
                     else -> throw IllegalArgumentException("object $objectId has a body item of plugin ${item.pluginId}: neither a tail nor an extent")
                 }
             }
+        inflateCluster()
         require(next == end) { "object $objectId ends at $next of the $end bytes asked" }
         return combine(pieces.toSeries())
     }

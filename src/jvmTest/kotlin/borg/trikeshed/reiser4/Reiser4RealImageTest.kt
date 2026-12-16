@@ -91,4 +91,25 @@ class Reiser4RealImageTest {
         assertEquals(root.toString(), vfs.resolve(root, "..")?.toString()) // in this image the root is its own parent
         assertEquals(null, vfs.resolve(root, "nope"))
     }
+
+    @Test
+    fun theAllocationMapOfTheRealFileCountsWhatFormat40Says() = onImage { image ->
+        val map = image.bitmap()
+        println("bitmap: ${map.blocks.size} block(s) from block ${image.bitmapBlockNumber(0)}; used ${map.usedBlocks}, free ${map.freeBlocks}, sum ${map.usedBlocks + map.freeBlocks}; format40: blocks ${image.format.blockCount}, free ${image.format.freeBlocks}")
+        assertEquals(1, map.blocks.size)
+        assertEquals(image.format.blockCount, map.usedBlocks + map.freeBlocks)
+        assertEquals(image.format.freeBlocks, map.freeBlocks)
+        for (nr in _l[16L, 17L, 18L, image.format.rootBlock, 24L]) assertTrue(!map.isFree(nr), "block $nr")
+        assertTrue(map.isFree(25) && map.isFree(100) && map.isFree(8191))
+    }
+
+    @Test
+    fun theJournalOfTheRealFileIsEmpty() = onImage { image ->
+        val journal = image.journal()
+        println("journal: last_committed_tx ${journal.header.lastCommittedTx}; last_flushed_tx ${journal.footer.lastFlushedTx} free_blocks ${journal.footer.freeBlocks} nr_files ${journal.footer.nrFiles} next_oid ${journal.footer.nextOid}; empty ${journal.empty}")
+        assertTrue(journal.empty)
+        assertEquals(0L, journal.header.lastCommittedTx)
+        assertTrue(image.block(image.masterBlock + JOURNAL_HEADER_AFTER_MASTER).view.all { it == 0.toByte() }, "the header block is all zero")
+        assertTrue(image.block(image.masterBlock + JOURNAL_FOOTER_AFTER_MASTER).view.all { it == 0.toByte() }, "the footer block is all zero")
+    }
 }

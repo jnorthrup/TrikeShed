@@ -27,7 +27,7 @@ class Reiser4ResolveTest {
             }.toSeries()
 
         override suspend fun stat(objectId: Long): Reiser4StatData? = error("unused")
-        override suspend fun read(objectId: Long, offset: Long, count: Int): Series<Byte> = error("unused")
+        override suspend fun read(objectId: Long, offset: Long, count: Int, inflate: InflateHook?): Series<Byte> = error("unused")
     }
 
     private fun vfs(): Fake = Fake(mapOf(42L to listOf("." to 42L, ".." to 42L, "sub" to 7L), 7L to listOf("." to 7L, ".." to 42L))).also {

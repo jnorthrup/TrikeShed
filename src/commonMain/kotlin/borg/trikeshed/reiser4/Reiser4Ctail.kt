@@ -40,6 +40,9 @@ const val LZO1_COMPRESSION_ID: CompressionId = 0
 const val GZIP1_COMPRESSION_ID: CompressionId = 1
 const val ZSTD1_COMPRESSION_ID: CompressionId = 2
 
+/** The caller's inflate: a compression plugin id and the transformed bytes of one disk cluster to the logical cluster's bytes. */
+typealias InflateHook = suspend (CompressionId, ByteArray) -> ByteArray
+
 const val ADLER_BASE = 65521L
 const val ADLER_NMAX = 5552
 
@@ -82,9 +85,9 @@ class Reiser4Ctail(val key: Reiser4Key, val shift: Int, val units: Series<Byte>)
 
 /**
  * One disk cluster: the [units] of its ctail items in key order (a slice of each item's body), the compression [kind] the
- * caller read from the file's plugin set, and the [logicalBytes] the cluster inflates to.
+ * caller read from the file's plugin set (null when the set has no slot), and the [logicalBytes] the cluster inflates to.
  */
-class Reiser4DiskCluster(val shift: Int, val kind: CompressionId, val logicalBytes: Int, val units: Series<Series<Byte>>) {
+class Reiser4DiskCluster(val shift: Int, val kind: CompressionId?, val logicalBytes: Int, val units: Series<Series<Byte>>) {
     /** The cluster as stored: the units of its items, one after another. */
     val stored: Series<Byte> get() = combine(units)
 
@@ -99,21 +102,22 @@ class Reiser4DiskCluster(val shift: Int, val kind: CompressionId, val logicalByt
 
     /**
      * The logical cluster's bytes: the stored ones for a cluster stored whole, else [inflate] of the transformed ones, called
-     * once, after the checksum (inflate_cluster checks it first). [inflate] gets the [kind] as it is, known or not.
+     * once, after the checksum (inflate_cluster checks it first). [inflate] gets the [kind] as it is, known or not; a cluster
+     * stored short of its logical size with no [kind] is refused, there being no plugin to inflate it.
      */
-    suspend fun bytes(inflate: suspend (CompressionId, ByteArray) -> ByteArray): Series<Byte> {
+    suspend fun bytes(inflate: InflateHook): Series<Byte> {
         val sum = checksum?.u32le(0) ?: return stored
         val made = transformed
         val actual = made.adler32()
         require(sum == actual) { "the disk cluster's checksum 0x${sum.toString(16)} is not the adler32 0x${actual.toString(16)} of its ${made.size} transformed bytes" }
-        val out = inflate(kind, made.toArray())
+        val out = inflate(requireNotNull(kind) { "the file's plugin set names no compression plugin, and its disk cluster of ${stored.size} bytes is short of the logical $logicalBytes" }, made.toArray())
         require(out.size == logicalBytes) { "inflate of kind $kind answered ${out.size} bytes for a logical cluster of $logicalBytes" }
         return out.toSeries()
     }
 
     companion object {
         /** The cluster the [items] hold: ctail items of one object, the first at a cluster boundary, each continuing the last, all of one prepped shift. */
-        fun of(items: Series<Reiser4Item>, kind: CompressionId, logicalBytes: Int): Reiser4DiskCluster {
+        fun of(items: Series<Reiser4Item>, kind: CompressionId?, logicalBytes: Int): Reiser4DiskCluster {
             require(items.size > 0) { "a disk cluster is at least one ctail item" }
             val ctails = items α { Reiser4Ctail.parse(it) }
             val first = ctails[0]

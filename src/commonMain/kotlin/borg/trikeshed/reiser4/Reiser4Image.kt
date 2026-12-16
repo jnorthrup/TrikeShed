@@ -25,6 +25,9 @@ suspend fun Volume.readBytes(at: Long, size: Int): ByteArray {
 class Reiser4Image private constructor(val volume: Volume, val master: Reiser4MasterSuper, val format: Reiser4Format40Super) {
     val blockSize: Int get() = master.blockSize
 
+    /** The master superblock's block (progs REISER4_MASTER_BLOCKNR): the fixed blocks follow it - format40 +1, the first bitmap block +2, the journal header +3 and footer +4. */
+    val masterBlock: Long get() = REISER4_MASTER_OFFSET.toLong() / blockSize
+
     /** The width of a key in this image's nodes, by format40's large-keys flag. */
     val keyBytes: Int get() = if (format.largeKeys) Reiser4Key.LARGE_KEY_BYTES else Reiser4Key.KEY_BYTES
 

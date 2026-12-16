@@ -120,6 +120,34 @@ const val REAL_LEAF_HEAD = "00000200d40ee0005346345246e5671b00000000000000000000
 
 const val REAL_LEAF_TAIL = "a0020000000000000000000000000000000000000000000000000000000000007a0000000200910200000000000000000000000000002a0000000000000000000000000000001c0000000000"
 
+/**
+ * The real image's bitmap block (block 18, master + 2): checksum a8f35c45, then the bits of blocks 0..24 set (ff ff ff 01), zeros, and
+ * from block byte 1028 (bit 8192, the first past block_count) on every bit set - the 0xff padding the progs write. 25 used, 8167 free.
+ */
+const val REAL_BITMAP_HEAD = "a8f35c45ffffff01"
+
+fun realBitmap(): ByteArray = ByteArray(4096).put(0, REAL_BITMAP_HEAD).also { it.fill(0xff.toByte(), 1028, 4096) }
+
+/** adler32 as zlib's published loop, independent of the code under test (reduced every byte). */
+fun adler32Naive(bytes: ByteArray): Long {
+    var s1 = 1L
+    var s2 = 0L
+    for (b in bytes) {
+        s1 = (s1 + (b.toLong() and 0xff)) % 65521
+        s2 = (s2 + s1) % 65521
+    }
+    return (s2 shl 16) or s1
+}
+
+/**
+ * A bitmap block of [blockSize] built from the C's layout (bitmap.c): the bits of the [used] blocks set from byte 4, every bit from
+ * [padFrom] on set, and the d32 checksum of the bits in front.
+ */
+fun bitmapRecord(blockSize: Int, used: List<Int>, padFrom: Int = Int.MAX_VALUE): ByteArray = ByteArray(blockSize).also { b ->
+    for (n in 0 until (blockSize - 4) * 8) if (n in used || n >= padFrom) b[4 + n / 8] = (b[4 + n / 8].toInt() or (1 shl (n % 8))).toByte()
+    b.putLe(0, adler32Naive(b.copyOfRange(4, blockSize)), 4)
+}
+
 fun realMaster(): ByteArray = ByteArray(4096).put(0, REAL_MASTER)
 
 fun realFormat40(): ByteArray = ByteArray(4096).put(0, REAL_FORMAT40)
@@ -131,10 +159,13 @@ fun realLeaf(): ByteArray = ByteArray(4096).put(0, REAL_LEAF_HEAD).put(4096 - RE
 /** A 64-byte node41 with no items, its checksum computed by an independent crc32c in Python (0xe8bd7815). */
 const val NODE41_EMPTY = "010000002000200066190519efbe00000900000000000000000001001578bde80000000000000000000000000000000000000000000000000000000000000000"
 
-/** The real image's 8192 blocks as a Volume with only the blocks kept here written: master (16), format40 (17), root (23), leaf (24). */
+/**
+ * The real image's 8192 blocks as a Volume with only the blocks kept here written: master (16), format40 (17), bitmap (18), root (23),
+ * leaf (24). The journal header and footer (19, 20) are all zero in the image and stay unwritten.
+ */
 fun realVolume(): InMemoryVolume = InMemoryVolume(4096, 8192).also { v ->
     runBlocking {
-        for ((lba, bytes) in listOf(16L to realMaster(), 17L to realFormat40(), 23L to realRootNode(), 24L to realLeaf())) v.write(lba, ByteBuffer.wrap(bytes))
+        for ((lba, bytes) in _l[16L j realMaster(), 17L j realFormat40(), 18L j realBitmap(), 23L j realRootNode(), 24L j realLeaf()]) v.write(lba, ByteBuffer.wrap(bytes))
     }
 }
 
