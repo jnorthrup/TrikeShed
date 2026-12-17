@@ -1,7 +1,7 @@
 (cl-module "https://trikeshed.local/legal-seven-tiers-printed-scan-finch/v1")
 (cl-imports "https://trikeshed.local/legal-seven-tiers/v1")
 
-(cl-comment 'Printed-scan pass 4, 2026-12-10: tier 6 (natural law and synderesis), Sir Henry Finch, Law, or a Discourse thereof (1627 blackletter edition, seed manifest scan). The printed atom with its truth beside the mirrored supposition of seven-tiers.clif, then the relation. The supposition truth is the recalled atom'"'"'s own value, copied from seven-tiers.clif.')
+(cl-comment 'Printed-scan pass 4, 2026-12-10: tier 6 (natural law and synderesis), Sir Henry Finch, Law, or a Discourse thereof (1627 blackletter edition, seed manifest scan). The printed atom with its truth beside the mirrored supposition of seven-tiers.clif, then the relation. The supposition truth is the recalled atom\'s own value, copied from seven-tiers.clif.')
 
 (cl-comment 'The scan is a blackletter OCR with long s read as f, so a quote keeps the OCR letters (loose for lose, fozce for force, contrarie) and says so. Locator: Book I, chapters 3-6; the quoted passage is in chapter 6, Of Lawes Positive.')
 

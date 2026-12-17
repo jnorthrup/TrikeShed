@@ -137,7 +137,10 @@ class LogicReading(val syntax: LogicSyntax, index: ConfixIndex, src: Series<Byte
     fun quoted(row: Int): Boolean = token(row) && bytes[spans[row].a].let { it == '\''.code.toByte() || it == '"'.code.toByte() }
     /** A logical word or operator name: an unquoted token, else null. */
     fun word(row: Int): String? = if (token(row) && !quoted(row)) text(row) else null
-    fun head(row: Int): String? = if (tags[row] == IOMemento.IoArray) childOf(row).let { if (it.size > 0) word(it[0]) else null } else null
+    /** The head word of a list; the `cl-text`, `cl-module`, `cl-comment` keywords of the seven-tier corpus and the `cl:` ones of the scan spec are one head, spelled `cl:`. */
+    fun head(row: Int): String? =
+        (if (tags[row] == IOMemento.IoArray) childOf(row).let { if (it.size > 0) word(it[0]) else null } else null)
+            ?.let { if (it.startsWith("cl-")) "cl:" + it.substring(3) else it }
 
     fun unescape(s: String): String = buildString { var k = 0; while (k < s.length) { if (s[k] == '\\' && k + 1 < s.length) k++; append(s[k]); k++ } }
 

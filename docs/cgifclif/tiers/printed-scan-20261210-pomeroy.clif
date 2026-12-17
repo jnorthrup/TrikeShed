@@ -1,7 +1,7 @@
 (cl-module "https://trikeshed.local/legal-seven-tiers-printed-scan-pomeroy/v1")
 (cl-imports "https://trikeshed.local/legal-seven-tiers/v1")
 
-(cl-comment 'Printed-scan pass 6, 2026-12-10: tier 3 (positive law, equity), John Norton Pomeroy, A Treatise on Equity Jurisprudence (1905), OCR of the local course-materials scan by tika/tesseract. The first equity pass with a matching printed edition: Snell was pass 1, and Story'"'"'s local PDF is the Equity Pleadings, a different work. Each printed atom quotes the OCR; where the passage does not state the maxim formula the relation is partialConcord with the missing part named, and a locator that differs from the supposition is recorded as locatorDiffers.
+(cl-comment 'Printed-scan pass 6, 2026-12-10: tier 3 (positive law, equity), John Norton Pomeroy, A Treatise on Equity Jurisprudence (1905), OCR of the local course-materials scan by tika/tesseract. The first equity pass with a matching printed edition: Snell was pass 1, and Story\'s local PDF is the Equity Pleadings, a different work. Each printed atom quotes the OCR; where the passage does not state the maxim formula the relation is partialConcord with the missing part named, and a locator that differs from the supposition is recorded as locatorDiffers.')
 
 (cl-comment 'The OCR carries broken words and misread symbols (¢ for §, "$ $76" for a footnote, "THEIS" for THEIR); quotes keep the OCR letters and drop nothing silently: a cut is marked [...].')
 
