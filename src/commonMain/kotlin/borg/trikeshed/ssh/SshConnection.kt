@@ -209,8 +209,18 @@ class SshConnection internal constructor(
             channel.close()
             throw SshException(SshDisconnectReason.SERVICE_NOT_AVAILABLE, "server refused exec")
         }
-        if (input.isNotEmpty()) channel.write(input)
-        channel.eof()
+        // The input goes out while the output is read: a command that echoes more than the window holds would
+        // otherwise wait for the client to read while the client waits for the write to finish.
+        val sending = scope.launch {
+            try {
+                if (input.isNotEmpty()) channel.write(input)
+                channel.eof()
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Throwable) {
+                // the channel ended before the input did: the read below reports what the peer sent
+            }
+        }
         val out = SshWriter()
         val err = SshWriter()
         while (true) {
@@ -218,6 +228,7 @@ class SshConnection internal constructor(
             (if (data.extended == 0) out else err).raw(data.bytes)
         }
         channel.closed.await()
+        sending.join()
         var status: Int? = null
         var signal: String? = null
         for (request in channel.requests) when (request.type) {

@@ -8,6 +8,8 @@ import borg.trikeshed.lib.j
 import borg.trikeshed.torrent.PeerAddress
 import borg.trikeshed.torrent.PeerStream
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.completeWith
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -16,6 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotSame
 import kotlin.test.assertTrue
 
@@ -97,6 +100,7 @@ class SshTest {
         credentials: List<SshCredential> = _l[SshCredential.Key(userKey)],
         policy: SshHostKeyPolicy = SshHostKeyPolicy.pinned(hostKey.publicKey.fingerprint),
         direct: SshDirectHandler? = null,
+        handler: SshCommandHandler = this@SshTest.handler,
         wrapServer: (PeerStream) -> PeerStream = { it },
     ): Pair<SshConnection, SshConnection> {
         val (clientWire, serverWire) = memoryWires(chunk)
@@ -255,6 +259,99 @@ class SshTest {
         client.sendLock.lock()
         client.writePacket(SshWriter().byte(SshMessageNumber.IGNORE.code).string(ByteArray(0)).bytes())
         client.writePacket(client.kexInit(true))
+        assertEquals(SshDisconnectReason.PROTOCOL_ERROR, outcome.await().reason)
+    }
+
+    @Test fun aSessionCarriesEnvPtyAndSubsystem() = runTest {
+        var seen: SshCall? = null
+        val (client, server) = pair(handler = SshCommandHandler { call, channel ->
+            seen = call
+            channel.write("${call.pty?.term}:${call.pty?.columns}x${call.pty?.rows} ${call.environment["LANG"]}".encodeToByteArray())
+            0
+        })
+        val channel = client.openSession()
+        assertTrue(channel.request("env", data = SshWriter().string("LANG").string("en_US.UTF-8").bytes()))
+        assertTrue(channel.request("pty-req", data = SshWriter().string("xterm-256color").uint32(120).uint32(40).uint32(0).uint32(0).string(ByteArray(0)).bytes()))
+        assertTrue(channel.request("subsystem", data = SshWriter().string("sftp").bytes()))
+        val output = SshWriter()
+        while (true) {
+            val data = channel.read() ?: break
+            output.raw(data.bytes)
+        }
+        channel.closed.await()
+        assertEquals("xterm-256color:120x40 en_US.UTF-8", output.bytes().decodeToString())
+        assertEquals("subsystem", seen?.kind)
+        assertEquals("sftp", seen?.command)
+        client.drain()
+        server.join()
+    }
+
+    @Test fun manyChannelsRunAtOnce() = runTest {
+        val (client, server) = pair()
+        val results = (1..6).map { n ->
+            async {
+                val input = ByteArray(20_000) { (it + n).toByte() }
+                n to client.exec("cat", input)
+            }
+        }.awaitAll()
+        for ((n, result) in results) {
+            assertEquals(0, result.exitStatus)
+            assertContentEquals(ByteArray(20_000) { (it + n).toByte() }, result.stdout, "channel $n")
+        }
+        client.drain()
+        server.join()
+    }
+
+    @Test fun moreInputThanTheWindowHoldsComesBackThroughTheWindow() = runTest {
+        val input = ByteArray(6 shl 20) { (it * 17 + it / 251).toByte() }
+        val (client, server) = pair()
+        val result = client.exec("cat", input)
+        assertEquals(0, result.exitStatus)
+        assertContentEquals(input, result.stdout)
+        client.drain()
+        server.join()
+    }
+
+    @Test fun anUnknownChannelRequestIsRefused() = runTest {
+        val (client, server) = pair()
+        val channel = client.openSession()
+        assertFalse(channel.request("bogus", true, ByteArray(0)))
+        channel.close()
+        client.drain()
+        server.join()
+    }
+
+    @Test fun anUnknownChannelTypeIsRefusedAtOpen() = runTest {
+        val (client, server) = pair()
+        val failure = assertFailsWith<SshException> { client.open("bogus") }
+        assertEquals(SshDisconnectReason.SERVICE_NOT_AVAILABLE, failure.reason)
+        client.drain()
+        server.join()
+    }
+
+    @Test fun tooManyAuthenticationFailuresEndTheConnection() = runTest {
+        val failure = assertFailsWith<SshException> { pair(credentials = List(6) { SshCredential.Password("wrong") }) }
+        assertEquals(SshDisconnectReason.NO_MORE_AUTH_METHODS_AVAILABLE, failure.reason)
+    }
+
+    @Test fun withNoCommonAlgorithmTheExchangeIsRefused() = runTest {
+        val failure = assertFailsWith<SshException> { pair(preference = SshPreference(kex = _l["bogus"])) }
+        assertEquals(SshDisconnectReason.KEY_EXCHANGE_FAILED, failure.reason)
+    }
+
+    @Test fun aPeerThatIsNotSsh2IsRefused() = runTest {
+        val (clientWire, serverWire) = memoryWires(4096)
+        val server = SshTransport(serverWire, true, hostKeys = _l[hostKey])
+        val outcome = async { assertFailsWith<SshException> { server.handshake() } }
+        clientWire.write("SSH-1.5-old\r\n".encodeToByteArray())
+        assertEquals(SshDisconnectReason.PROTOCOL_ERROR, outcome.await().reason)
+    }
+
+    @Test fun anIdentificationLineOver255BytesIsRefused() = runTest {
+        val (clientWire, serverWire) = memoryWires(4096)
+        val server = SshTransport(serverWire, true, hostKeys = _l[hostKey])
+        val outcome = async { assertFailsWith<SshException> { server.handshake() } }
+        clientWire.write(("SSH-2.0-" + "x".repeat(300) + "\r\n").encodeToByteArray())
         assertEquals(SshDisconnectReason.PROTOCOL_ERROR, outcome.await().reason)
     }
 

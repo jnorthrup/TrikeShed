@@ -82,7 +82,7 @@ suspend fun SshTransport.serveAuthentication(authenticator: SshAuthenticator, at
                 val algorithm = r.text()
                 val blob = r.string()
                 val key = SshPublicKey(blob)
-                if (algorithm in SshAlgorithms.hostKey && authenticator.publicKey(user, key)) {
+                if (algorithm in SshAlgorithms.userKey && authenticator.publicKey(user, key)) {
                     if (!signed) {
                         send(SshWriter().byte(SshMessageNumber.USERAUTH_PK_OK.code).string(algorithm).string(blob).bytes())
                         continue
