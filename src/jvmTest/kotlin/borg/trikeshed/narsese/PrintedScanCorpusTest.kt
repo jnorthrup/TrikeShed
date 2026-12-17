@@ -29,6 +29,21 @@ class PrintedScanCorpusTest {
         assertEquals(376, recalled)
     }
 
+    @Test fun theCorpusRecordsWhatTheGateSettles() {
+        val adjudicated = PrintedScan.adjudicate(printedScans.size j { i: Int -> module(printedScans[i]) })
+        assertEquals(
+            adjudicated.view.filter { it.verdict is Verdict.Falsified }.map { it.supposition }.toSet(),
+            adjudicated.view.filter { it.recorded == ScanRelation.FALSIFIED_BY }.map { it.supposition }.toSet(),
+            "every supposition the gate falsifies is recorded falsifiedBy",
+        )
+        val revised = Regex("""^\(<revisedTruth> <([^>]*)> <([^>]*)> <([^>]*)>\)$""")
+        assertEquals(
+            adjudicated.view.mapNotNull { a -> (a.verdict as? Verdict.Revised)?.let { "${a.mirrored} ${it.truth.frequency} ${it.truth.confidence}" } }.toSet(),
+            sentences(File(tiers, "settled.clif")).view.mapNotNull { s -> revised.find(s)?.destructured?.let { (id, f, c) -> "$id $f $c" } }.toSet(),
+            "settled.clif holds the revision of every settled tier atom",
+        )
+    }
+
     @Test fun theGateSettlesTheCorpus() {
         val adjudicated = PrintedScan.adjudicate(printedScans.size j { i: Int -> module(printedScans[i]) })
         assertEquals(

@@ -23,6 +23,7 @@
 (Doctrine "s.maxim-is-rule") (gloss "s.maxim-is-rule" 'Each traditional maxim of equity is a rule that a court applies to decide a case.') (memoryTruth "s.maxim-is-rule" 0.9 0.4) (provenance "s.maxim-is-rule" recall) (supposition "s.maxim-is-rule")
 
 (contradicts "p1.snell.maxim-not-rule" "s.maxim-is-rule")
+(falsifiedBy "s.maxim-is-rule" "p1.snell.maxim-not-rule")
 
 (cl-comment '===== 5-002: equity will not suffer a wrong to be without a remedy =====')
 
@@ -39,6 +40,7 @@
 (Doctrine "s.equity-subordinate-to-law") (gloss "s.equity-subordinate-to-law" 'Equity is subordinate to the common law and never departs from its rules.') (memoryTruth "s.equity-subordinate-to-law" 0.9 0.4) (provenance "s.equity-subordinate-to-law" recall) (supposition "s.equity-subordinate-to-law")
 
 (contradicts "p1.snell.equity-follows-law" "s.equity-subordinate-to-law")
+(falsifiedBy "s.equity-subordinate-to-law" "p1.snell.equity-follows-law")
 
 (cl-comment '===== 5-009: he who seeks equity must do equity =====')
 
@@ -55,4 +57,5 @@
 (Doctrine "s.clean-hands-any-misconduct") (gloss "s.clean-hands-any-misconduct" 'Any misconduct by the claimant bars equitable relief under the clean-hands maxim.') (memoryTruth "s.clean-hands-any-misconduct" 0.85 0.4) (provenance "s.clean-hands-any-misconduct" recall) (supposition "s.clean-hands-any-misconduct")
 
 (contradicts "p1.snell.clean-hands-limited" "s.clean-hands-any-misconduct")
+(falsifiedBy "s.clean-hands-any-misconduct" "p1.snell.clean-hands-limited")
 (omission "s.clean-hands-any-misconduct" "p1.snell.clean-hands-limited")

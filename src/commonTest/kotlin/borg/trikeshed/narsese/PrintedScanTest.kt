@@ -30,8 +30,12 @@ class PrintedScanTest {
         assertTrue(revised.truth.confidence > 0.5f, "revision is more confident than either base: ${revised.truth.confidence}")
     }
 
-    @Test fun aPartialConcordIsNotAdjudicated() {
-        assertEquals(0, adjudicate("""(printedTruth "p" 0.75 0.5) (memoryTruth "s" 0.9 0.4) (partialConcord "p" "s")""").size)
+    @Test fun aPartialConcordSettlesTheMirroredTierAtomAsAConcordDoes() {
+        val modules = """(printedTruth "p" 0.75 0.5) (memoryTruth "s" 0.9 0.4) (mirrors "s" "t")"""
+        val partial = adjudicate("""$modules (partialConcord "p" "s" 'the printed text states the ordering only')""")[0]
+        assertEquals(ScanRelation.PARTIAL_CONCORD, partial.recorded)
+        assertEquals(adjudicate("""$modules (concords "p" "s")""")[0].verdict, partial.verdict)
+        assertEquals("t", partial.mirrored)
     }
 
     @Test fun aTruthValueStatedTwiceRefusesTheImport() {

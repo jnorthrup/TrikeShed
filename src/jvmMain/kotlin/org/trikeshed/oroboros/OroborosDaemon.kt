@@ -1645,6 +1645,7 @@ object OroborosDaemon {
         )
         lcncRunnersRef.set(moduleContext.lcncRunners)
         val headhunterWire = borg.trikeshed.forge.server.HeadhunterWire.open(moduleContext, brainClient, patchWire)
+        moduleScope.launch { borg.trikeshed.forge.server.PrintedScanWire.open(moduleContext.rete, repoDir.absolutePath) }
         requestFactoryRpcTargets["session.info"] = borg.trikeshed.relaxfactory.RequestFactoryRpcTarget { args ->
             linkedMapOf<String, Any?>(
                 "db" to couchDb.info(),

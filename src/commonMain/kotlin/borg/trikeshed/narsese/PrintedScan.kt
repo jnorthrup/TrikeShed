@@ -9,12 +9,12 @@ import borg.trikeshed.rdf.QuadStore
 /**
  * A printed-scan relation as the corpus spells it: [head] is the CLIF predicate, [printedFirst] says which argument is
  * the printed atom (the other is the supposition it tests), and [gate] is the relation [SourceAuthority] adjudicates.
- * A partial concord has no gate relation: the printed text states only part of the supposition, so settling on it
- * would claim more evidence than was read.
+ * A partial concord settles as a concord does: the corpus records that the printed text states part of the supposition,
+ * and the gate weighs the pair at the printed atom's own truth. A relation row names its two atoms and may carry a note after them.
  */
-enum class ScanRelation(val head: String, val printedFirst: Boolean, val gate: PremiseRelation?) {
+enum class ScanRelation(val head: String, val printedFirst: Boolean, val gate: PremiseRelation) {
     CONCORDS("concords", true, PremiseRelation.CONCORDS),
-    PARTIAL_CONCORD("partialConcord", true, null),
+    PARTIAL_CONCORD("partialConcord", true, PremiseRelation.CONCORDS),
     CONTRADICTS("contradicts", true, PremiseRelation.CONTRADICTS),
     FALSIFIED_BY("falsifiedBy", false, PremiseRelation.CONTRADICTS),
     OCCLUDES("occludes", false, PremiseRelation.OCCLUDES),
@@ -64,8 +64,8 @@ object PrintedScan {
                     "printedTruth" -> truth(row)?.let { (id, t) -> require(printed.put(id, t) == null) { "printedTruth $id is stated twice" } }
                     "memoryTruth" -> truth(row)?.let { (id, t) -> require(recalled.put(id, t) == null) { "memoryTruth $id is stated twice" } }
                     else -> {
-                        val first = if (row.size == 3) name(row[1]) else null
-                        val second = if (row.size == 3) name(row[2]) else null
+                        val first = if (row.size >= 3) name(row[1]) else null
+                        val second = if (row.size >= 3) name(row[2]) else null
                         if (first != null && second != null) {
                             if (head == "mirrors") mirrors[first] = second
                             else ScanRelation.entries.firstOrNull { it.head == head }?.let { pairs.add(it j (first j second)) }
@@ -74,13 +74,12 @@ object PrintedScan {
                 }
             }
         }
-        return pairs.mapNotNull { (recorded, ids) ->
-            val gate = recorded.gate ?: return@mapNotNull null
+        return pairs.map { (recorded, ids) ->
             val (first, second) = ids
             val (printedId, suppositionId) = if (recorded.printedFirst) first j second else second j first
             val source = requireNotNull(printed[printedId]) { "${recorded.head}: $printedId has no printedTruth" }
             val recall = requireNotNull(recalled[suppositionId]) { "${recorded.head}: $suppositionId has no memoryTruth" }
-            val verdict = SourceAuthority.adjudicate(SourceAuthority.premise(recall.frequency, recall.confidence), source, gate)
+            val verdict = SourceAuthority.adjudicate(SourceAuthority.premise(recall.frequency, recall.confidence), source, recorded.gate)
             require(recorded != ScanRelation.FALSIFIED_BY || verdict is Verdict.Falsified) {
                 "falsifiedBy $suppositionId by $printedId is recorded, the gate rules $verdict"
             }

@@ -252,6 +252,19 @@ python3 -I gen.py ../../seed-manifest/manifest.json ../seven-tiers.clif
 python3 -I check.py ../seven-tiers.clif   # prints 0 and [] when clean
 ```
 
+## Settled, 2026-12-17
+
+`PrintedScan.adjudicate` reads the printed-scan modules through the CLIF reader and tests every recorded pair with
+`SourceAuthority`; `PrintedScanCorpusTest` fails where the corpus disagrees with it.
+
+- The gate falsifies four suppositions, all from Snell: `s.maxim-is-rule`, `s.equity-subordinate-to-law`,
+  `s.clean-hands-any-misconduct` and `s.do-equity-justifies-partial-relief`. Each is now recorded `falsifiedBy`,
+  so the axioms apply (`not eternal`, `needsResettlement`).
+- `settled.clif` holds `revisedTruth d f c` for the 46 tier atoms a `concords` (40) or `partialConcord` (6) revises.
+  A partial concord settles as a concord does. `revisedTruth` is a new predicate: the `memoryTruth` axiom caps
+  confidence below 0.5, and a revised atom carries the merged evidence of the recalled and the printed atom.
+- One `occludes` (source covered) and one `omission` (work item) change no truth and are not written back.
+
 ## Weakest spots
 
 - Tier 3 section numbers in Story and Pomeroy are approximate.
