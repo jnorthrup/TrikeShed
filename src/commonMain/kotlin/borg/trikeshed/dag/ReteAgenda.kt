@@ -10,6 +10,8 @@ import borg.trikeshed.lib.size
 data class Activation(
     val activationId: String,
     val ruleId: String,
+    /** Which lowering this activation takes, read as an Int (see [ReteRuleKind]); 0 for ordinary rules. */
+    val ruleKind: Int = ReteRuleKind.GENERIC,
     val ruleVersionCid: ContentId,
     val salience: Int,
     val sequence: Long,
@@ -27,7 +29,9 @@ data class Activation(
  * registered, degrades to the original salience-only ordering.
  */
 class ReteAgenda {
-    private val pending = LinearHashMap<String, Activation>()
+    /** Interns activation ids, so the pending table is keyed by Int, not by String. */
+    val strings = StringPool()
+    private val pending = LinearHashMap<Int, Activation>()
 
     /** Optional causal landmark index for differential-heuristic ordering. */
     var landmarkIndex: CausalLandmarkIndex? = null
@@ -35,14 +39,15 @@ class ReteAgenda {
     val size: Int get() = pending.count
 
     fun add(activation: Activation): Boolean {
-        val existing = pending.get(activation.activationId)
+        val id = strings.code(activation.activationId)
+        val existing = pending.get(id)
         if (existing != null) {
             require(existing == activation) {
                 "activation ID ${activation.activationId} already identifies different content"
             }
             return false
         }
-        pending.set(activation.activationId, activation)
+        pending.set(id, activation)
         return true
     }
 
@@ -52,7 +57,7 @@ class ReteAgenda {
             val current = selected
             if (current == null || candidate.precedes(current)) selected = candidate
         }
-        return selected?.also { pending.remove(it.activationId) }
+        return selected?.also { pending.remove(strings.code(it.activationId)) }
     }
 
     fun removeBySupport(supportCid: ContentId): Int {

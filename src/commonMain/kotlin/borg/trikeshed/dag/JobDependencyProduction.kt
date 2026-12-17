@@ -69,6 +69,7 @@ class JobDependencyProduction : ReteProduction {
     private fun start(jobFact: ReteStoredFact, supportFacts: Series<ReteStoredFact>): Activation = Activation(
         activationId = "start-${jobFact.factId.b}",
         ruleId = START_RULE,
+        ruleKind = ReteRuleKind.JOB_START,
         ruleVersionCid = START_VERSION,
         salience = 100,
         sequence = (jobFact.fields["revision"] as? Long) ?: 0L,
@@ -79,6 +80,7 @@ class JobDependencyProduction : ReteProduction {
     private fun block(jobFact: ReteStoredFact, supportFacts: Series<ReteStoredFact>): Activation = Activation(
         activationId = "block-${jobFact.factId.b}",
         ruleId = BLOCK_RULE,
+        ruleKind = ReteRuleKind.JOB_BLOCK,
         ruleVersionCid = BLOCK_VERSION,
         salience = 100,
         sequence = (jobFact.fields["revision"] as? Long) ?: 0L,

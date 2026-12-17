@@ -48,3 +48,14 @@ class ReteProductionRegistry {
 
     val size: Int get() = productions.size
 }
+
+/**
+ * Rule kinds for columnar dispatch: one Int on an [Activation] decides which lowering it
+ * takes, so the hot loop switches on a number instead of comparing rule-id strings.
+ * [GENERIC] is every rule the network's command loop does not lower.
+ */
+object ReteRuleKind {
+    const val GENERIC = 0
+    const val JOB_START = 1
+    const val JOB_BLOCK = 2
+}

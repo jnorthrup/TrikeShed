@@ -327,7 +327,7 @@ class ReteNetwork(
                 if (refraction.record(a)) {
                     var delivery = "delivery-failed"
                     try {
-                        if (a.ruleId == JobDependencyProduction.START_RULE || a.ruleId == JobDependencyProduction.BLOCK_RULE) {
+                        if (a.ruleKind == ReteRuleKind.JOB_START || a.ruleKind == ReteRuleKind.JOB_BLOCK) {
                             agenda.add(a)
                             delivery = "agenda-enqueued"
                         } else {
@@ -355,10 +355,10 @@ class ReteNetwork(
                     val jobId = borg.trikeshed.job.JobId.of(activation.bindings["jobId"] ?: continue)
                     val expectedRevision = activation.sequence
                     val ik = "rete-${activation.activationId}-$expectedRevision"
-                    val cmd = when (activation.ruleId) {
-                        JobDependencyProduction.START_RULE ->
+                    val cmd = when (activation.ruleKind) {
+                        ReteRuleKind.JOB_START ->
                             borg.trikeshed.job.JobCommand.Start(jobId, ik, expectedRevision = expectedRevision)
-                        JobDependencyProduction.BLOCK_RULE ->
+                        ReteRuleKind.JOB_BLOCK ->
                             borg.trikeshed.job.JobCommand.Block(
                                 jobId, ik, expectedRevision = expectedRevision,
                                 reason = activation.bindings["reason"] ?: "dependency failed",
