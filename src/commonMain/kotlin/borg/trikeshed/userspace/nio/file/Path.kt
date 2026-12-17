@@ -7,9 +7,9 @@ package borg.trikeshed.userspace.nio.file
 public interface Path : Comparable<Path>, Iterable<Path>, Watchable {
     fun getFileSystem(): FileSystem
     fun isAbsolute(): Boolean
-    fun getRoot(): Path
-    fun getFileName(): Path
-    fun getParent(): Path
+    fun getRoot(): Path?
+    fun getFileName(): Path?
+    fun getParent(): Path?
     fun getNameCount(): Int
     fun getName(p0: Int): Path
     fun subpath(p0: Int, p1: Int): Path
@@ -35,7 +35,7 @@ public interface Path : Comparable<Path>, Iterable<Path>, Watchable {
     override fun compareTo(other: Path): Int
 
     companion object {
-        fun of(p0: String, vararg p1: String): Path = throw UnsupportedOperationException("NIO common stub")
-        fun of(p0: String): Path = throw UnsupportedOperationException("NIO common stub")
+        fun of(p0: String, vararg p1: String): Path = DefaultFileSystem.getPath(p0, *p1)
+        fun of(p0: String): Path = DefaultFileSystem.getPath(p0)
     }
 }

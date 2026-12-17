@@ -6,7 +6,8 @@ package borg.trikeshed.userspace.nio.file
 // Declarations intentionally mirror JDK taxonomy and contain no implementations.
 public class Paths {
     companion object {
-        fun `get`(p0: String, vararg p1: String): borg.trikeshed.userspace.nio.file.Path = throw UnsupportedOperationException("NIO common stub")
-        fun `get`(p0: String): borg.trikeshed.userspace.nio.file.Path = throw UnsupportedOperationException("NIO common stub")
+        fun `get`(p0: String, vararg p1: String): borg.trikeshed.userspace.nio.file.Path =
+            DefaultFileSystem.getPath(p0, *p1)
+        fun `get`(p0: String): borg.trikeshed.userspace.nio.file.Path = DefaultFileSystem.getPath(p0)
     }
 }

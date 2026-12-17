@@ -6,13 +6,17 @@ package borg.trikeshed.userspace.nio.file
 // Declarations intentionally mirror JDK taxonomy and contain no implementations.
 public class FileSystems {
     companion object {
-        fun getDefault(): borg.trikeshed.userspace.nio.file.FileSystem = throw UnsupportedOperationException("NIO common stub")
-        fun getFileSystem(p0: String): borg.trikeshed.userspace.nio.file.FileSystem = throw UnsupportedOperationException("NIO common stub")
-        fun newFileSystem(p0: String, p1: Map<String, *>): borg.trikeshed.userspace.nio.file.FileSystem = throw UnsupportedOperationException("NIO common stub")
-        fun newFileSystem(p0: String, p1: Map<String, *>, p2: Any): borg.trikeshed.userspace.nio.file.FileSystem = throw UnsupportedOperationException("NIO common stub")
-        fun newFileSystem(p0: borg.trikeshed.userspace.nio.file.Path, p1: Any): borg.trikeshed.userspace.nio.file.FileSystem = throw UnsupportedOperationException("NIO common stub")
-        fun newFileSystem(p0: borg.trikeshed.userspace.nio.file.Path, p1: Map<String, *>): borg.trikeshed.userspace.nio.file.FileSystem = throw UnsupportedOperationException("NIO common stub")
-        fun newFileSystem(p0: borg.trikeshed.userspace.nio.file.Path): borg.trikeshed.userspace.nio.file.FileSystem = throw UnsupportedOperationException("NIO common stub")
-        fun newFileSystem(p0: borg.trikeshed.userspace.nio.file.Path, p1: Map<String, *>, p2: Any): borg.trikeshed.userspace.nio.file.FileSystem = throw UnsupportedOperationException("NIO common stub")
+        fun getDefault(): borg.trikeshed.userspace.nio.file.FileSystem = DefaultFileSystem
+        fun getFileSystem(p0: String): borg.trikeshed.userspace.nio.file.FileSystem =
+            borg.trikeshed.userspace.nio.file.spi.DefaultFileSystemProvider.getFileSystem(p0)
+        fun newFileSystem(p0: String, p1: Map<String, *>): borg.trikeshed.userspace.nio.file.FileSystem = oneFileSystem()
+        fun newFileSystem(p0: String, p1: Map<String, *>, p2: Any): borg.trikeshed.userspace.nio.file.FileSystem = oneFileSystem()
+        fun newFileSystem(p0: borg.trikeshed.userspace.nio.file.Path, p1: Any): borg.trikeshed.userspace.nio.file.FileSystem = oneFileSystem()
+        fun newFileSystem(p0: borg.trikeshed.userspace.nio.file.Path, p1: Map<String, *>): borg.trikeshed.userspace.nio.file.FileSystem = oneFileSystem()
+        fun newFileSystem(p0: borg.trikeshed.userspace.nio.file.Path): borg.trikeshed.userspace.nio.file.FileSystem = oneFileSystem()
+        fun newFileSystem(p0: borg.trikeshed.userspace.nio.file.Path, p1: Map<String, *>, p2: Any): borg.trikeshed.userspace.nio.file.FileSystem = oneFileSystem()
+
+        private fun oneFileSystem(): borg.trikeshed.userspace.nio.file.FileSystem =
+            throw UnsupportedOperationException("one file system exists, the platform's: no other can be made")
     }
 }

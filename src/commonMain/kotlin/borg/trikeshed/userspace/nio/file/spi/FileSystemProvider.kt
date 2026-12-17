@@ -36,6 +36,7 @@ public abstract class FileSystemProvider {
     abstract fun exists(p0: borg.trikeshed.userspace.nio.file.Path, vararg p1: borg.trikeshed.userspace.nio.file.LinkOption): Boolean
     abstract fun <A : borg.trikeshed.userspace.nio.file.attribute.BasicFileAttributes> readAttributesIfExists(p0: borg.trikeshed.userspace.nio.file.Path, p1: kotlin.reflect.KClass<A>, vararg p2: borg.trikeshed.userspace.nio.file.LinkOption): A
     companion object {
-        fun installedProviders(): List<borg.trikeshed.userspace.nio.file.spi.FileSystemProvider> = emptyList()
+        fun installedProviders(): List<borg.trikeshed.userspace.nio.file.spi.FileSystemProvider> =
+            listOf(DefaultFileSystemProvider)
     }
 }
