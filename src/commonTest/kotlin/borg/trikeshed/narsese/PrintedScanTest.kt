@@ -34,6 +34,12 @@ class PrintedScanTest {
         assertEquals(0, adjudicate("""(printedTruth "p" 0.75 0.5) (memoryTruth "s" 0.9 0.4) (partialConcord "p" "s")""").size)
     }
 
+    @Test fun aTruthValueStatedTwiceRefusesTheImport() {
+        assertFailsWith<IllegalArgumentException> {
+            adjudicate("""(printedTruth "p" 0.75 0.5) (memoryTruth "s" 0.9 0.4) (memoryTruth "s" 0.2 0.4) (concords "p" "s")""")
+        }
+    }
+
     @Test fun aPairWithASideThatHasNoTruthRefusesTheImport() {
         assertFailsWith<IllegalArgumentException> { adjudicate("""(memoryTruth "s" 0.9 0.4) (concords "p" "s")""") }
     }

@@ -35,7 +35,7 @@ object PrintedScan {
 
     /**
      * Test every pair the [modules] record. A pair whose side has no truth value refuses the import, and so does a
-     * recorded `falsifiedBy` the gate does not uphold; a `contradicts` the gate rules [Verdict.Falsified] is the
+     * truth value stated twice and a recorded `falsifiedBy` the gate does not uphold; a `contradicts` the gate rules [Verdict.Falsified] is the
      * falsification the corpus axioms then apply (`not eternal`, `needsResettlement`).
      */
     fun adjudicate(modules: Series<Series<Byte>>): Series<Adjudication> {
@@ -61,8 +61,8 @@ object PrintedScan {
                 val row = children(atom)
                 val head = text(row[0])
                 when (head) {
-                    "printedTruth" -> truth(row)?.let { (id, t) -> printed[id] = t }
-                    "memoryTruth" -> truth(row)?.let { (id, t) -> recalled[id] = t }
+                    "printedTruth" -> truth(row)?.let { (id, t) -> require(printed.put(id, t) == null) { "printedTruth $id is stated twice" } }
+                    "memoryTruth" -> truth(row)?.let { (id, t) -> require(recalled.put(id, t) == null) { "memoryTruth $id is stated twice" } }
                     else -> {
                         val first = if (row.size == 3) name(row[1]) else null
                         val second = if (row.size == 3) name(row[2]) else null
