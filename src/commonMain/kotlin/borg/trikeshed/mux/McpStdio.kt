@@ -135,7 +135,7 @@ object McpStdio {
         }
     }
 
-    private fun printable(text: String): String = buildString { for (c in text.take(80)) append(if (c < ' ' || c == '\u007f') '?' else c) }
+    fun printable(text: String): String = buildString { for (c in text.take(80)) append(if (c < ' ' || c == '\u007f') '?' else c) }
 
     suspend fun serve(options: McpStdioOptions, channel: ProtocolChannel, host: McpStdioHost) {
         val nio = NioSupervisor()

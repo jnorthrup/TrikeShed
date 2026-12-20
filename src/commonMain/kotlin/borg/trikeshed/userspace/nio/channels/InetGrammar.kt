@@ -9,6 +9,10 @@ typealias Inet = ByteArray
 typealias Ipv4 = Inet
 typealias Ipv6 = Inet
 typealias Endpoint = Join<Inet, Port>
+/** A hardware address's octets in the order they are sent: 6 for Ethernet. */
+typealias Mac = ByteArray
+/** A subnet: an address and the count of its leading bits that name the network, never the mask they spell (255.255.255.0). */
+typealias Prefix = Join<Ipv4, Int>
 
 /**
  * Network address grammar over [CharSeries]: each production consumes its text and returns the value, or leaves the
@@ -19,6 +23,10 @@ typealias Endpoint = Join<Inet, Port>
  *     octet      = digit{1,3}                      (0..255)
  *     ipv4       = octet '.' octet '.' octet '.' octet
  *     ipv4Range  = ipv4 [ '-' octet ]              (the last octet runs to the second; 192.168.50.201-208)
+ *     bits       = digit{1,2}                      (0..32)
+ *     prefix     = ipv4 [ '/' bits ]               (no bits: 32, the address alone; 10.0.2.15/24)
+ *     hex8       = hexdigit{1,2}
+ *     mac        = hex8 ':' hex8 ':' hex8 ':' hex8 ':' hex8 ':' hex8      (52:55:0a:00:02:02)
  *     hex16      = hexdigit{1,4}
  *     ipv6       = RFC 4291 text: eight hex16 joined by ':', one '::' standing for one or more zero groups,
  *                  an ipv4 in place of the last two groups (::ffff:192.168.50.1)
@@ -77,13 +85,41 @@ fun CharSeries.ipv4Range(): Series<Ipv4>? {
     return (lo..hi).toSeries() α { last -> first.copyOf().also { it[3] = last.toByte() } }
 }
 
-fun CharSeries.hex16(): Int? {
+fun CharSeries.bits(): Int? = decimal(2, 32)
+
+/** A prefix written without its bits is the address alone, 32 bits, as NOS's route command reads one (ipcmd.c:175). */
+fun CharSeries.prefix(): Prefix? {
+    val start = pos
+    val address = ipv4() ?: return null
+    if (!consume('/')) return address j 32
+    val bits = bits() ?: run { pos = start; return null }
+    return address j bits
+}
+
+/** hexdigit = '0'..'9' | 'a'..'f' | 'A'..'F': ASCII's alone, as [decimal]'s digits are; digitToIntOrNull takes every script's. */
+val Char.hexdigit: Int? get() = if (this <= 'f') digitToIntOrNull(16) else null
+
+fun CharSeries.hex(maxDigits: Int): Int? {
     val start = pos
     var value = 0
-    while (hasRemaining && pos - start < 4) value = value * 16 + (this[pos].digitToIntOrNull(16) ?: break).also { pos++ }
-    if (pos == start || (hasRemaining && this[pos].digitToIntOrNull(16) != null)) { pos = start; return null }
+    while (hasRemaining && pos - start < maxDigits) value = value * 16 + (this[pos].hexdigit ?: break).also { pos++ }
+    if (pos == start || (hasRemaining && this[pos].hexdigit != null)) { pos = start; return null }
     return value
 }
+
+fun CharSeries.hex8(): Int? = hex(2)
+
+fun CharSeries.mac(): Mac? {
+    val start = pos
+    val octets = Mac(6)
+    for (i in octets.indices) {
+        if (i > 0 && !consume(':')) { pos = start; return null }
+        octets[i] = (hex8() ?: run { pos = start; return null }).toByte()
+    }
+    return octets
+}
+
+fun CharSeries.hex16(): Int? = hex(4)
 
 fun CharSeries.ipv6(): Ipv6? {
     val start = pos

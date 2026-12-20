@@ -1,5 +1,6 @@
 package borg.trikeshed.host
 
+import borg.trikeshed.lib.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -33,10 +34,23 @@ class InitTest {
     }
 
     @Test
+    fun anAnswersCodeIsTheSessionsStatus() {
+        val r = Run("ls f")
+        r.sys.answer(127, err = "ls: command not found\n")
+        r.sys.step("echo \$?")
+        assertEquals(_l["ERR:ls: command not found\n", "127\n"], r.out)
+    }
+
+    @Test
     fun aRefusalIsTwo() {
         val r = Run("echo 'a")
         assertEquals(2, r.sys.code)
         assertTrue(r.out.single().startsWith("ERR:an unclosed"), r.out.single())
+    }
+
+    @Test
+    fun aRefusalsCodeIsTheSessionsStatus() {
+        assertEquals("2\n", Run("echo 'a", "echo \$?").out.last())
     }
 
     @Test

@@ -14,6 +14,14 @@ class HostTest {
     }
 
     @Test
+    fun aCommandsCodeIsTheSessionsStatus() {
+        val host = Host()
+        host.commands.register(Command("refuses") { CommandResult(3) })
+        host.line("refuses")
+        assertEquals(HostOutcome.Shell(ShellOutcome.Done(0, "3\n")), host.line("echo \$?"))
+    }
+
+    @Test
     fun anUnregisteredWordIsTheShells() {
         assertEquals(HostOutcome.Shell(ShellOutcome.Done(0, "hi\n")), Host().line("echo hi"))
     }

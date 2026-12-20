@@ -1,5 +1,6 @@
 package borg.trikeshed.host
 
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.net.StandardProtocolFamily
 import java.net.UnixDomainSocketAddress
@@ -70,6 +71,7 @@ fun serveSession(path: String): Nothing {
  */
 fun main(args: Array<String>) {
     val init = Init(write = { print(it) }, writeErr = { System.err.print(it) })
+    init.host.installMuxCommands { body -> runBlocking { body() } }
     when {
         args.firstOrNull() == "serve" && args.size == 2 -> serveSession(args[1])
         args.isNotEmpty() -> init.step(args.joinToString(" "))

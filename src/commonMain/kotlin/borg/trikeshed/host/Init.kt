@@ -50,7 +50,7 @@ class Init(
                 }
                 is ShellOutcome.Refused -> {
                     writeErr("${r.refusal.why} (at ${r.refusal.at})\n")
-                    2
+                    2.also { host.session.code = it }
                 }
             }
         }
@@ -67,9 +67,10 @@ class Init(
         return code
     }
 
-    /** What a binding with an evaluator reports for [pending]: its code and streams. */
+    /** What a binding reports for [pending]: its code, which is the session's from here on, and its streams. */
     fun answer(code: Int, out: String = "", err: String = "") {
         this.code = code
+        host.session.code = code
         pending = null
         if (out.isNotEmpty()) write(out)
         if (err.isNotEmpty()) writeErr(err)

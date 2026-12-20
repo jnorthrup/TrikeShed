@@ -136,6 +136,7 @@
         mcpStdio = "borg.trikeshed.mux.mcpStdioMain";
         aria2 = "borg.trikeshed.cli.htx.main";
         jevaWorker = "borg.trikeshed.narsese.jevaWorkerMain";
+        host = "borg.trikeshed.host.hostMain";
       }; };
     linuxX64 = { platform = "native"; konan = "linux_x64"; leaf = "linuxMain"; built = false; };
     linuxArm64 = { platform = "native"; konan = "linux_arm64"; leaf = "linuxMain"; built = false; };

@@ -1,5 +1,7 @@
 package borg.trikeshed.host
 
+import borg.trikeshed.lib.*
+
 /**
  * One session of the nix-std shell: a virtual working directory, an environment, a virtual file
  * map and an exit code. It runs only what it can decide itself - the tier-0 builtins with their
@@ -20,7 +22,6 @@ class ShellSession(
     /** The session's file system: a path to its text. No inode, no descriptor, no clock. */
     val files: MutableMap<String, String> = mutableMapOf<String, String>().apply { putAll(files) }
     var code: Int = 0
-        private set
     var exited: Boolean = false
         private set
 
@@ -483,7 +484,7 @@ sealed class ShellOutcome {
     data class Refused(val refusal: ShellRefusal) : ShellOutcome()
 }
 
-private val BUILTINS = setOf("cd", "pwd", "echo", "cat", "true", "false", ":", "export", "unset", "exit", "printf", "test", "[", "head", "tail", "wc", "grep", "sort", "uniq", "tr", "cut", "tee", "sed")
+val BUILTINS = _s["cd", "pwd", "echo", "cat", "true", "false", ":", "export", "unset", "exit", "printf", "test", "[", "head", "tail", "wc", "grep", "sort", "uniq", "tr", "cut", "tee", "sed"]
 
 private fun identifier(name: String): Boolean =
     name.isNotEmpty() && (name[0].isLetter() || name[0] == '_') && name.all { it.isLetterOrDigit() || it == '_' }

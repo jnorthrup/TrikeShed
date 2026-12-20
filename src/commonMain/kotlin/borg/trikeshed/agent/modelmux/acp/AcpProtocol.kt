@@ -336,11 +336,12 @@ object AcpCodec {
         }
     }
 
+    /** A count is a JSON number: [borg.trikeshed.agent.modelmux.FreeProxy] re-encodes a provider's `12` as `12.0`. */
     private fun extractUsage(json: String): AcpUsage {
         val pi = json.indexOf("\"prompt_tokens\"")
         val ci = json.indexOf("\"completion_tokens\"")
-        val p = if (pi >= 0) json.substring(pi).substringAfter(':').substringBefore(',').substringBefore('}').trim().toInt() else 0
-        val c = if (ci >= 0) json.substring(ci).substringAfter(':').substringBefore(',').substringBefore('}').trim().toInt() else 0
+        val p = if (pi >= 0) json.substring(pi).substringAfter(':').substringBefore(',').substringBefore('}').trim().toDouble().toInt() else 0
+        val c = if (ci >= 0) json.substring(ci).substringAfter(':').substringBefore(',').substringBefore('}').trim().toDouble().toInt() else 0
         return p j c
     }
 

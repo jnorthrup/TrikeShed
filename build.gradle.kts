@@ -268,6 +268,8 @@ kotlin {
         mingwX64("mingwX64") {
             // The aria2/IPFS RPC client CLI as a Windows .exe: ./gradlew linkAria2ReleaseExecutableMingwX64 -PenableMingwX64=true.
             binaries.executable("aria2") { entryPoint = "borg.trikeshed.cli.htx.main" }
+            // The host shell with keymux and modelmux as commands: ./gradlew linkHostReleaseExecutableMingwX64 -PenableMingwX64=true.
+            binaries.executable("host") { entryPoint = "borg.trikeshed.host.hostMain" }
         }
     }
 
@@ -321,6 +323,11 @@ kotlin {
                 }
                 executable("jevaWorker") {
                     entryPoint = "borg.trikeshed.narsese.jevaWorkerMain"
+                }
+                // The host shell (borg.trikeshed.host: Init, MultiCall, Shell) with keymux and modelmux as commands.
+                // ./gradlew linkHostReleaseExecutableMacos → build/bin/macos/hostReleaseExecutable/host.kexe
+                executable("host") {
+                    entryPoint = "borg.trikeshed.host.hostMain"
                 }
                 // Kotlin/Native host of the mlnix dialects: parses, verifies and prints a module through mlir-nix's C surface.
                 // ./gradlew linkMlirMainReleaseExecutableMacos → build/bin/macos/mlirMainReleaseExecutable/mlirMain.kexe
@@ -833,6 +840,11 @@ kotlin.targets.withType<KotlinNativeTarget>().configureEach {
         binaries.executable("aria2") {
             entryPoint = "borg.trikeshed.cli.htx.main"
         }
+        // The host shell, as on macOS, and a machine's init when it is process 1: ./gradlew linkHostReleaseExecutableLinuxX64
+        // → build/bin/linuxX64/hostReleaseExecutable/host.kexe (linuxArm64: linkHostReleaseExecutableLinuxArm64).
+        binaries.executable("host") {
+            entryPoint = "borg.trikeshed.host.initMain"
+        }
         compilations.getByName("main").cinterops.create("zlinux_uring") {
             defFile = project.file("src/linuxMain/resources/META-INF/cinterop/liburing.def")
             packageName("zlinux_uring")
@@ -880,7 +892,7 @@ tasks.withType<Test>().configureEach {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
     jvmArgs(
-        "-Xmx3g",
+        "-Xmx6g",
         "--enable-native-access=ALL-UNNAMED",
         "--add-exports", "java.base/jdk.internal.classfile=ALL-UNNAMED",
         "--add-exports", "java.base/jdk.internal.classfile.constantpool=ALL-UNNAMED",

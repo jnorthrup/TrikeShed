@@ -1,10 +1,12 @@
 # TrikeShed and Oroboros without Gradle: the one entry point.
 #
-# On a machine whose mlnix CLI takes no attribute option (mlnix 2.35.4 here), the build is the
-# flake's default output, run from the checkout root with the store named:
-#   NIX_STORE_DIR=~/.mlnix/store nix build
-# (the store is chosen by environment: NIX_STORE_DIR / MLNIX_STORE_ROOT, tools/mlnix.cpp).
-# Where `-A` is supported:
+# Run from the checkout root, with the store named by environment (NIX_STORE_DIR / MLNIX_STORE_ROOT, tools/mlnix.cpp):
+#   NIX_STORE_DIR=~/.mlnix/store mlnix build utils/mlnix/kmp -A macos.executables.host --no-out-link
+# Not `nix build` or `mlnix build .` at the root: the flake fetches `self` with an unfiltered builtins.path (mlir-nix
+# lib/Corepkgs/flake.nix), a copy of the whole checkout; this file copies only the source directories it compiles.
+# Each line below takes the same NIX_STORE_DIR, and each build --no-out-link: without the first, mlnix uses a store under
+# ~/.local/share/mlnix/root (tools/mlnix.cpp:219-225) that lacks what ~/.mlnix/store holds; without the second, the
+# build leaves ./result in the checkout.
 #   mlnix build utils/mlnix/kmp -A jar                   the jvm target's jar (Gradle's: build/libs/TrikeShed-jvm-0.1.0-SNAPSHOT.jar)
 #   mlnix build utils/mlnix/kmp -A repository            the Maven repository: every module, POMs, Gradle metadata, checksums
 #   mlnix build utils/mlnix/kmp -A macos.klib            the macos_arm64 klib

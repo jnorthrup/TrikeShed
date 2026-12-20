@@ -539,6 +539,9 @@ class KeyMux constructor(
         entry.key j entry.value
     }
 
+    /** Each binding's path and the name of its source, in precedence order: where this mux looks, never what it finds. */
+    val sources: Series2<String, String> get() = bindings α { (path, source) -> path.asString() j source.name }
+
     companion object {
         operator fun invoke(block: borg.trikeshed.agent.keymux.KeyMuxBuilder.() -> Unit): KeyMux =
             borg.trikeshed.agent.keymux.KeyMuxBuilder().apply(block).build()

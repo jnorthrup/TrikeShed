@@ -9,7 +9,8 @@ sealed class HostOutcome {
 /**
  * One host: one process, one session, one command set - a0lite's kernel as values. A line whose
  * first word is a registered command runs it, written `name`, `/name` or `--name`; anything else
- * is the shell's. A command therefore shadows a shell builtin of the same name.
+ * is the shell's. A command therefore shadows a shell builtin of the same name, and its code is the
+ * session's, so `$?` reads it.
  */
 class Host(
     val session: ShellSession = ShellSession(),
@@ -18,7 +19,7 @@ class Host(
     fun line(text: String): HostOutcome {
         val t = text.trim()
         val head = t.takeWhile { !it.isWhitespace() }.removePrefix("/").removePrefix("--")
-        return if (commands.find(head) != null) HostOutcome.Command(commands.run(t))
+        return if (commands.find(head) != null) HostOutcome.Command(commands.run(t).also { session.code = it.code })
         else HostOutcome.Shell(session.line(t))
     }
 }
