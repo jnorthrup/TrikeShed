@@ -370,15 +370,23 @@ Measured as dated court steps that two readers, who did not see each other's lab
 | 15 the rules were written on | 60 | 40 | 45 | 47 | 0 |
 | 19 not seen, first look | 35 | 5 | 7 | 7 | 0 |
 | 40 not seen, Tennessee, after the widening below (commit f8a628126, scored once) | 117 | 58 | 65 | 69 | 4 |
+| 40 more not seen, Tennessee, after a second widening (commit 3a4011592, scored once) | 104 | 51 | 59 | 60 | 4 |
 
 The first look at opinions not seen found one step in five. The reader and the lexicon were then widened on those 19 (dates
 written `August 7,1989`, a phrase with a day of its own such as our August 5, 1998 opinion, judges by name, `moved for`,
 `sued`, `commenced`), which came to 25 of 35, no longer a test.
 
-The third row is the last sealed figure: 59% of the steps found, and 71 of the 75 given were right. By kind: filed 36 of 49,
+The third row, sealed: 59% of the steps found, and 71 of the 75 given were right. By kind: filed 36 of 49,
 entered 21 of 42, heard 11 of 15, set for a day 1 of 7, served 0 of 4. Three of the four wrong ones are papers filed with an
 agency and not with a court; the fourth is the date of a cited case. The misses were then read and the lexicon widened again:
-94 of the 117, all 96 given right, no longer a test. A new set of 40 is sealed.
+94 of the 117, all 96 given right, no longer a test.
+
+**The fourth row is the figure to quote: 58% found, and 60 of the 64 given were right.** The second widening did not carry over.
+The code before it finds 58 of these 104 steps, so reading 48 misses bought 25 steps on the opinions they came from and 2 on
+opinions they did not. Of the 44 missed, 19 stand in a clause the reader does not take as stated, 13 are read without the day
+being tied to an act, 9 are acts the lexicon has no word for, and 3 have a date it does not recognise: for the steps of a cause
+the reader is the limit, not the lexicon. The 44 have been counted by stage and not read, so that this set can still check a
+change to the reader.
 
 A step is of its own kind, or a deadline goes wrong: an amended answer is not the answer to the summons, an agency's order is
 no court's (`agencyOrder`), a charge filed with a commission is no filing in the cause, and "on or before" a day bounds it.
