@@ -127,4 +127,14 @@ class NormClauseConditionsTest {
             assertEquals(original, doc.text)
         }
     }
+
+    /** CoreNLP 4.6's own readings. */
+    @Test fun aStateThatMustHoldIsNoPermission() {
+        fun read(words: String, edges: String): Pair<String, Boolean> = NormClauses.extract(parsed(words to edges)).single().let { "${it.modal} ${it.verb}" to it.affirmative }
+        val edges = "0>5>root 2>1>det 5>2>nsubj 7>2>nsubj:xsubj 5>3>aux 5>4>cop 7>6>mark 5>7>xcomp 9>8>det 7>9>obj 5>10>punct"
+        assertEquals("must be_able" to true, read("The/the/DT machine/machine/NN must/must/MD be/be/VB able/able/JJ to/to/TO generate/generate/VB a/a/DT record/record/NN ././.", edges))
+        assertEquals("must be_eligible" to true, read("An/a/DT applicant/applicant/NN must/must/MD be/be/VB eligible/eligible/JJ to/to/TO receive/receive/VB the/the/DT grant/grant/NN ././.", edges))
+        assertEquals("may cancel" to true, read("The/the/DT user/user/NN is/be/VBZ able/able/JJ to/to/TO cancel/cancel/VB the/the/DT order/order/NN ././.",
+            "0>4>root 2>1>det 4>2>nsubj 6>2>nsubj:xsubj 4>3>cop 6>5>mark 4>6>xcomp 8>7>det 6>8>obj 4>9>punct"), "with no must over it, being able is leave")
+    }
 }

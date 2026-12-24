@@ -56,6 +56,9 @@ object NormClauses {
         "able" to ("may" to false), "need" to ("must" to false),
     )
 
+    /** Of [predicateForce], the states of the subject: "is able to" is leave, but "must be able to" requires the state. */
+    private val states = setOf("able", "eligible")
+
     /** Verbs whose force falls on the verb they govern: "may elect to hold" holds. */
     private val choosing = setOf("choose", "elect", "decide", "opt", "wish", "want", "seek")
 
@@ -156,7 +159,7 @@ object NormClauses {
                 var force: String? = null
                 var forceNegated = false
                 var forgo = false
-                predicateForce[lemma]?.let { (f, negative) ->
+                predicateForce[lemma]?.takeUnless { lemma in states && modal?.lemma?.lowercase() == "must" }?.let { (f, negative) ->
                     // The parser sometimes leaves the to-infinitive as a bare `dep` ("be able to opt-in"); its "to" marks it.
                     val governed = (kids(verb.index, "xcomp", "advcl") + kids(verb.index, "dep").filter { d -> kids(d.dependent, "mark").any { tokens[it.dependent]?.lemma?.lowercase() == "to" } })
                         .mapNotNull { tokens[it.dependent] }.firstOrNull { it.tag.startsWith("VB") && it.index > verb.index }
