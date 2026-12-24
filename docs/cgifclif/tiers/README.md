@@ -271,7 +271,7 @@ python3 -I check.py ../seven-tiers.clif   # prints 0 and [] when clean
 state (`LogicChase`): an implication is a rule, `not` in a corpus axiom is absence, and every derivation is kept.
 `LegalTiersWireTest` holds the counts, which were recomputed from the module text apart from the chase.
 
-- 347 of the 376 tier atoms establish what they assert, 25 are defeaters, and 4 are overridden: Parliament sovereign
+- 388 of the 417 atoms establish what they assert, 25 are defeaters, and 4 are overridden: Parliament sovereign
   (tier 1), *princeps legibus solutus*, *quod principi placuit* and Baldus (tier 5).
 - Before this pass nothing was ever overridden: `conflicts` was stated between families and no axiom carried it to their
   atoms. A family now prevails by its highest atom, here Deut. 17:18-20.
@@ -290,10 +290,21 @@ and a citation are not taken as stated; "did not", "never", "no answer was filed
 A doctrine's own rule is open: it reads a denial only where the record states one. "Served and never appeared" comes to
 default; "served" alone comes to nothing.
 
-**The lexicon is the limit now, not the parser.** Of the 298 doctrines that make a rule, 48 can be reached from a document:
-34 rules that allow a time, and 14 of Chancery process (service, appearance, answer, demurrer, contempt, disobedience,
-reference). By tier: 1, 36 of 70; 2, 11 of 40; 4, 1 of 22; and none of tiers 3, 5, 6 and 7. No paper yet comes to anything
-in equity, the law of nations, natural or divine law.
+**The lexicon is the limit now, not the parser.** Of the 301 doctrines that make a rule, 53 can be reached from a document:
+34 rules that allow a time, 14 of Chancery process (service, appearance, answer, demurrer, contempt, disobedience,
+reference), and 5 on what is wrongfully got. By tier: 1, 36 of 70; 2, 11 of 40; 3, 3 of 34; 4, 1 of 22; 5, 1 of 53; 6, 1 of
+39; 7, none of 43.
+
+What is wrongfully got: "Bentley embezzled some $58,000 from Haskel" (*Haskel Engineering v. Hartford*, 78 Cal. App. 3d 371)
+comes to a constructive trust (tier 3, Pomeroy), a duty to restore (tier 5, Digest 12.6.14) and Cicero's rule against gain
+from another's loss (tier 6), which is what that court held. `equity.clif` has Pomeroy §§ 1044 and 1053 in his own words. The
+recalled constructive-trust atom had never fired: its condition did not say from whom the thing was got, so its conclusion
+named a party the condition left open. It does now. Over 107 opinions this is the one case of it stated as fact; embezzlement
+and fraud are mostly alleged, and an allegation comes to nothing.
+
+What a court or jury finds is read as the record's own word; what a witness says, and what a court held in a case that is
+cited by name, are not. The reader does not follow which case a paragraph is about, so a finding told of another cause without
+its name beside it would be taken for this one's.
 
 ### Asking it
 
@@ -354,7 +365,12 @@ Measured as dated court steps that two readers, who did not see each other's lab
 | --- | --- | --- | --- | --- | --- |
 | 15 the rules were written on | 60 | 40 | 45 | 47 | 0 |
 | 19 not seen, first look | 35 | 5 | 7 | 7 | 0 |
+| 40 not seen, Tennessee, after the widening below (commit f8a628126, scored once) | 117 | 58 | 65 | 69 | 4 |
 
 The first look at opinions not seen found one step in five. The reader and the lexicon were then widened on those 19 (dates
 written `August 7,1989`, a phrase with a day of its own such as our August 5, 1998 opinion, judges by name, `moved for`,
 `sued`, `commenced`), which came to 25 of 35, no longer a test.
+
+The third row is the figure to quote: 59% of the steps found, and 71 of the 75 given were right. By kind: filed 36 of 49,
+entered 21 of 42, heard 11 of 15, set for a day 1 of 7, served 0 of 4. Three of the four wrong ones are papers filed with an
+agency and not with a court; the fourth is the date of a cited case.

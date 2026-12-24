@@ -1724,7 +1724,7 @@
 (Doctrine "t3.pomeroy.constructive-trust") (fromWork "t3.pomeroy.constructive-trust" "pomeroy-equity-jurisprudence") (doctrineTier "t3.pomeroy.constructive-trust" 3)
 (locator "t3.pomeroy.constructive-trust" 'Pomeroy §§ 1044-1058 (approx.)')
 (gloss "t3.pomeroy.constructive-trust" 'Where property is got by fraud or in breach of a fiduciary duty, equity makes the holder a constructive trustee for the one entitled.')
-(asserts "t3.pomeroy.constructive-trust" (that (forall (h g b) (if (and (holds h g) (or (gotByFraud h g) (breachOfFiduciary h b g))) (holdsOnTrust h g b)))))
+(asserts "t3.pomeroy.constructive-trust" (that (forall (h g b) (if (and (holds h g) (or (gotByFraud h g b) (breachOfFiduciary h b g))) (holdsOnTrust h g b)))))
 (memoryTruth "t3.pomeroy.constructive-trust" 0.8 0.2) (provenance "t3.pomeroy.constructive-trust" recall) (recallBand "t3.pomeroy.constructive-trust" U)
 (unsure "t3.pomeroy.constructive-trust" 'Section range uncertain.')
 

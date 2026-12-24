@@ -115,7 +115,7 @@ a(3,W,"pomeroy.maxim-follows-law","Pomeroy § 425 (approx.)","L",0.85,
   "(forall (r) (if (and (LegalRule r) (not (unconscionable r))) (follows equity r)))")
 a(3,W,"pomeroy.constructive-trust","Pomeroy §§ 1044-1058 (approx.)","U",0.8,
   "Where property is got by fraud or in breach of a fiduciary duty, equity makes the holder a constructive trustee for the one entitled.",
-  "(forall (h g b) (if (and (holds h g) (or (gotByFraud h g) (breachOfFiduciary h b g))) (holdsOnTrust h g b)))",
+  "(forall (h g b) (if (and (holds h g) (or (gotByFraud h g b) (breachOfFiduciary h b g))) (holdsOnTrust h g b)))",
   "Section range uncertain.")
 
 W = "chancery-nominate-reporters"

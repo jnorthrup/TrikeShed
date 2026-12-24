@@ -94,4 +94,22 @@ object RecordSentences {
         "0>5>root 3>1>det 3>2>amod 5>3>nsubj:pass 5>4>aux:pass 5>6>dep 8>7>det 6>8>obj 10>9>case 6>10>advcl:for 12>11>case 10>12>obl:on 12>13>nummod 12>14>punct 12>15>nummod 5>16>punct"
     val MOVED = "Howell/Howell/NNP/PERSON moved/move/VBD for/for/IN summary/summary/NN judgment/judgment/NN on/on/IN February/February/NNP/DATE 5/5/CD/DATE ,/,/,/DATE 2007/2007/CD/DATE ././." to
         "0>2>root 2>1>nsubj 5>3>case 5>4>compound 2>5>obl:for 7>6>case 2>7>obl:on 7>8>nummod 7>9>punct 7>10>nummod 2>11>punct"
+    val EMBEZZLED = "Between/between/IN October/October/NNP/DATE 1973/1973/CD/DATE and/and/CC May/May/NNP/DATE 1975/1975/CD/DATE ,/,/, while/while/IN the/the/DT fidelity/fidelity/NN bond/bond/NN was/be/VBD in/in/IN force/force/NN ,/,/, Bentley/Bentley/NNP/PERSON embezzled/embezzle/VBD some/some/DT \$/\$/\$/MONEY 58,000/58000/CD/MONEY from/from/IN Haskel/Haskel/NNP/PERSON ././." to
+        "0>17>root 2>1>case 17>2>obl:between 2>3>nummod 5>4>cc 2>5>conj:and 17>5>obl:between 5>6>nummod 17>7>punct 14>8>mark 11>9>det 11>10>compound 14>11>nsubj 14>12>cop 14>13>case 17>14>advcl:in 17>15>punct 17>16>nsubj 19>18>advmod 17>19>obj 19>20>nummod 22>21>case 19>22>nmod:from 17>23>punct"
+    val FOUND_FRAUD = "The/the/DT jury/jury/NN found/find/VBD that/that/IN Smith/Smith/NNP/PERSON defrauded/defraud/VBD Jones/Jones/NNP/PERSON of/of/IN \$/\$/\$/MONEY 20,000/20000/CD/MONEY ././." to
+        "0>3>root 2>1>det 3>2>nsubj 6>4>mark 6>5>nsubj 3>6>ccomp 6>7>obj 9>8>case 7>9>nmod:of 9>10>nummod 3>11>punct"
+    val TESTIFIED_FRAUD = "Miller/Miller/NNP/PERSON testified/testify/VBD that/that/IN Smith/Smith/NNP/PERSON defrauded/defraud/VBD Jones/Jones/NNP/PERSON of/of/IN \$/\$/\$/MONEY 20,000/20000/CD/MONEY ././." to
+        "0>2>root 2>1>nsubj 5>3>mark 5>4>nsubj 2>5>ccomp 5>6>obj 8>7>case 6>8>nmod:of 8>9>nummod 2>10>punct"
+    val CITED_FRAUD = "In/in/IN Peeler/Peeler/NNP/PERSON v./v./CC Luther/Luther/NNP ,/,/, this/this/DT Court/Court/NNP held/hold/VBD that/that/IN Smith/Smith/NNP/PERSON defrauded/defraud/VBD Jones/Jones/NNP/PERSON of/of/IN \$/\$/\$/MONEY 20,000/20000/CD/MONEY ././." to
+        "0>8>root 2>1>case 8>2>obl:in 4>3>cc 2>4>conj:v. 8>4>obl:in 8>5>punct 7>6>det 8>7>nsubj 11>9>mark 11>10>nsubj 8>11>ccomp 11>12>obj 14>13>case 12>14>nmod:of 14>15>nummod 8>16>punct"
+    val RETURNED_MONEY = "Bentley/Bentley/NNP/PERSON returned/return/VBD the/the/DT money/money/NN to/to/TO Haskel/Haskel/NNP/PERSON ././." to
+        "0>2>root 2>1>nsubj 4>3>det 2>4>obj 6>5>case 2>6>obl:to 2>7>punct"
+    val RETURNED = "Bentley/Bentley/NNP/PERSON returned/return/VBD to/to/IN Haskel/Haskel/NNP/PERSON ././." to
+        "0>2>root 2>1>nsubj 4>3>case 2>4>obl:to 2>5>punct"
+    val BY_FRAUD = "Barnes/Barnes/NNP/PERSON obtained/obtain/VBD the/the/DT deed/deed/NN from/from/IN Miller/Miller/NNP/PERSON by/by/IN fraud/fraud/NN/CRIMINAL_CHARGE ././." to
+        "0>2>root 2>1>nsubj 4>3>det 2>4>obj 6>5>case 4>6>nmod:from 8>7>case 2>8>obl:by 2>9>punct"
+    val BY_MISTAKE = "Barnes/Barnes/NNP/PERSON obtained/obtain/VBD the/the/DT deed/deed/NN from/from/IN Miller/Miller/NNP/PERSON by/by/IN mistake/mistake/NN ././." to
+        "0>2>root 2>1>nsubj 4>3>det 2>4>obj 6>5>case 4>6>nmod:from 8>7>case 2>8>obl:by 2>9>punct"
+    val FOUND_NOT_RETURNED = "The/the/DT court/court/NN found/find/VBD that/that/IN Smith/Smith/NNP/PERSON did/do/VBD not/not/RB return/return/VB the/the/DT money/money/NN to/to/TO Jones/Jones/NNP/PERSON ././." to
+        "0>3>root 2>1>det 3>2>nsubj 8>4>mark 8>5>nsubj 8>6>aux 8>7>advmod 3>8>ccomp 10>9>det 8>10>obj 12>11>case 8>12>obl:to 3>13>punct"
 }

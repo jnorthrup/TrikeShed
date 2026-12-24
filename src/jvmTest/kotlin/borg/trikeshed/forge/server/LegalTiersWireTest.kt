@@ -37,12 +37,12 @@ class LegalTiersWireTest {
 
     @Test fun everyAtomStandsWhereTheAxiomsPutIt() {
         val atoms = tiers.doctrines.view.toList()
-        assertEquals(_l[57, 61, 77, 45, 41, 51, 83], (7 downTo 1).map { tier -> atoms.count { it.tier == tier } })
+        assertEquals(_l[57, 61, 77, 45, 43, 51, 83], (7 downTo 1).map { tier -> atoms.count { it.tier == tier } })
         assertEquals(_l[0, 10, 6, 4, 2, 1, 2], (7 downTo 1).map { tier -> atoms.count { it.tier == tier && it.standing == DoctrineStanding.DEFEATER } })
         assertEquals(_s["t1.bl.parliament-sovereign", "t5.baldus.rex-imperator", "t5.digest.princeps-solutus", "t5.digest.quod-principi-placuit"],
             atoms.filter { it.standing == DoctrineStanding.OVERRIDDEN }.map { it.id }.toSet())
-        assertEquals(386, atoms.count { it.standing == DoctrineStanding.ESTABLISHES })
-        assertEquals(85, atoms.count { it.printed.size == 1 })
+        assertEquals(388, atoms.count { it.standing == DoctrineStanding.ESTABLISHES })
+        assertEquals(87, atoms.count { it.printed.size == 1 })
     }
 
     @Test fun anOverrideIsProvedByTheHighestAuthorityInTheConflict() {
@@ -127,6 +127,31 @@ class LegalTiersWireTest {
         assertEquals(_s["order unnamed cause 2010-01-15"], held(findings(RecordSentences.ORDER_OF_THE_DAY), "step"), "though what it holds the court did not do is denied")
         val cited = RecordSentences.ORDER_OF_THE_DAY.let { (words, edges) -> words.replaceFirst("The/the/DT", "See/see/VB") to edges }
         assertEquals(emptySet(), held(findings(cited), "step"), "a citation speaks of another cause")
+    }
+
+    private fun LegalFindings.doctrines(statement: String): Set<String> =
+        beliefs.view.toList().filter { law.terms.text(it.statement) == statement }.flatMap { belief -> belief.findings.view.toList().map { it.doctrine.id } }.toSet()
+
+    /** Haskel Engineering v. Hartford, 78 Cal. App. 3d 371 (1978), from its one sentence of what was done: the court there held it a constructive trust. */
+    @Test fun whatIsEmbezzledIsHeldOnTrustAndIsToBeRestored() {
+        val found = findings(RecordSentences.EMBEZZLED)
+        assertEquals(_s["pomeroy.1044", "t3.pomeroy.constructive-trust"], found.doctrines("(<holdsOnTrust> <Bentley> \"\$58,000\" <Haskel>)"))
+        assertEquals(_s["t5.digest.no-enrichment-12.6.14"], found.doctrines("(<burden> <Bentley> <Haskel> (that (<restore> <Bentley> <Haskel> \"\$58,000\")))"))
+        assertEquals(_s["t6.cicero.no-gain-from-another"], found.doctrines("(<embargo> <Bentley> <Haskel> (that (<take> <Bentley> \"\$58,000\")))"))
+        assertEquals(emptySet(), held(findings(RecordSentences.EMBEZZLED, RecordSentences.RETURNED_MONEY), "holdsOnTrust"), "he gave it back")
+        assertEquals(1, held(findings(RecordSentences.EMBEZZLED, RecordSentences.RETURNED), "holdsOnTrust").size, "to come back to him is to give nothing back")
+    }
+
+    @Test fun aFindingIsTheRecordsWordAndATestimonyIsNot() {
+        assertEquals(_s["Smith \$20,000 Jones"], held(findings(RecordSentences.FOUND_FRAUD), "holdsOnTrust"))
+        for (other in _l[RecordSentences.TESTIFIED_FRAUD, RecordSentences.CITED_FRAUD]) assertEquals(emptySet(), held(findings(other), "holdsOnTrust"), other.first)
+    }
+
+    @Test fun whichMeansRaiseATrustIsTheRulesToSay() {
+        assertEquals(_s["pomeroy.1053", "t3.pomeroy.constructive-trust"], findings(RecordSentences.BY_FRAUD).doctrines("(<holdsOnTrust> <Barnes> <deed> <Miller>)"))
+        val mistaken = findings(RecordSentences.BY_MISTAKE)
+        assertEquals(emptySet(), held(mistaken, "holdsOnTrust"), "section 1053 does not name mistake")
+        assertEquals(_s["t5.digest.no-enrichment-12.6.14"], mistaken.doctrines("(<burden> <Barnes> <Miller> (that (<restore> <Barnes> <Miller> <deed>)))"), "but it is his gain at the other's cost")
     }
 
     private class Fixture(val ctx: ModuleContext, val documents: InMemoryProjectCorpus, val english: DocumentEnglishWire, val legal: LegalTiersWire, val owner: CompletableJob)
@@ -280,10 +305,10 @@ class LegalTiersWireTest {
     @Test fun theTiersReachThePlaneAndAReadOfThemAgainChangesNothing() = runBlocking {
         val rete = ReteNetwork()
         val board = BlackboardContext(LegalTierFacts.PARTITION)
-        assertEquals(415, LegalTiersWire.publish(rete, tiers))
+        assertEquals(417, LegalTiersWire.publish(rete, tiers))
         assertEquals(0, LegalTiersWire.publish(rete, LegalTiersWire.read(corpus)))
         assertEquals(4, rete.query(board, "standing" j "OVERRIDDEN").size)
-        assertEquals(415, LegalTiersWire.publish(rete, LegalTiers(emptySeriesOf())))
+        assertEquals(417, LegalTiersWire.publish(rete, LegalTiers(emptySeriesOf())))
         assertTrue(rete.query(board, PlaneFacts.KIND j LegalTierFacts.DOCTRINE).size == 0)
     }
 }

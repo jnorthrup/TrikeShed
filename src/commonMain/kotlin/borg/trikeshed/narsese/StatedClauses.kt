@@ -31,20 +31,25 @@ class StatedClause(val name: String, val denied: Boolean, val text: String, val 
 /**
  * What a parsed text states as fact, as ground atoms in the parser's own terms, for a lexicon of CLIF axioms to read:
  *
- *  - `(clause e c)`: `e` is a clause of the cause `c`, and `(stated e)` or `(denied e)`;
+ *  - `(clause e c)`: `e` is a clause of the cause `c`, and `(stated e)` or `(denied e)`; or, where another clause `f` that is
+ *    stated says it, `(said e f)` or `(saidNot e f)`: what a court found is not the text's own word, and whose word it is and
+ *    whether that counts is for the lexicon;
  *  - `(head e 'serve')`: the lemma of its head, and `(case e 'in')` that of a preposition the head stands under;
  *  - `(nsubj:pass e defendant)`, `(obl:with e process)`: each dependent of the head by its enhanced relation, as the phrase it
- *    heads; a full date is the phrase '2026-03-03';
+ *    heads; a full date is the phrase '2026-03-03', and a sum of money the phrase '$58,000';
  *  - `(dated e order order 'nmod:of' '2024-05-30')`: a date that hangs, however deep, under a phrase of the clause: that phrase,
  *    the one the date hangs on, and by which relation;
+ *  - `(hangs e p 'nmod:from' q)`: a phrase `q` that hangs on a phrase `p` of the clause, where the parser may as well have hung it
+ *    on the head (embezzled $58,000 from Haskel);
+ *  - `(cites e)`: the clause's own words name a case, Peeler v. Luther;
  *  - `(xcomp e f)`: a clause the head governs, and `(acl e f)`: one that says what its object is or is to do (an order denying the
  *    motion, a motion to dismiss), each with atoms of its own but neither stated nor denied;
  *  - `(mentioned m)`: not a clause but a phrase of the text with a day of its own, `(dated m p p r d)`, and every word it stands
  *    under, near or far, with the relation next below that word, `(under m 'pay' 'obl:in')`: our August 5, 1998 opinion, the
  *    hearing on January 26. A definite phrase takes the thing for granted wherever it stands, in a reported or a conditional
  *    clause too, but not in a citation;
- *  - of the phrases themselves, `(noun "decree of court" 'decree')` the head noun, whose kind the phrase is, `(nmod:for p q)` the
- *    phrase that completes it, `(compound q 'summary')` or `(amod q 'new')` what qualifies it, and `(ner King 'PERSON')` where the
+ *  - of the phrases themselves, `(noun "decree of court" 'decree')` the head noun, whose kind the phrase is, `(nmod:for p q)` or
+ *    `(nmod:poss p q)` the phrase that completes it, `(compound q 'summary')` or `(amod q 'new')` what qualifies it, and `(ner King 'PERSON')` where the
  *    parser tags it as a named entity.
  *
  * A clause has a subject: a citation (`See Smith v. Clay`) or a heading states nothing, but a sentence a heading has run into is
@@ -127,10 +132,24 @@ object StatedClauses {
         return out
     }
 
+    /** The sums of money of [sentence], as written, each under the token of it that the others hang on. */
+    fun sums(sentence: NlpSentence): Map<Int, String> {
+        val out = HashMap<Int, String>()
+        val tokens = sentence.tokens
+        for (i in 0 until tokens.size - 1) if (tokens[i].word == "$" && tokens[i + 1].word[0].isDigit()) {
+            val last = if (i + 2 < tokens.size && tokens[i + 2].lemma.lowercase() in _s["thousand", "million", "billion"]) i + 2 else i + 1
+            val span = tokens[i].index..tokens[last].index
+            out[span.firstOrNull { at -> sentence.dependencies.view.any { it.dependent == at && it.governor !in span } } ?: tokens[i].index] =
+                "$" + (i + 1..last).joinToString(" ") { tokens[it].word }
+        }
+        return out
+    }
+
     fun clauses(doc: NlpDocument, sentence: NlpSentence, source: String, cause: String, terms: LogicTerms, at: ClauseSource = ClauseSource(source)): Series<StatedClause> {
         val tokens = sentence.tokens.view.associateBy { it.index }
         val edges = sentence.dependencies.view.toList().filter { it.governorCopy == 0 && it.dependentCopy == 0 }
         val dates = dates(sentence)
+        val sums = sums(sentence)
         fun relation(edge: NlpDependency) = edge.relation.lowercase()
         fun under(head: Int) = edges.filter { it.governor == head }
         fun lemma(index: Int): String? = tokens[index]?.lemma?.lowercase()
@@ -194,8 +213,10 @@ object StatedClauses {
 
         val denied = HashSet<Int>()
         val stated = LinkedHashSet<Int>()
-        /** State the run of clauses that [index] opens, if its words let it, and what its relative clauses tell. */
-        fun state(index: Int) {
+        /** The clause that says each clause the text only passes on. */
+        val sayers = HashMap<Int, Int>()
+        /** State the run of clauses that [index] opens, if its words let it, what its relative clauses tell, and what it says; on the word of [sayer], where that is not the text itself. */
+        fun state(index: Int, sayer: Int? = null) {
             val run = heads(index)
             if (run.isEmpty() || run.any { it in stated }) return
             val own = HashSet<Int>()
@@ -219,6 +240,8 @@ object StatedClauses {
             val words = words(run)
             if (!NormClauses.maySupplyPositivePremise(doc, sentence, pastTense = true, read = read + own + (tokens.keys - words))) return
             stated.addAll(run)
+            if (sayer != null) { run.associateWithTo(sayers) { sayer }; return }
+            for (head in run) if (head !in denied) for (edge in under(head)) if (relation(edge) == "ccomp" && past(edge.dependent)) state(edge.dependent, head)
             for (edge in edges) if ((relation(edge) == "acl:relcl" || edge.dependent in told) && edge.governor in words && past(edge.dependent) && run.all { past(it) && it !in denied } &&
                 under(edge.governor).none { relation(it) == "det" && lemma(it.dependent) in general }) state(edge.dependent)
         }
@@ -233,7 +256,7 @@ object StatedClauses {
         for ((participle, noun) in told) if (participle !in stated && definite(noun)) state(participle)
 
         /** A named entity keeps its own spelling: the party King is not the king. */
-        fun word(t: NlpToken): String = if (t.ner in entities) t.word else t.lemma.lowercase()
+        fun word(t: NlpToken): String = sums[t.index] ?: if (t.ner in entities) t.word else t.lemma.lowercase()
         fun phrase(t: NlpToken, complement: Boolean = true): String? {
             val (of, `for`) = _l["of", "for"].map { by -> if (!complement) null else under(t.index).firstOrNull { relation(it) == "nmod:$by" && it.dependent !in dates }
                 ?.let { tokens[it.dependent] }?.let { phrase(it, false) }?.let { "$by $it" } }
@@ -243,17 +266,18 @@ object StatedClauses {
             val name = under(t.index).filter { it.dependent > t.index && it.dependent !in dates && relation(it) == "flat" }.mapNotNull { tokens[it.dependent] }.sortedBy { it.index }
             return (before.map(::word) + word(t) + name.map(::word) + listOfNotNull(of, `for`)).joinToString(" ")
         }
-        fun named(index: Int): TermCode? = dates[index]?.let { terms.literal(it.toString()) } ?: tokens[index]?.let { phrase(it) }?.let(terms::name)
+        fun named(index: Int): TermCode? = (dates[index]?.toString() ?: sums[index])?.let(terms::literal) ?: tokens[index]?.let { phrase(it) }?.let(terms::name)
         fun kinds(index: Int, into: SeriesBuffer<TermCode>) {
             val t = tokens.getValue(index); val p = named(index) ?: return
-            if (index in dates) { into += terms.list(_a[terms.name("ner"), p, terms.literal("DATE")]); return }
+            if (index in dates || index in sums) { into += terms.list(_a[terms.name("ner"), p, terms.literal(if (index in dates) "DATE" else "MONEY")]); return }
             if (t.tag.startsWith("NN")) into += terms.list(_a[terms.name("noun"), p, terms.literal(t.lemma.lowercase())])
             if (t.ner in entities) into += terms.list(_a[terms.name("ner"), p, terms.literal(t.ner)])
             for (edge in under(index)) if (edge.dependent !in dates) when (val r = relation(edge)) {
                 "compound", "amod", "nmod:desc" -> into += terms.list(_a[terms.name(r), p, terms.literal(tokens.getValue(edge.dependent).lemma.lowercase())])
-                "nmod:of", "nmod:for" -> tokens[edge.dependent]?.let { phrase(it, false) }?.let(terms::name)?.takeIf { it != p }?.let { q ->
+                "nmod:of", "nmod:for", "nmod:poss" -> tokens[edge.dependent]?.let { phrase(it, false) }?.let(terms::name)?.takeIf { it != p }?.let { q ->
                     into += terms.list(_a[terms.name(r), p, q])
                     into += terms.list(_a[terms.name("noun"), q, terms.literal(lemma(edge.dependent)!!)])
+                    tokens[edge.dependent]?.ner?.takeIf { it in entities }?.let { into += terms.list(_a[terms.name("ner"), q, terms.literal(it)]) }
                     for (own in under(edge.dependent)) if (relation(own) in _s["compound", "amod"] && own.dependent !in dates)
                         into += terms.list(_a[terms.name(relation(own)), q, terms.literal(lemma(own.dependent)!!)])
                 }
@@ -278,6 +302,7 @@ object StatedClauses {
             val e = terms.name(name(head))
             into += terms.list(_a[terms.name("clause"), e, terms.name(cause)])
             into += terms.list(_a[terms.name("head"), e, terms.literal(lemma(head)!!)])
+            if (words(setOf(head)).any { tokens[it]?.word in _s["v.", "vs."] }) into += terms.list(_a[terms.name("cites"), e])
             told[head]?.let { noun -> named(noun)?.let { into += terms.list(_a[terms.name("nsubj:pass"), e, it]); kinds(noun, kinds) } }
             for (edge in under(head)) {
                 val dependent = tokens[edge.dependent] ?: continue
@@ -293,6 +318,8 @@ object StatedClauses {
                         into += terms.list(_a[terms.name(relation), e, it])
                         kinds(dependent.index, kinds)
                         if (dependent.index !in dates) dated(e, it, dependent.index, into, kinds)
+                        for (of in under(dependent.index)) if (relation(of).startsWith("nmod:") && (relation(of) !in _s["nmod:of", "nmod:for", "nmod:poss"] || of.dependent in sums) && of.dependent !in dates)
+                            named(of.dependent)?.let { q -> into += terms.list(_a[terms.name("hangs"), e, it, terms.literal(relation(of)), q]); kinds(of.dependent, kinds) }
                         if (relation == "obj" || relation == "nsubj:pass") for (of in under(dependent.index)) if (relation(of) in _s["acl", "acl:to"] && of.dependent !in told && tokens[of.dependent]?.let(::predicate) == true) {
                             into += terms.list(_a[terms.name("acl"), e, terms.name(name(of.dependent))])
                             atoms(of.dependent, seen, into, kinds)
@@ -324,7 +351,9 @@ object StatedClauses {
         return (all.size + named.size) j { i: Int -> if (i >= all.size) named[i - all.size] else {
             val into = SeriesBuffer<TermCode>()
             val kinds = SeriesBuffer<TermCode>()
-            into += terms.list(_a[terms.name(if (all[i] in denied) "denied" else "stated"), terms.name(name(all[i]))])
+            val sayer = sayers[all[i]]
+            into += if (sayer == null) terms.list(_a[terms.name(if (all[i] in denied) "denied" else "stated"), terms.name(name(all[i]))])
+                else terms.list(_a[terms.name(if (all[i] in denied) "saidNot" else "said"), terms.name(name(all[i])), terms.name(name(sayer))])
             atoms(all[i], HashSet(), into, kinds)
             StatedClause(name(all[i]), all[i] in denied, at.text, at.begin + sentence.begin, at.begin + sentence.end, quote, into.drain(), kinds.drain())
         } }

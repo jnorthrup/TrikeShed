@@ -1,0 +1,15 @@
+(cl-module "https://trikeshed.local/legal-equity-in-print/v1")
+(cl-imports "https://trikeshed.local/legal-seven-tiers/v1")
+
+(cl-comment 'What the equity treatises print as rules, 2026-12-24, each gloss the book\'s own words with only the line-end hyphens and the scanner\'s misreadings mended. Written by hand. The books are the constructive-trust collection\'s: Pomeroy, Equity Jurisprudence, 3d ed. (1905), volume 3. Sections 1044 to 1058 are its chapter on constructive trusts, as the recalled atom t3.pomeroy.constructive-trust has it; section 156, which the scan of 2026-12-10 found, is the definition in volume 1.')
+
+(cl-comment '(gotThrough h g b w): h got the thing g from b through the means w. Which means count is the rule\'s to say.')
+(Doctrine "pomeroy.1053") (fromWork "pomeroy.1053" "pomeroy-equity-jurisprudence") (doctrineTier "pomeroy.1053" 3) (locator "pomeroy.1053" '3 Pomeroy, Equity Jurisprudence (3d ed. 1905) § 1053')
+(gloss "pomeroy.1053" 'the legal title to property, real or personal, has been obtained through actual fraud, misrepresentations, concealments, or through undue influence, duress, taking advantage of one\'s weakness or necessities, or through any other similar means or under any other similar circumstances which render it unconscientious for the holder of the legal title to retain and enjoy the beneficial interest, equity impresses a constructive trust on the property thus acquired in favor of the one who is truly and equitably entitled to the same')
+(asserts "pomeroy.1053" (that (forall (h g b w) (if (and (holds h g) (gotThrough h g b w) (or (= w fraud) (= w misrepresentation) (= w concealment) (= w undueInfluence) (= w duress))) (holdsOnTrust h g b)))))
+(printedTruth "pomeroy.1053" 0.75 0.5) (provenance "pomeroy.1053" printed) (inFamily "pomeroy.1053" "no-unjust-enrichment")
+
+(Doctrine "pomeroy.1044") (fromWork "pomeroy.1044" "pomeroy-equity-jurisprudence") (doctrineTier "pomeroy.1044" 3) (locator "pomeroy.1044" '3 Pomeroy, Equity Jurisprudence (3d ed. 1905) § 1044')
+(gloss "pomeroy.1044" 'They arise when the legal title to property is obtained by a person in violation, express or implied, of some duty owed to the one who is equitably entitled')
+(asserts "pomeroy.1044" (that (forall (h g b) (if (and (holds h g) (breachOfFiduciary h b g)) (holdsOnTrust h g b)))))
+(printedTruth "pomeroy.1044" 0.75 0.5) (provenance "pomeroy.1044" printed) (inFamily "pomeroy.1044" "no-unjust-enrichment")
