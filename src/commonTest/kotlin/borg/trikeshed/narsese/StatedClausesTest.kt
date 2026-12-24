@@ -57,4 +57,34 @@ class StatedClausesTest {
         assertTrue("(<obj> <r#0.2> <King complaint>)" in texts(answered.atoms))
         assertTrue("(<ner> <Dayco> \"ORGANIZATION\")" in texts(answered.kinds))
     }
+
+    @Test fun aRelativeClauseOfThePastTellsMoreOfOneThing() {
+        val (filed, granted) = read(RecordSentences.GRANTED)
+        assertTrue("(<obj> <r#0.3> <motion for summary judgment>)" in texts(filed.atoms))
+        assertTrue("(<obj> <r#0.13> <motion for summary judgment>)" in texts(granted.atoms))
+        assertTrue("(<nsubj> <r#0.13> <circuit court>)" in texts(granted.atoms))
+        assertEquals(_l["file"], heads(RecordSentences.GRANTED.let { (words, edges) -> words.replace("a/a/DT motion", "any/any/DT motion") to edges }), "of any motion it tells of none")
+    }
+
+    @Test fun aParticipleTellsWhatItsNounUnderwent() {
+        val (swore, filed) = read(RecordSentences.FILED_AFFIDAVIT)
+        assertEquals(_s["(<obl:in> <r#0.11> <affidavit>)"], texts(swore.atoms).filter { "obl:in" in it }.toSet())
+        assertTrue(texts(filed.atoms).containsAll(_l["(<stated> <r#0.4>)", "(<nsubj:pass> <r#0.4> <affidavit>)", "(<obl:tmod> <r#0.4> \"2024-04-30\")"]))
+    }
+
+    @Test fun anOrIsOpenOnlyWhereItLeavesTheActOpen() {
+        assertEquals(_l["file"], heads(RecordSentences.ALTER_IN_TIME), "a motion to alter or amend is one motion")
+        assertEquals(emptyList(), heads(RecordSentences.PAID_OR_TENDERED), "which of the two he did is not stated")
+    }
+
+    @Test fun aQuotedTitleIsTheTextsOwnWords() {
+        assertTrue("(<obj> <r#0.8> <response>)" in texts(read(RecordSentences.QUOTED_TITLE).single().atoms))
+        val said = RecordSentences.QUOTED_TITLE.let { (words, edges) -> words.replace("Response/response/NN", "Respond/respond/VBP") to edges }
+        assertEquals(emptyList(), heads(said), "but what quoted words say is another's")
+    }
+
+    @Test fun aDateIsOnePhraseWhicheverOfItsWordsTheParserHangsItBy() {
+        assertTrue("(<dated> <r#0.2> <King complaint> <King complaint> \"nmod:on\" \"2024-06-06\")" in texts(read(RecordSentences.ANSWERED).single().atoms))
+        assertTrue("(<obl:on> <r#0.2> \"2024-06-06\")" in texts(read(RecordSentences.ANSWERED_STANZA).single().atoms))
+    }
 }

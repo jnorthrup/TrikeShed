@@ -18,8 +18,9 @@ typealias LegalModule = Join<String, Series<Byte>>
 enum class DoctrineStanding { ESTABLISHES, DEFEATER, OVERRIDDEN, RESETTLEMENT }
 
 /**
- * One recalled atom of the seven tiers as the corpus settles it: what it says and where, its truth (revised where a printed
- * atom met it), the families it shares with the same doctrine of other tiers, and what it [asserts], a term of [LegalTiers.chase].
+ * One atom of the seven tiers that asserts something, as the corpus settles it: what it says and where, its truth (that of its own
+ * print, or as recalled and then revised where a printed atom met it), the [printed] atoms that truth rests on, the families it
+ * shares with the same doctrine of other tiers, and what it [asserts], a term of [LegalTiers.chase].
  */
 data class Doctrine(
     val id: String,
@@ -67,20 +68,21 @@ class LegalTiers(modules: Series<LegalModule>, val lexicon: Series<LegalModule> 
         if (it.size == 0) null else TruthCoord(chase.terms.lexical(it[0][2]).toFloat(), chase.terms.lexical(it[0][3]).toFloat())
     }
 
-    /** The recalled tier atoms, in the order the tier module states them. */
+    /** The atoms that assert something and have a truth, in the order the modules state them. */
     val doctrines: Series<Doctrine> = chase.terms.let { terms ->
         val out = SeriesBuffer<Doctrine>()
         val asserts = chase.relations[terms.name("asserts")]?.rows ?: return@let emptySeriesOf<Doctrine>()
         for (i in 0 until asserts.n) {
             val (_, d, proposition) = terms.elements(chase.facts[asserts[i]])!!
-            val recalled = truth("memoryTruth", d) ?: continue
+            val print = truth("printedTruth", d)
+            val stated = print ?: truth("memoryTruth", d) ?: continue
             val over = chase.facts(terms.name("overrides"), 2, d) α { terms.lexical(terms.elements(it)!![1]) }
             val suppositions = chase.facts(terms.name("mirrors"), 2, d).view.map { terms.elements(it)!![1] }
             val printed = suppositions.flatMap { s -> _l["concords", "partialConcord"].flatMap { r -> chase.facts(terms.name(r), 2, s).view.map { terms.elements(it)!![1] } } }
             out += Doctrine(
                 id = terms.lexical(d), tier = first("doctrineTier", d).toInt(), work = first("fromWork", d), locator = first("locator", d), gloss = first("gloss", d),
-                truth = truth("revisedTruth", d) ?: recalled,
-                printed = printed.map(terms::lexical).toSeries(), families = of("inFamily", d) α { terms.lexical(it[2]) },
+                truth = truth("revisedTruth", d) ?: stated,
+                printed = (if (print == null) printed else _l[d] + printed).map(terms::lexical).toSeries(), families = of("inFamily", d) α { terms.lexical(it[2]) },
                 standing = when {
                     of("needsResettlement", d).size > 0 -> DoctrineStanding.RESETTLEMENT
                     over.size > 0 -> DoctrineStanding.OVERRIDDEN

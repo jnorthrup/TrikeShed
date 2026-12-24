@@ -5,6 +5,7 @@ import borg.trikeshed.job.ContentId
 import borg.trikeshed.lib._a
 import borg.trikeshed.rdf.QuadStore
 import borg.trikeshed.rdf.RdfTerm
+import kotlinx.datetime.LocalDate
 
 /**
  * A term as one code of a [QuadStore] pool: a name, a literal or a logical word is its lexeme's code, a list its normal
@@ -100,6 +101,18 @@ class LogicTerms(val store: QuadStore = QuadStore()) {
     fun number(term: TermCode): Double? = if (term < 0) null else text(term).let {
         if (it[0] == '"') it.substring(1).substringBefore('"') else it.removeSurrounding("<", ">")
     }.toDoubleOrNull()
+
+    /** The day a name or a literal of the form 2026-03-03 writes, else null. */
+    fun date(term: TermCode): LocalDate? = if (term < 0 || term in lists) null else lexical(term).let { text ->
+        if (text.length == 10 && text.indices.all { if (it == 4 || it == 7) text[it] == '-' else text[it].isDigit() }) LocalDate.Formats.ISO.parseOrNull(text) else null
+    }
+
+    /** Whether [x] is the lesser number or the earlier day; a number and a day do not compare. */
+    fun less(x: TermCode, y: TermCode): Boolean {
+        val a = number(x); val b = number(y)
+        if (a != null && b != null) return a < b
+        return (date(x) ?: return false) < (date(y) ?: return false)
+    }
 
     companion object {
         val NONE: IntArray = IntArray(0)

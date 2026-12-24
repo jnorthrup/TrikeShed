@@ -57,4 +57,27 @@ object RecordSentences {
         "0>6>root 6>1>nsubj 5>2>case 5>3>det 5>4>amod 1>5>nmod:of 9>7>case 9>8>amod 6>9>obl:in 6>10>punct"
     val UNTIL = "The/the/DT defendant/defendant/NN did/do/VBD not/not/RB file/file/VB an/a/DT answer/answer/NN until/until/IN June/June/NNP/DATE 5/5/CD/DATE ,/,/,/DATE 2024/2024/CD/DATE ././." to
         "0>5>root 2>1>det 5>2>nsubj 5>3>aux 5>4>advmod 7>6>det 5>7>obj 9>8>case 5>9>obl:until 9>10>nummod 9>11>punct 9>12>nummod 5>13>punct"
+    val GRANTED = "The/the/DT City/City/NNP filed/file/VBD a/a/DT motion/motion/NN for/for/IN summary/summary/NN judgment/judgment/NN which/which/WDT the/the/DT circuit/circuit/NN court/court/NN granted/grant/VBD on/on/IN May/May/NNP/DATE 18/18/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ././." to
+        "0>3>root 2>1>det 3>2>nsubj 5>4>det 3>5>obj 13>5>obj 8>6>case 8>7>compound 5>8>nmod:for 5>9>ref 12>10>det 12>11>compound 13>12>nsubj 5>13>acl:relcl 15>14>case 13>15>obl:on 15>16>nummod 15>17>punct 15>18>nummod 3>19>punct"
+    val ALTER_IN_TIME = "Defendant/defendant/NN filed/file/VBD a/a/DT motion/motion/NN to/to/TO alter/alter/VB or/or/CC amend/amend/VB on/on/IN June/June/NNP/DATE 16/16/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ././." to
+        "0>2>root 2>1>nsubj 4>3>det 2>4>obj 6>4>nsubj:xsubj 6>5>mark 2>6>xcomp 8>7>cc 2>8>xcomp 6>8>conj:or 10>9>case 6>10>obl:on 10>11>nummod 10>12>punct 10>13>nummod 2>14>punct"
+    val ALTER_LATE = "Defendant/defendant/NN filed/file/VBD a/a/DT motion/motion/NN to/to/TO alter/alter/VB or/or/CC amend/amend/VB on/on/IN June/June/NNP/DATE 20/20/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ././." to
+        "0>2>root 2>1>nsubj 4>3>det 2>4>obj 6>4>nsubj:xsubj 6>5>mark 2>6>xcomp 8>7>cc 2>8>xcomp 6>8>conj:or 10>9>case 6>10>obl:on 10>11>nummod 10>12>punct 10>13>nummod 2>14>punct"
+    val QUOTED_TITLE = "On/on/IN May/May/NNP/DATE 18/18/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ,/,/, Plaintiff/Plaintiff/NNP filed/file/VBD a/a/DT “/“/`` Response/response/NN in/in/IN Opposition/opposition/NN to/to/IN the/the/DT Motion/motion/NN ././. ”/”/''" to
+        "0>8>root 2>1>case 8>2>obl:on 2>3>nummod 2>4>punct 2>5>nummod 8>6>punct 8>7>nsubj 11>9>det 11>10>punct 8>11>obj 13>12>case 8>13>obl:in 16>14>case 16>15>det 8>16>obl:to 8>17>punct 8>18>punct"
+    val FILED_AFFIDAVIT = "In/in/IN an/a/DT affidavit/affidavit/NN filed/file/VBN April/April/NNP/DATE 30/30/CD/DATE ,/,/,/DATE 2024/2024/CD/DATE ,/,/, King/King/NNP/TITLE swore/swear/VBD to/to/IN the/the/DT facts/fact/NNS ././." to
+        "0>11>root 3>1>case 3>2>det 11>3>obl:in 3>4>acl 4>5>obl:tmod 5>6>nummod 5>7>punct 5>8>nummod 11>9>punct 11>10>nsubj 14>12>case 14>13>det 11>14>obl:to 11>15>punct"
+    val ORDER_DENYING = "The/the/DT circuit/circuit/NN court/court/NN entered/enter/VBD an/a/DT order/order/NN denying/deny/VBG the/the/DT motion/motion/NN to/to/TO alter/alter/VB or/or/CC amend/amend/VB on/on/IN August/August/NNP/DATE 29/29/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ././." to
+        "0>4>root 3>1>det 3>2>compound 4>3>nsubj 6>5>det 4>6>obj 6>7>acl 9>8>det 7>9>obj 11>9>nsubj:xsubj 11>10>mark 7>11>xcomp 13>12>cc 7>13>xcomp 11>13>conj:or 15>14>case 11>15>obl:on 15>16>nummod 15>17>punct 15>18>nummod 4>19>punct"
+    val NOTICE_SEPTEMBER = "Defendant/defendant/NN filed/file/VBD a/a/DT notice/notice/NN of/of/IN appeal/appeal/NN on/on/IN September/September/NNP/DATE 20/20/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ././." to
+        "0>2>root 2>1>nsubj 4>3>det 2>4>obj 6>5>case 4>6>nmod:of 8>7>case 2>8>obl:on 8>9>nummod 8>10>punct 8>11>nummod 2>12>punct"
+    val NOTICE_OCTOBER = "Defendant/defendant/NN filed/file/VBD a/a/DT notice/notice/NN of/of/IN appeal/appeal/NN on/on/IN October/October/NNP/DATE 20/20/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ././." to
+        "0>2>root 2>1>nsubj 4>3>det 2>4>obj 6>5>case 4>6>nmod:of 8>7>case 2>8>obl:on 8>9>nummod 8>10>punct 8>11>nummod 2>12>punct"
+    val TRIAL_SET = "Trial/trial/NN was/be/VBD set/set/VBN for/for/IN March/March/NNP/DATE 18/18/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ././." to
+        "0>3>root 3>1>nsubj:pass 3>2>aux:pass 5>4>case 3>5>obl:for 5>6>nummod 5>7>punct 5>8>nummod 3>9>punct"
+    val PAID_OR_TENDERED = "The/the/DT defendant/defendant/NN paid/pay/VBN or/or/CC tendered/tender/VBN the/the/DT rent/rent/NN ././." to
+        "0>3>root 2>1>det 3>2>nsubj 5>2>nsubj 5>4>cc 3>5>conj:or 7>6>det 3>7>obj 3>8>punct"
+    /** Stanza 1.15's reading of [ANSWERED]: the day, not the month, heads the date, and it hangs on the verb. */
+    val ANSWERED_STANZA = "Dayco/Dayco/NNP/ORGANIZATION answered/answer/VBD Mr./Mr./NNP King/King/NNP/PERSON ’s/'s/POS complaint/complaint/NN on/on/IN June/June/NNP/DATE 6/6/CD/DATE ,/,/,/DATE 2024/2024/CD/DATE ././." to
+        "0>2>root 2>1>nsubj 4>3>nmod:desc 6>4>nmod:poss 4>5>case 2>6>obj 9>7>case 9>8>compound 2>9>obl:on 11>10>punct 9>11>nmod:unmarked 2>12>punct"
 }

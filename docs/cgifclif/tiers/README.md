@@ -321,3 +321,26 @@ The doctrines are also on the Rete plane: `/api/rete/facts?partition=legal-tiers
 - Aquinas II-II q.120 lies outside the seed volume.
 - Tier 2: only 4 Inst. 84 still acts only as a defeater (1 of 51).
 - Seed 44's Registrum and Dialogus atoms, Bonham's Case, the Francis maxims and the two pro confesso roots rest on recall or on a later citation; each is marked unsure.
+
+## Procedure, 2026-12-24: dated steps and the time the rules allow
+
+`rules-of-procedure.clif` (39 atoms, tier 1, each gloss the rule's own words): how the Tennessee civil and appellate rules
+count time (Civ. P. 6.01, App. P. 21(a)), the legal holidays (Tenn. Code Ann. § 15-1-101; Juneteenth from 2023), and the
+time 34 rules allow for a step: answer, discovery, summary judgment, the master's report, motions after judgment, appeal.
+It is written by hand from here on.
+
+- `LegalPeriods` does the calendar arithmetic and nothing else; the numbers and the holidays are facts of the module, and
+  a last day is a derived fact whose premises are the counting rule and any holiday that moved it. Checked against a
+  separate Python calendar on 6,000 random periods, 1985 to 2045: no difference.
+- `lexicon.clif` reads the steps: `(step a x c d)`, `(sits q c d)`, `(setFor p c d)`, and then `(inTime a x c d)` or
+  `(late a x c d)`. Late needs a time that had begun; a motion in time after judgment suspends the time to appeal until its
+  ruling (App. P. 4(b)), so without that ruling no appeal is called late.
+- Ask a record: `(exists (a x d) (late a x CAUSE d))`, or what is still allowed, with the proof down to the sentences:
+  `(exists (a y s t) (allowed a y CAUSE s t))`.
+- Not read: an enlargement (Civ. P. 6.02), the three days for service by mail (6.05), a day the clerk's office is closed,
+  days the governor appoints, and whether an order that grants summary judgment left a claim undecided. A last day is the
+  rule's; an order may have moved it.
+
+Measured on the 15 Tennessee opinions the clause reader was written on, 60 dated court steps two readers labelled alike:
+CoreNLP's parse gives 40, Stanza's 45, either 47; every step given was right. Those opinions were seen while the rules were
+written, so the figure for opinions not seen is the one to quote, and it is not measured yet.

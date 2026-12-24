@@ -298,10 +298,7 @@ class LogicSearch(val chase: LogicChase, width: Int, val closed: Boolean, val mo
             terms.iff -> all(_a[e[1], e[2]], then) || all(_a[not(e[1]), not(e[2])], then)
             terms.forall -> one(terms.list(_a[terms.not, terms.list(_a[terms.exists, e[1], not(e[2])])]), then)
             terms.equal -> { val mark = trail.n; (equal(e[1], e[2]) && then()).also { if (!it) undo(mark) } }
-            chase.less -> {
-                val x = terms.number(terms.instance(e[1], bound)); val y = terms.number(terms.instance(e[2], bound))
-                x != null && y != null && x < y && then()
-            }
+            chase.less -> terms.less(terms.instance(e[1], bound), terms.instance(e[2], bound)) && then()
             terms.not -> if (closed) !holds(e[1]) && used(goal, then) else denied(goal, e[1], then)
             else -> meet(goal, then)
         }

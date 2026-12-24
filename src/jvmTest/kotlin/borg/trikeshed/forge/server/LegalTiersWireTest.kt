@@ -37,12 +37,12 @@ class LegalTiersWireTest {
 
     @Test fun everyAtomStandsWhereTheAxiomsPutIt() {
         val atoms = tiers.doctrines.view.toList()
-        assertEquals(_l[57, 61, 77, 45, 41, 51, 44], (7 downTo 1).map { tier -> atoms.count { it.tier == tier } })
+        assertEquals(_l[57, 61, 77, 45, 41, 51, 83], (7 downTo 1).map { tier -> atoms.count { it.tier == tier } })
         assertEquals(_l[0, 10, 6, 4, 2, 1, 2], (7 downTo 1).map { tier -> atoms.count { it.tier == tier && it.standing == DoctrineStanding.DEFEATER } })
         assertEquals(_s["t1.bl.parliament-sovereign", "t5.baldus.rex-imperator", "t5.digest.princeps-solutus", "t5.digest.quod-principi-placuit"],
             atoms.filter { it.standing == DoctrineStanding.OVERRIDDEN }.map { it.id }.toSet())
-        assertEquals(347, atoms.count { it.standing == DoctrineStanding.ESTABLISHES })
-        assertEquals(46, atoms.count { it.printed.size == 1 })
+        assertEquals(386, atoms.count { it.standing == DoctrineStanding.ESTABLISHES })
+        assertEquals(85, atoms.count { it.printed.size == 1 })
     }
 
     @Test fun anOverrideIsProvedByTheHighestAuthorityInTheConflict() {
@@ -72,6 +72,40 @@ class LegalTiersWireTest {
         val terms = answered.law.terms
         assertTrue(answered.law.holds(terms.list(_a[terms.not, terms.list(_a[terms.name("failsToAppear"), terms.name("Dayco"), terms.name("cause")])])))
         assertTrue(findings(RecordSentences.LANGUAGE_APPEARS).law.facts.toIntArray().none { "<failsToAppear>" in terms.text(it) })
+    }
+
+    /** What [found] holds of [relation], each as its words after the relation's name. */
+    private fun held(found: LegalFindings, relation: String): Set<String> = found.law.terms.let { terms ->
+        found.law.facts.toIntArray().filter { terms.head(it) == terms.name(relation) }.map { terms.elements(it)!!.drop(1).joinToString(" ", transform = terms::lexical) }.toSet()
+    }
+
+    @Test fun aStepIsInTimeOrLateByTheRuleThatAllowsIt() {
+        val found = findings(RecordSentences.GRANTED, RecordSentences.ALTER_IN_TIME)
+        assertEquals(emptyList(), found.law.texts(found.law.unread.toIntArray()).filter { "<step" in it || "<period" in it }, "every rule of procedure is applied")
+        assertEquals(_s["motionToAlter defendant cause 2022-06-16"], held(found, "inTime"))
+        assertEquals(emptySet(), held(found, "late"))
+        val allowed = found.findings.view.toList().single { "<stepWithin> <motionToAlter>" in found.law.terms.text(it.conclusion) }
+        assertEquals("(<power> <party> <court> (that (<stepWithin> <motionToAlter> <cause> \"2022-05-18\" \"2022-06-17\")))", found.law.terms.text(allowed.conclusion))
+        assertEquals("Tenn. R. Civ. P. 59.04", allowed.doctrine.locator)
+        assertEquals(_l["grant"], allowed.basis.toIntArray().map { at -> found.law.terms.let { terms -> terms.lexical(terms.elements(found.clauses[at].atoms.view.first { terms.text(it).startsWith("(<head>") })!![2]) } })
+        assertEquals(_s["motionToAlter defendant cause 2022-06-20"], held(findings(RecordSentences.GRANTED, RecordSentences.ALTER_LATE), "late"))
+        assertEquals(emptySet(), held(findings(RecordSentences.ALTER_LATE), "late"), "with no judgment in the record no time has begun")
+    }
+
+    /** App. 4(b): a motion in time after judgment, and the time to appeal runs from its ruling. */
+    @Test fun aTimelyMotionMovesTheTimeToAppeal() {
+        assertEquals(_s["noticeOfAppeal defendant cause 2022-09-20"], held(findings(RecordSentences.GRANTED, RecordSentences.NOTICE_SEPTEMBER), "late"))
+        val pending = findings(RecordSentences.GRANTED, RecordSentences.ALTER_IN_TIME, RecordSentences.NOTICE_SEPTEMBER)
+        assertEquals(emptySet(), held(pending, "late"), "the ruling is not in the record, so nothing says the appeal is late")
+        val ruled = findings(RecordSentences.GRANTED, RecordSentences.ALTER_IN_TIME, RecordSentences.ORDER_DENYING, RecordSentences.NOTICE_SEPTEMBER)
+        assertEquals(_s["motionToAlter defendant cause 2022-06-16", "noticeOfAppeal defendant cause 2022-09-20"], held(ruled, "inTime"))
+        assertEquals(_s["noticeOfAppeal defendant cause 2022-10-20"], held(findings(RecordSentences.GRANTED, RecordSentences.ALTER_IN_TIME, RecordSentences.ORDER_DENYING, RecordSentences.NOTICE_OCTOBER), "late"))
+        assertEquals(_s["noticeOfAppeal defendant cause 2022-09-20"], held(findings(RecordSentences.GRANTED, RecordSentences.ALTER_LATE, RecordSentences.ORDER_DENYING, RecordSentences.NOTICE_SEPTEMBER), "late")
+            .filter { it.startsWith("notice") }.toSet(), "a late motion moves nothing")
+    }
+
+    @Test fun aSessionIsSetForItsDay() {
+        assertEquals(_s["trial cause 2022-03-18"], held(findings(RecordSentences.TRIAL_SET), "setFor"))
     }
 
     private class Fixture(val ctx: ModuleContext, val documents: InMemoryProjectCorpus, val english: DocumentEnglishWire, val legal: LegalTiersWire, val owner: CompletableJob)
@@ -169,10 +203,10 @@ class LegalTiersWireTest {
     @Test fun theTiersReachThePlaneAndAReadOfThemAgainChangesNothing() = runBlocking {
         val rete = ReteNetwork()
         val board = BlackboardContext(LegalTierFacts.PARTITION)
-        assertEquals(376, LegalTiersWire.publish(rete, tiers))
+        assertEquals(415, LegalTiersWire.publish(rete, tiers))
         assertEquals(0, LegalTiersWire.publish(rete, LegalTiersWire.read(corpus)))
         assertEquals(4, rete.query(board, "standing" j "OVERRIDDEN").size)
-        assertEquals(376, LegalTiersWire.publish(rete, LegalTiers(emptySeriesOf())))
+        assertEquals(415, LegalTiersWire.publish(rete, LegalTiers(emptySeriesOf())))
         assertTrue(rete.query(board, PlaneFacts.KIND j LegalTierFacts.DOCTRINE).size == 0)
     }
 }

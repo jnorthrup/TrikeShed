@@ -36,6 +36,7 @@ class LegalFindings(val tiers: LegalTiers, val clauses: Series<StatedClause>, ca
             for (atom in clause.atoms.view) law.read(atom, terms.name(clause.name))
             for (kind in clause.kinds.view) law.tell(kind)
         }
+        LegalPeriods(law).tell(clauses.view.flatMap { it.atoms.view.flatMap { atom -> terms.elements(atom)!!.filter { terms.date(it) != null } } }.toSet())
         law.run()
     }
 

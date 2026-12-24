@@ -1,0 +1,223 @@
+(cl-module "https://trikeshed.local/legal-rules-of-procedure/v1")
+(cl-imports "https://trikeshed.local/legal-seven-tiers/v1")
+
+(cl-comment 'The time a rule of court allows, 2026-12-24: Tennessee Rules of Civil Procedure and of Appellate Procedure, each gloss the rule\'s own words. (step a x c d): x took the step a in the cause c on the day d; the court is x where the step is its own. (stepWithin a c s t): the step a in c from the day s, whose event starts the time, to t, its last day; (stepBy a c t): the step a in c by the day t, before an event to come; (stepBefore a c t): the step a in c earlier than t. (periodEnds r s n u t): t is the last day of n u from s, and (periodStarts r s n u t) the last day n u before s, as the counting rule of the work r counts them. A burden, power or disability is the party\'s, whoever that is, where the rule names no one.')
+
+(cl-comment 'What a rule adds for a case the record does not show, an enlargement above all (Rule 6.02, App. 21(b)) and the three days for service by mail (Rule 6.05), is not here: a last day is the rule\'s own, and an order may have moved it.')
+
+(Work "tn-rules-civil-procedure") (hasRole "tn-rules-civil-procedure" primary) (title "tn-rules-civil-procedure" 'Tennessee Rules of Civil Procedure')
+(Work "tn-rules-appellate-procedure") (hasRole "tn-rules-appellate-procedure" primary) (title "tn-rules-appellate-procedure" 'Tennessee Rules of Appellate Procedure')
+(Work "tennessee-code-annotated") (hasRole "tennessee-code-annotated" primary) (title "tennessee-code-annotated" 'Tennessee Code Annotated, as printed for 2025')
+
+(cl-comment '===== How time is counted =====')
+
+(cl-comment '(excludesIntermediate r n): the rules r count from the day after the event and include the last day, unless it is a Saturday, a Sunday or a legal holiday, when the period runs to the next day that is none of them; in a period of fewer than n days they leave those days out altogether. A day on which the clerk\'s office is closed or cannot be reached is the record\'s to show and is not counted here.')
+
+(Doctrine "trcp.6.01") (fromWork "trcp.6.01" "tn-rules-civil-procedure") (doctrineTier "trcp.6.01" 1) (locator "trcp.6.01" 'Tenn. R. Civ. P. 6.01')
+(gloss "trcp.6.01" 'When the period of time prescribed or allowed is less than eleven (11) days, intermediate Saturdays, Sundays, and legal holidays shall be excluded in the computation.')
+(asserts "trcp.6.01" (that (excludesIntermediate "tn-rules-civil-procedure" 11)))
+(printedTruth "trcp.6.01" 0.85 0.6) (provenance "trcp.6.01" printed)
+
+(Doctrine "trap.21a") (fromWork "trap.21a" "tn-rules-appellate-procedure") (doctrineTier "trap.21a" 1) (locator "trap.21a" 'Tenn. R. App. P. 21(a)')
+(gloss "trap.21a" 'When the period of time prescribed or allowed is less than 7 days, intermediate Saturdays, Sundays and legal holidays shall be excluded from the computation.')
+(asserts "trap.21a" (that (excludesIntermediate "tn-rules-appellate-procedure" 7)))
+(printedTruth "trap.21a" 0.85 0.6) (provenance "trap.21a" printed)
+
+(cl-comment 'The holidays are counted for every year as the code prints them today, except Juneteenth, which Acts 2023, ch. 337 added. Days the governor or the president appoints and election days are holidays too and are not listed.')
+
+(Doctrine "tca.15-1-101") (fromWork "tca.15-1-101" "tennessee-code-annotated") (doctrineTier "tca.15-1-101" 1) (locator "tca.15-1-101" 'Tenn. Code Ann. § 15-1-101')
+(gloss "tca.15-1-101" 'January 1; the third Monday in January, “Martin Luther King, Jr. Day”; the third Monday in February, known as “Washington Day”; the last Monday in May, known as “Memorial” or “Decoration Day”; June 19, known as “Juneteenth”; July 4; the first Monday in September, known as “Labor Day”; the second Monday in October, known as “Columbus Day”; November 11, known as “Veterans\' Day”; the fourth Thursday in November, known as “Thanksgiving Day”; December 25; and Good Friday; and when any one (1) of these days falls on Sunday, then the following Monday shall be substituted; and when any of these days falls on Saturday, then the preceding Friday shall be substituted')
+(asserts "tca.15-1-101" (that (and (legalHoliday (day 1 1)) (legalHoliday (weekday 1 monday 3)) (legalHoliday (weekday 2 monday 3)) (legalHoliday goodFriday) (legalHoliday (weekday 5 monday last)) (legalHoliday (day 6 19)) (heldFrom (day 6 19) 2023) (legalHoliday (day 7 4)) (legalHoliday (weekday 9 monday 1)) (legalHoliday (weekday 10 monday 2)) (legalHoliday (day 11 11)) (legalHoliday (weekday 11 thursday 4)) (legalHoliday (day 12 25)) (substitutes sunday monday) (substitutes saturday friday))))
+(printedTruth "tca.15-1-101" 0.85 0.6) (provenance "tca.15-1-101" printed)
+
+(cl-comment '===== Pleading and default =====')
+
+(Doctrine "trcp.12.01.answer") (fromWork "trcp.12.01.answer" "tn-rules-civil-procedure") (doctrineTier "trcp.12.01.answer" 1) (locator "trcp.12.01.answer" 'Tenn. R. Civ. P. 12.01')
+(gloss "trcp.12.01.answer" 'A defendant shall serve an answer within thirty (30) days after the service of the summons and complaint upon him.')
+(asserts "trcp.12.01.answer" (that (forall (c s t x) (if (and (step serviceOfProcess x c s) (periodEnds "tn-rules-civil-procedure" s 30 day t)) (burden x court (that (stepWithin answer c s t)))))))
+(printedTruth "trcp.12.01.answer" 0.85 0.6) (provenance "trcp.12.01.answer" printed)
+
+(Doctrine "trcp.12.01.after-denial") (fromWork "trcp.12.01.after-denial" "tn-rules-civil-procedure") (doctrineTier "trcp.12.01.after-denial" 1) (locator "trcp.12.01.after-denial" 'Tenn. R. Civ. P. 12.01(1)')
+(gloss "trcp.12.01.after-denial" '(1) if the court denies the motion or postpones its disposition until the trial on the merits, the responsive pleading shall be served within fifteen (15) days after notice of the court\'s action')
+(asserts "trcp.12.01.after-denial" (that (forall (c s t k) (if (and (step noticeOfDenial k c s) (periodEnds "tn-rules-civil-procedure" s 15 day t)) (burden party court (that (stepWithin answer c s t)))))))
+(printedTruth "trcp.12.01.after-denial" 0.85 0.6) (provenance "trcp.12.01.after-denial" printed)
+
+(Doctrine "trcp.55.01.default") (fromWork "trcp.55.01.default" "tn-rules-civil-procedure") (doctrineTier "trcp.55.01.default" 1) (locator "trcp.55.01.default" 'Tenn. R. Civ. P. 55.01')
+(gloss "trcp.55.01.default" 'When a party against whom a judgment for affirmative relief is sought has failed to plead or otherwise defend as provided by these rules and that fact is made to appear by affidavit or otherwise, judgment by default may be entered')
+(asserts "trcp.55.01.default" (that (forall (d c) (if (failsToAnswer d c) (power court d (that (judgmentByDefault court d c)))))))
+(printedTruth "trcp.55.01.default" 0.85 0.6) (provenance "trcp.55.01.default" printed)
+
+(Doctrine "trcp.8.04") (fromWork "trcp.8.04" "tn-rules-civil-procedure") (doctrineTier "trcp.8.04" 1) (locator "trcp.8.04" 'Tenn. R. Civ. P. 8.04')
+(gloss "trcp.8.04" 'Averments in a pleading to which a responsive pleading is required are admitted when not denied in the responsive pleading')
+(asserts "trcp.8.04" (that (forall (d c) (if (failsToAnswer d c) (admits d (factsOf c))))))
+(printedTruth "trcp.8.04" 0.85 0.6) (provenance "trcp.8.04" printed)
+
+(Doctrine "trcp.55.01.notice") (fromWork "trcp.55.01.notice" "tn-rules-civil-procedure") (doctrineTier "trcp.55.01.notice" 1) (locator "trcp.55.01.notice" 'Tenn. R. Civ. P. 55.01')
+(gloss "trcp.55.01.notice" 'all parties against whom a default judgment is sought shall be served with a written notice of the application at least five days before the hearing on the application')
+(asserts "trcp.55.01.notice" (that (forall (c k s t) (if (and (step hearingOnDefault k c s) (periodStarts "tn-rules-civil-procedure" s 5 day t)) (burden party court (that (stepBy noticeOfApplicationForDefault c t)))))))
+(printedTruth "trcp.55.01.notice" 0.85 0.6) (provenance "trcp.55.01.notice" printed)
+
+(cl-comment '===== Discovery =====')
+
+(Doctrine "trcp.33.01") (fromWork "trcp.33.01" "tn-rules-civil-procedure") (doctrineTier "trcp.33.01" 1) (locator "trcp.33.01" 'Tenn. R. Civ. P. 33.01')
+(gloss "trcp.33.01" 'The party upon whom the interrogatories have been served shall serve a copy of the answers, and objections if any, within 30 days after the service of the interrogatories')
+(asserts "trcp.33.01" (that (forall (c s t x) (if (and (step interrogatories x c s) (periodEnds "tn-rules-civil-procedure" s 30 day t)) (burden x court (that (stepWithin answersToInterrogatories c s t)))))))
+(printedTruth "trcp.33.01" 0.85 0.6) (provenance "trcp.33.01" printed)
+
+(Doctrine "trcp.33.01.defendant") (fromWork "trcp.33.01.defendant" "tn-rules-civil-procedure") (doctrineTier "trcp.33.01.defendant" 1) (locator "trcp.33.01.defendant" 'Tenn. R. Civ. P. 33.01')
+(gloss "trcp.33.01.defendant" 'except that a defendant may serve answers or objections within 45 days after service of the summons and complaint upon that defendant')
+(asserts "trcp.33.01.defendant" (that (forall (c s t x) (if (and (step serviceOfProcess x c s) (periodEnds "tn-rules-civil-procedure" s 45 day t)) (power x court (that (stepWithin answersToInterrogatories c s t)))))))
+(printedTruth "trcp.33.01.defendant" 0.85 0.6) (provenance "trcp.33.01.defendant" printed)
+
+(Doctrine "trcp.34.02") (fromWork "trcp.34.02" "tn-rules-civil-procedure") (doctrineTier "trcp.34.02" 1) (locator "trcp.34.02" 'Tenn. R. Civ. P. 34.02')
+(gloss "trcp.34.02" 'The party upon whom the request is served shall serve a written response within 30 days after the service of the request')
+(asserts "trcp.34.02" (that (forall (c s t x) (if (and (step requestForProduction x c s) (periodEnds "tn-rules-civil-procedure" s 30 day t)) (burden x court (that (stepWithin responseToRequestForProduction c s t)))))))
+(printedTruth "trcp.34.02" 0.85 0.6) (provenance "trcp.34.02" printed)
+
+(Doctrine "trcp.34.02.defendant") (fromWork "trcp.34.02.defendant" "tn-rules-civil-procedure") (doctrineTier "trcp.34.02.defendant" 1) (locator "trcp.34.02.defendant" 'Tenn. R. Civ. P. 34.02')
+(gloss "trcp.34.02.defendant" 'except that a defendant may serve a response within 45 days after service of the summons and complaint upon that defendant')
+(asserts "trcp.34.02.defendant" (that (forall (c s t x) (if (and (step serviceOfProcess x c s) (periodEnds "tn-rules-civil-procedure" s 45 day t)) (power x court (that (stepWithin responseToRequestForProduction c s t)))))))
+(printedTruth "trcp.34.02.defendant" 0.85 0.6) (provenance "trcp.34.02.defendant" printed)
+
+(Doctrine "trcp.36.01") (fromWork "trcp.36.01" "tn-rules-civil-procedure") (doctrineTier "trcp.36.01" 1) (locator "trcp.36.01" 'Tenn. R. Civ. P. 36.01')
+(gloss "trcp.36.01" 'The matter is admitted unless, within 30 days after service of the request, or within such shorter or longer time as the court may allow, the party to whom the request is directed serves upon the party requesting the admission a written answer or objection')
+(asserts "trcp.36.01" (that (forall (c s t x) (if (and (step requestForAdmission x c s) (periodEnds "tn-rules-civil-procedure" s 30 day t)) (burden x court (that (stepWithin answerToRequestForAdmission c s t)))))))
+(printedTruth "trcp.36.01" 0.85 0.6) (provenance "trcp.36.01" printed)
+
+(Doctrine "trcp.36.01.defendant") (fromWork "trcp.36.01.defendant" "tn-rules-civil-procedure") (doctrineTier "trcp.36.01.defendant" 1) (locator "trcp.36.01.defendant" 'Tenn. R. Civ. P. 36.01')
+(gloss "trcp.36.01.defendant" 'unless the court shortens the time, a defendant shall not be required to serve answers or objections before the expiration of 45 days after service of the summons and complaint upon the defendant')
+(asserts "trcp.36.01.defendant" (that (forall (c s t x) (if (and (step serviceOfProcess x c s) (periodEnds "tn-rules-civil-procedure" s 45 day t)) (power x court (that (stepWithin answerToRequestForAdmission c s t)))))))
+(printedTruth "trcp.36.01.defendant" 0.85 0.6) (provenance "trcp.36.01.defendant" printed)
+
+(cl-comment '===== Summary judgment =====')
+
+(Doctrine "trcp.56.04.motion") (fromWork "trcp.56.04.motion" "tn-rules-civil-procedure") (doctrineTier "trcp.56.04.motion" 1) (locator "trcp.56.04.motion" 'Tenn. R. Civ. P. 56.04')
+(gloss "trcp.56.04.motion" 'The motion shall be served at least thirty (30) days before the time fixed for the hearing.')
+(asserts "trcp.56.04.motion" (that (forall (c k s t) (if (and (step hearingOnSummaryJudgment k c s) (periodStarts "tn-rules-civil-procedure" s 30 day t)) (burden party court (that (stepBy motionForSummaryJudgment c t)))))))
+(printedTruth "trcp.56.04.motion" 0.85 0.6) (provenance "trcp.56.04.motion" printed)
+
+(Doctrine "trcp.56.03.response") (fromWork "trcp.56.03.response" "tn-rules-civil-procedure") (doctrineTier "trcp.56.03.response" 1) (locator "trcp.56.03.response" 'Tenn. R. Civ. P. 56.03')
+(gloss "trcp.56.03.response" 'Any party opposing the motion for summary judgment must, not later than five days before the hearing, serve and file a response to each fact set forth by the movant')
+(asserts "trcp.56.03.response" (that (forall (c k s t) (if (and (step hearingOnSummaryJudgment k c s) (periodStarts "tn-rules-civil-procedure" s 5 day t)) (burden party court (that (stepBy responseToStatementOfFacts c t)))))))
+(printedTruth "trcp.56.03.response" 0.85 0.6) (provenance "trcp.56.03.response" printed)
+
+(Doctrine "trcp.56.04.affidavits") (fromWork "trcp.56.04.affidavits" "tn-rules-civil-procedure") (doctrineTier "trcp.56.04.affidavits" 1) (locator "trcp.56.04.affidavits" 'Tenn. R. Civ. P. 56.04')
+(gloss "trcp.56.04.affidavits" 'The adverse party may serve and file opposing affidavits not later than five days before the hearing.')
+(asserts "trcp.56.04.affidavits" (that (forall (c k s t) (if (and (step hearingOnSummaryJudgment k c s) (periodStarts "tn-rules-civil-procedure" s 5 day t)) (burden party court (that (stepBy opposingAffidavit c t)))))))
+(printedTruth "trcp.56.04.affidavits" 0.85 0.6) (provenance "trcp.56.04.affidavits" printed)
+
+(cl-comment '===== The master\'s report =====')
+
+(Doctrine "trcp.53.04") (fromWork "trcp.53.04" "tn-rules-civil-procedure") (doctrineTier "trcp.53.04" 1) (locator "trcp.53.04" 'Tenn. R. Civ. P. 53.04')
+(gloss "trcp.53.04" 'Within ten (10) days after being served with notice of the filing of the report, any party may serve written objections thereto upon the other parties.')
+(asserts "trcp.53.04" (that (forall (c s t k) (if (and (step noticeOfMastersReport k c s) (periodEnds "tn-rules-civil-procedure" s 10 day t)) (power party court (that (stepWithin objectionToMastersReport c s t)))))))
+(printedTruth "trcp.53.04" 0.85 0.6) (provenance "trcp.53.04" printed)
+
+(cl-comment '===== After judgment, in the trial court =====')
+
+(Doctrine "trcp.50.02") (fromWork "trcp.50.02" "tn-rules-civil-procedure") (doctrineTier "trcp.50.02" 1) (locator "trcp.50.02" 'Tenn. R. Civ. P. 50.02')
+(gloss "trcp.50.02" 'Within thirty (30) days after the entry of judgment a party who has moved for a directed verdict may move to have the verdict and any judgment entered thereon set aside')
+(asserts "trcp.50.02" (that (forall (c s t k) (if (and (step judgment k c s) (periodEnds "tn-rules-civil-procedure" s 30 day t)) (power party court (that (stepWithin motionUponDirectedVerdict c s t)))))))
+(printedTruth "trcp.50.02" 0.85 0.6) (provenance "trcp.50.02" printed)
+
+(Doctrine "trcp.52.02") (fromWork "trcp.52.02" "tn-rules-civil-procedure") (doctrineTier "trcp.52.02" 1) (locator "trcp.52.02" 'Tenn. R. Civ. P. 52.02')
+(gloss "trcp.52.02" 'Upon motion of a party made not later than thirty (30) days after entry of judgment the court may amend its findings or make additional findings')
+(asserts "trcp.52.02" (that (forall (c s t k) (if (and (step judgment k c s) (periodEnds "tn-rules-civil-procedure" s 30 day t)) (power party court (that (stepWithin motionToAmendFindings c s t)))))))
+(printedTruth "trcp.52.02" 0.85 0.6) (provenance "trcp.52.02" printed)
+
+(Doctrine "trcp.59.02") (fromWork "trcp.59.02" "tn-rules-civil-procedure") (doctrineTier "trcp.59.02" 1) (locator "trcp.59.02" 'Tenn. R. Civ. P. 59.02')
+(gloss "trcp.59.02" 'A motion for new trial and all other motions permitted under this rule shall be filed and served within thirty (30) days after judgment has been entered in accordance with Rule 58.')
+(asserts "trcp.59.02" (that (forall (c s t k) (if (and (step judgment k c s) (periodEnds "tn-rules-civil-procedure" s 30 day t)) (power party court (that (stepWithin motionForNewTrial c s t)))))))
+(printedTruth "trcp.59.02" 0.85 0.6) (provenance "trcp.59.02" printed)
+
+(Doctrine "trcp.59.04") (fromWork "trcp.59.04" "tn-rules-civil-procedure") (doctrineTier "trcp.59.04" 1) (locator "trcp.59.04" 'Tenn. R. Civ. P. 59.04')
+(gloss "trcp.59.04" 'A motion to alter or amend a judgment shall be filed and served within thirty (30) days after the entry of the judgment.')
+(asserts "trcp.59.04" (that (forall (c s t k) (if (and (step judgment k c s) (periodEnds "tn-rules-civil-procedure" s 30 day t)) (power party court (that (stepWithin motionToAlter c s t)))))))
+(printedTruth "trcp.59.04" 0.85 0.6) (provenance "trcp.59.04" printed)
+
+(Doctrine "trcp.59.05") (fromWork "trcp.59.05" "tn-rules-civil-procedure") (doctrineTier "trcp.59.05" 1) (locator "trcp.59.05" 'Tenn. R. Civ. P. 59.05')
+(gloss "trcp.59.05" 'Within thirty (30) days after entry of judgment the court on its own initiative may alter or amend the judgment')
+(asserts "trcp.59.05" (that (forall (c s t k) (if (and (step judgment k c s) (periodEnds "tn-rules-civil-procedure" s 30 day t)) (power court court (that (stepWithin alterationOnCourtsInitiative c s t)))))))
+(printedTruth "trcp.59.05" 0.85 0.6) (provenance "trcp.59.05" printed)
+
+(Doctrine "trcp.54.04") (fromWork "trcp.54.04" "tn-rules-civil-procedure") (doctrineTier "trcp.54.04" 1) (locator "trcp.54.04" 'Tenn. R. Civ. P. 54.04')
+(gloss "trcp.54.04" 'Subject to Rule 41.04, a party requesting discretionary costs shall file and serve a motion within thirty (30) days after entry of judgment.')
+(asserts "trcp.54.04" (that (forall (c s t k) (if (and (step judgment k c s) (periodEnds "tn-rules-civil-procedure" s 30 day t)) (power party court (that (stepWithin motionForDiscretionaryCosts c s t)))))))
+(printedTruth "trcp.54.04" 0.85 0.6) (provenance "trcp.54.04" printed)
+
+(Doctrine "trcp.60.02") (fromWork "trcp.60.02" "tn-rules-civil-procedure") (doctrineTier "trcp.60.02" 1) (locator "trcp.60.02" 'Tenn. R. Civ. P. 60.02')
+(gloss "trcp.60.02" 'The motion shall be made within a reasonable time, and for reasons (1) and (2) not more than one year after the judgment, order or proceeding was entered or taken.')
+(asserts "trcp.60.02" (that (forall (c s t k) (if (and (step judgment k c s) (periodEnds "tn-rules-civil-procedure" s 1 year t)) (power party court (that (stepWithin motionForRelief c s t)))))))
+(printedTruth "trcp.60.02" 0.85 0.6) (provenance "trcp.60.02" printed)
+
+(Doctrine "trcp.62.01") (fromWork "trcp.62.01" "tn-rules-civil-procedure") (doctrineTier "trcp.62.01" 1) (locator "trcp.62.01" 'Tenn. R. Civ. P. 62.01')
+(gloss "trcp.62.01" 'Except as otherwise provided in this rule, no execution shall issue upon a judgment, nor shall proceedings be taken for its enforcement until the expiration of 30 days after its entry.')
+(asserts "trcp.62.01" (that (forall (c s t k) (if (and (step judgment k c s) (periodEnds "tn-rules-civil-procedure" s 30 day t)) (disability party court (that (stepBefore execution c t)))))))
+(printedTruth "trcp.62.01" 0.85 0.6) (provenance "trcp.62.01" printed)
+
+(Doctrine "trcp.69.04") (fromWork "trcp.69.04" "tn-rules-civil-procedure") (doctrineTier "trcp.69.04" 1) (locator "trcp.69.04" 'Tenn. R. Civ. P. 69.04')
+(gloss "trcp.69.04" 'Within ten years from the entry of a judgment, the creditor whose judgment remains unsatisfied may file a motion to extend the judgment for another ten years.')
+(asserts "trcp.69.04" (that (forall (c s t k) (if (and (step judgment k c s) (periodEnds "tn-rules-civil-procedure" s 10 year t)) (power party court (that (stepWithin motionToExtendJudgment c s t)))))))
+(printedTruth "trcp.69.04" 0.85 0.6) (provenance "trcp.69.04" printed)
+
+(cl-comment '===== Appeal =====')
+
+(Doctrine "trap.4a") (fromWork "trap.4a" "tn-rules-appellate-procedure") (doctrineTier "trap.4a" 1) (locator "trap.4a" 'Tenn. R. App. P. 4(a)')
+(gloss "trap.4a" 'the notice of appeal required by Rule 3 shall be filed with the clerk of the appellate court within 30 days after the date of entry of the judgment appealed from')
+(asserts "trap.4a" (that (forall (c s t k) (if (and (step judgment k c s) (periodEnds "tn-rules-appellate-procedure" s 30 day t)) (power party court (that (stepWithin noticeOfAppeal c s t)))))))
+(printedTruth "trap.4a" 0.85 0.6) (provenance "trap.4a" printed)
+
+(Doctrine "trap.4b") (fromWork "trap.4b" "tn-rules-appellate-procedure") (doctrineTier "trap.4b" 1) (locator "trap.4b" 'Tenn. R. App. P. 4(b)')
+(gloss "trap.4b" 'the time for appeal for all parties shall run from the entry of the order denying a new trial or granting or denying any other such motion.')
+(asserts "trap.4b" (that (forall (c d k m s t x) (if (and (step rulingAfterJudgment k c s) (inTime m x c d) (or (= m motionUponDirectedVerdict) (= m motionToAmendFindings) (= m motionForNewTrial) (= m motionToAlter)) (periodEnds "tn-rules-appellate-procedure" s 30 day t)) (power party court (that (stepWithin noticeOfAppeal c s t)))))))
+(printedTruth "trap.4b" 0.85 0.6) (provenance "trap.4b" printed)
+
+(Doctrine "trap.5a") (fromWork "trap.5a" "tn-rules-appellate-procedure") (doctrineTier "trap.5a" 1) (locator "trap.5a" 'Tenn. R. App. P. 5(a)')
+(gloss "trap.5a" 'Not later than 7 days after filing the notice of appeal, the appellant in a civil action shall serve a copy of the notice of appeal on counsel of record for each party')
+(asserts "trap.5a" (that (forall (c s t x) (if (and (step noticeOfAppeal x c s) (periodEnds "tn-rules-appellate-procedure" s 7 day t)) (burden x court (that (stepWithin serviceOfNoticeOfAppeal c s t)))))))
+(printedTruth "trap.5a" 0.85 0.6) (provenance "trap.5a" printed)
+
+(Doctrine "trap.9b") (fromWork "trap.9b" "tn-rules-appellate-procedure") (doctrineTier "trap.9b" 1) (locator "trap.9b" 'Tenn. R. App. P. 9(b)')
+(gloss "trap.9b" 'The party seeking an appeal must file and serve a motion requesting such relief within 30 days after the date of entry of the order appealed from.')
+(asserts "trap.9b" (that (forall (c s t k) (if (and (step order k c s) (periodEnds "tn-rules-appellate-procedure" s 30 day t)) (power party court (that (stepWithin motionForInterlocutoryAppeal c s t)))))))
+(printedTruth "trap.9b" 0.85 0.6) (provenance "trap.9b" printed)
+
+(Doctrine "trap.9c") (fromWork "trap.9c" "tn-rules-appellate-procedure") (doctrineTier "trap.9c" 1) (locator "trap.9c" 'Tenn. R. App. P. 9(c)')
+(gloss "trap.9c" 'within 10 days after the date of entry of the order in the trial court or the making of the prescribed statement by the trial court, whichever is later')
+(asserts "trap.9c" (that (forall (c s t k) (if (and (step permissionToAppeal k c s) (periodEnds "tn-rules-appellate-procedure" s 10 day t)) (power party court (that (stepWithin applicationForInterlocutoryAppeal c s t)))))))
+(printedTruth "trap.9c" 0.85 0.6) (provenance "trap.9c" printed)
+
+(Doctrine "trap.24b") (fromWork "trap.24b" "tn-rules-appellate-procedure") (doctrineTier "trap.24b" 1) (locator "trap.24b" 'Tenn. R. App. P. 24(b)')
+(gloss "trap.24b" 'The transcript, certified by the appellant, the appellant\'s counsel, or the reporter as an accurate account of the proceedings, shall be filed with the clerk of the trial court within 60 days after filing the notice of appeal.')
+(asserts "trap.24b" (that (forall (c s t x) (if (and (step noticeOfAppeal x c s) (periodEnds "tn-rules-appellate-procedure" s 60 day t)) (burden x court (that (stepWithin transcript c s t)))))))
+(printedTruth "trap.24b" 0.85 0.6) (provenance "trap.24b" printed)
+
+(Doctrine "trap.29a.appellant") (fromWork "trap.29a.appellant" "tn-rules-appellate-procedure") (doctrineTier "trap.29a.appellant" 1) (locator "trap.29a.appellant" 'Tenn. R. App. P. 29(a)')
+(gloss "trap.29a.appellant" 'The appellant shall serve and file a brief within 30 days after the date on which the record is filed with the clerk.')
+(asserts "trap.29a.appellant" (that (forall (c s t k) (if (and (step recordOnAppeal k c s) (periodEnds "tn-rules-appellate-procedure" s 30 day t)) (burden party court (that (stepWithin appellantsBrief c s t)))))))
+(printedTruth "trap.29a.appellant" 0.85 0.6) (provenance "trap.29a.appellant" printed)
+
+(Doctrine "trap.29a.appellee") (fromWork "trap.29a.appellee" "tn-rules-appellate-procedure") (doctrineTier "trap.29a.appellee" 1) (locator "trap.29a.appellee" 'Tenn. R. App. P. 29(a)')
+(gloss "trap.29a.appellee" 'The appellee shall serve and file a brief within 30 days after the appellant\'s brief is filed with the clerk.')
+(asserts "trap.29a.appellee" (that (forall (c s t k) (if (and (step appellantsBrief k c s) (periodEnds "tn-rules-appellate-procedure" s 30 day t)) (burden party court (that (stepWithin appelleesBrief c s t)))))))
+(printedTruth "trap.29a.appellee" 0.85 0.6) (provenance "trap.29a.appellee" printed)
+
+(Doctrine "trap.29a.reply") (fromWork "trap.29a.reply" "tn-rules-appellate-procedure") (doctrineTier "trap.29a.reply" 1) (locator "trap.29a.reply" 'Tenn. R. App. P. 29(a)')
+(gloss "trap.29a.reply" 'Reply briefs shall be served and filed within 14 days after filing of the preceding brief.')
+(asserts "trap.29a.reply" (that (forall (c s t k) (if (and (step appelleesBrief k c s) (periodEnds "tn-rules-appellate-procedure" s 14 day t)) (power party court (that (stepWithin replyBrief c s t)))))))
+(printedTruth "trap.29a.reply" 0.85 0.6) (provenance "trap.29a.reply" printed)
+
+(Doctrine "trap.39b") (fromWork "trap.39b" "tn-rules-appellate-procedure") (doctrineTier "trap.39b" 1) (locator "trap.39b" 'Tenn. R. App. P. 39(b)')
+(gloss "trap.39b" 'A petition for rehearing must be filed with the clerk of the appellate court within 10 days after entry of judgment unless on motion the time is shortened or enlarged by the court or a judge thereof.')
+(asserts "trap.39b" (that (forall (c s t k) (if (and (step appellateJudgment k c s) (periodEnds "tn-rules-appellate-procedure" s 10 day t)) (power party court (that (stepWithin petitionForRehearing c s t)))))))
+(printedTruth "trap.39b" 0.85 0.6) (provenance "trap.39b" printed)
+
+(Doctrine "trap.11b") (fromWork "trap.11b" "tn-rules-appellate-procedure") (doctrineTier "trap.11b" 1) (locator "trap.11b" 'Tenn. R. App. P. 11(b)')
+(gloss "trap.11b" 'The application for permission to appeal shall be filed with the clerk of the Supreme Court within 60 days after the entry of the judgment of the Court of Appeals or Court of Criminal Appeals if no timely petition for rehearing is filed')
+(asserts "trap.11b" (that (forall (c s t k) (if (and (step appellateJudgment k c s) (periodEnds "tn-rules-appellate-procedure" s 60 day t)) (power party court (that (stepWithin applicationToSupremeCourt c s t)))))))
+(printedTruth "trap.11b" 0.85 0.6) (provenance "trap.11b" printed)
+
+(Doctrine "trap.11b.rehearing") (fromWork "trap.11b.rehearing" "tn-rules-appellate-procedure") (doctrineTier "trap.11b.rehearing" 1) (locator "trap.11b.rehearing" 'Tenn. R. App. P. 11(b)')
+(gloss "trap.11b.rehearing" 'or, if a timely petition for rehearing is filed, within 60 days after the denial of the petition or entry of the judgment on rehearing.')
+(asserts "trap.11b.rehearing" (that (forall (c s t k) (if (and (step denialOfRehearing k c s) (periodEnds "tn-rules-appellate-procedure" s 60 day t)) (power party court (that (stepWithin applicationToSupremeCourt c s t)))))))
+(printedTruth "trap.11b.rehearing" 0.85 0.6) (provenance "trap.11b.rehearing" printed)
