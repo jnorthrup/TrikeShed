@@ -502,8 +502,10 @@ class PanelsOroboros(val panels: Panels) {
             return segments.size >= names.size && names.indices.all { str(segments[it]) == names[it] }
         }
         val observed = arr(debug?.observations).lastOrNull { str(it.nodeId) == nodeId && atPath(it.path, names) }
-        slot("state").textContent = if ((nodeId.isEmpty() && inScope(site?.path)) ||
-            (site?.nodeId == nodeId && atPath(site?.path, names))) json(site ?: active)
+        // Read before the comparison: K2 smart-casts a dynamic that was compared to Any, which has no path.
+        val stopped: dynamic = site?.path
+        slot("state").textContent = if ((nodeId.isEmpty() && inScope(stopped)) ||
+            (site?.nodeId == nodeId && atPath(stopped, names))) json(site ?: active)
             else if (nodeId.isEmpty()) "Retained observations in this scope:\n" +
                 json(arr(debug?.observations).filter { inScope(it.path) }.toTypedArray())
             else "Authored work:\n" + json(selected) + "\n\nLast retained observation:\n" + json(observed) +
