@@ -12,7 +12,7 @@ class StatedClausesTest {
     private fun read(vararg sentences: Pair<String, String>): List<StatedClause> = StatedClauses.read(parsed(*sentences), "r", "cause", terms).view.toList()
     private fun texts(atoms: Series<Int>): Set<String> = atoms.view.map(terms::text).toSet()
     /** The heads of the clauses stated and, after a minus, denied. */
-    private fun heads(vararg sentences: Pair<String, String>): List<String> = read(*sentences).map { clause ->
+    private fun heads(vararg sentences: Pair<String, String>): List<String> = read(*sentences).filter { clause -> texts(clause.atoms).none { it.startsWith("(<mentioned>") } }.map { clause ->
         (if (clause.denied) "-" else "") + texts(clause.atoms).single { it.startsWith("(<head> <${clause.name}> ") }.substringAfter('"').substringBefore('"')
     }
 
@@ -36,12 +36,87 @@ class StatedClausesTest {
     @Test fun aNegatorDeniesTheClauseItIsAttachedTo() {
         assertEquals(_l["-find"], heads(RecordSentences.NOT_FOUND), "inability denies the act")
         assertEquals(_l["-find"], heads(RecordSentences.NO_RELATIONSHIP), "a `no` on the object")
+        assertEquals(_l["-file"], heads(RecordSentences.NEITHER_PARTY))
     }
 
-    @Test fun whatIsSupposedReportedOwedOrCitedIsNotStated() {
-        for (sentence in _l[RecordSentences.IF_FAILS, RecordSentences.ALLEGED, RecordSentences.ALLEGED_DEBT, RecordSentences.APPEARS_LIABLE, RecordSentences.SHALL_APPEAR, RecordSentences.CITATION])
+    @Test fun whatIsSupposedDoubtedOwedOrCitedIsNotStated() {
+        for (sentence in _l[RecordSentences.IF_FAILS, RecordSentences.APPEARS_LIABLE, RecordSentences.SHALL_APPEAR, RecordSentences.CITATION, RecordSentences.MAY_HAVE_FILED,
+            RecordSentences.ALLEGEDLY_FILED, RecordSentences.NEITHER_FILED, RecordSentences.IS_FILED])
             assertEquals(emptyList(), heads(sentence), sentence.first)
-        assertEquals(emptyList(), heads(RecordSentences.UNTIL), "not until June is in June")
+    }
+
+    @Test fun aQuestionStatesNothingButWhatItTakesForGranted() {
+        assertEquals(emptyList(), heads(RecordSentences.DID_HE_FILE))
+        assertEquals(_l["grant"], heads(RecordSentences.DID_IT_ERR_WHEN))
+    }
+
+    @Test fun aNegativePutFirstDeniesTheClause() {
+        assertEquals(_l["-give", "-account"], heads(RecordSentences.NOR_DID_IT_STANZA))
+        assertEquals(_l["-diminish"], heads(RecordSentences.IN_NO_WAY))
+        assertEquals(_l["-answer"], heads(RecordSentences.AT_NO_TIME))
+        assertEquals(_l["grant"], heads(RecordSentences.WITH_NO_OBJECTION), "it was granted, and nobody objected")
+    }
+
+    /** In a rule, a supposition or an allegation nothing is told of what was, though its verbs stand in the past. */
+    @Test fun aRuleTellsOfNoEvent() {
+        for (rule in _l[RecordSentences.LIABLE_IF_WHEN, RecordSentences.PARTY_TO_WHOM, RecordSentences.WHEN_DENIED, RecordSentences.HAD_HE_NOT_BEEN, RecordSentences.HAD_HE_NOT_BEEN_STANZA,
+            RecordSentences.MAY_RECOVER_WHEN])
+            assertEquals(emptyList(), heads(rule), rule.first)
+        assertEquals(_l["consider"], heads(RecordSentences.EXTENT_TO_WHICH), "not that it had circulated")
+        for (alleged in _l[RecordSentences.ALLEGATION_OF, RecordSentences.DAMAGES_ALLEGED_STANZA]) assertFalse("suffer" in heads(alleged), "the damages are alleged")
+        assertFalse("occur" in heads(RecordSentences.INJURY_IN_A_RULE_STANZA))
+        for (request in _l[RecordSentences.REQUEST_DENIED, RecordSentences.REQUEST_DENIED_STANZA]) assertFalse("deny" in heads(request), "when one has been denied, not that one was")
+    }
+
+    /** That he alleged it is the text's word; what he alleged is his. */
+    @Test fun whatAnotherSaysIsPassedOnAsHisWord() {
+        for ((sentence, says) in _l[RecordSentences.ALLEGED j "allege", RecordSentences.ARGUES_ERRED j "argue", RecordSentences.ASIDE j "argue"]) {
+            val (own, other) = read(sentence).partition { clause -> texts(clause.atoms).any { it.startsWith("(<stated>") } }
+            assertTrue(texts(own.single().atoms).any { "\"$says\"" in it }, sentence.first)
+            assertTrue(texts(other.single().atoms).any { it == "(<said> <${other.single().name}> <${own.single().name}>)" }, sentence.first)
+        }
+    }
+
+    /** "But not its substantive rights", "without prejudice": what other phrases say leaves the act as it is. */
+    @Test fun aClauseStandsByItsOwnVerbAndNotByTheWordsOfItsPhrases() {
+        assertEquals(_l["enter"], heads(RecordSentences.NOT_IN_ANOTHER_PHRASE))
+        assertEquals(_l["file"], heads(RecordSentences.WITHOUT_PREJUDICE))
+        for (granted in _l[RecordSentences.NOT_ONLY_GRANTED, RecordSentences.NOT_ONLY_GRANTED_STANZA]) assertEquals(_l["grant", "dismiss"], heads(granted))
+        assertEquals(_l["arrest", "charge"], heads(RecordSentences.ARRESTED_AND_CHARGED))
+    }
+
+    @Test fun whatTellsWhenIsTakenForDoneThoughTheMainClauseIsDenied() {
+        assertEquals(_l["-err", "grant"], heads(RecordSentences.DID_NOT_ERR_WHEN))
+        val held = read(RecordSentences.AFTER_CONDUCTING).last()
+        assertTrue(texts(held.atoms).containsAll(_l["(<head> <r#0.2> \"conduct\")", "(<nsubj> <r#0.2> <trial court>)", "(<obj> <r#0.2> <hearing>)"]), texts(held.atoms).toString())
+        assertEquals(_l["-rule"], heads(RecordSentences.BEFORE_THE_NOTICE), "what came before may never have come")
+        assertEquals(_l["rule", "file"], heads(RecordSentences.BEFORE_HE_ANSWERED), "but what has its day did")
+    }
+
+    /** "Not until a year after filing her answer, on April 25": the day is that of the main clause, though the parser hangs it on the filing. */
+    @Test fun aDaySetOffByACommaIsNotTheInnerClauses() {
+        val filed = read(RecordSentences.NOT_UNTIL_AFTER_STANZA).single { clause -> texts(clause.atoms).any { it.endsWith("\"file\")") } }
+        assertTrue(texts(filed.atoms).none { "2012-04-25" in it }, texts(filed.atoms).toString())
+    }
+
+    @Test fun aDayMakesAPracticeOneEvent() {
+        assertEquals(_l["set"], heads(RecordSentences.HEARING_IS_SET))
+        assertEquals(_l["argue", "schedule"], heads(RecordSentences.SCHEDULED_WOULD_BE), "it was scheduled, whatever it would have been")
+    }
+
+    @Test fun aClauseBesideTheMainOneIsItsSayerOnlyInPassing() {
+        assertEquals(_l["enter", "hold"], heads(RecordSentences.HELD_AS_FOLLOWS))
+        assertTrue(read(RecordSentences.HELD_AS_FOLLOWS).none { clause -> texts(clause.atoms).any { it.startsWith("(<said>") } })
+    }
+
+    @Test fun aStrayMarkQuotesNothing() {
+        assertEquals(_l["file"], heads(RecordSentences.STRAY_MARK_STANZA))
+    }
+
+    @Test fun notUntilADayIsOnThatDay() {
+        val filed = read(RecordSentences.UNTIL).single()
+        assertFalse(filed.denied)
+        assertTrue("(<obl:on> <r#0.5> \"2024-06-05\")" in texts(filed.atoms), texts(filed.atoms).toString())
     }
 
     @Test fun anActNamedByAReportingVerbIsStated() {
@@ -98,7 +173,7 @@ class StatedClausesTest {
     }
 
     @Test fun aBriefFiledOnADayWasFiledThoughAClauseOnlyMentionsIt() {
-        val filed = read(RecordSentences.BRIEF_FILED).single()
+        val filed = read(RecordSentences.BRIEF_FILED).single { it.name == "r#0.5" }
         assertTrue(texts(filed.atoms).containsAll(_l["(<head> <r#0.5> \"file\")", "(<nsubj:pass> <r#0.5> <supplemental brief>)", "(<obl:tmod> <r#0.5> \"2005-10-31\")"]), texts(filed.atoms).toString())
     }
 

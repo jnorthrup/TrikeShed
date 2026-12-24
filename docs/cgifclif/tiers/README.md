@@ -284,8 +284,11 @@ state (`LogicChase`): an implication is a rule, `not` in a corpus axiom is absen
 
 `lexicon.clif` carries what a document says to the predicates the doctrines are written in. `StatedClauses` writes a
 parse as atoms in the parser's own terms (`(head e 'fail') (xcomp e f) (obj f decree)`), and the lexicon's axioms conclude
-`(failsToPerformDecree defendant decree)` from them. It states no law. A condition, a report, an allegation, a question
-and a citation are not taken as stated; "did not", "never", "no answer was filed" and "failed to" are read as omissions.
+`(failsToPerformDecree defendant decree)` from them. It states no law. A clause counts by how its own verb
+stands and not by the words of its other phrases: a question, a condition, a modal, a supposition, a rule in the present and a
+citation state nothing, and what someone alleges or testifies is passed on as his word. "Did not", "never", "at no time", "no
+answer was filed" and "failed to" are read as omissions; "not until June 2" is June 2. After, when, because and "by filing"
+take the thing for done.
 
 A doctrine's own rule is open: it reads a denial only where the record states one. "Served and never appeared" comes to
 default; "served" alone comes to nothing, and so does "did not respond" alone. Until 2026-12-24 a silence with no object was
@@ -387,6 +390,12 @@ opinions they did not. Of the 44 missed, 19 stand in a clause the reader does no
 being tied to an act, 9 are acts the lexicon has no word for, and 3 have a date it does not recognise: for the steps of a cause
 the reader is the limit, not the lexicon. The 44 have been counted by stage and not read, so that this set can still check a
 change to the reader.
+
+The first such change: the reader had refused a clause for a word anywhere in it ("the trial court entered an order ..., but not
+its substantive rights"), and now looks at the verb's own auxiliary, mark, negator and speaker. The set that was not read then
+gives 65 of the 104, and 65 of the 69 given are right; that is a check, and no sealed score. Over the 126 opinions held it tells
+32,435 clauses for 25,910. Of 40 of the new ones drawn at random and read, one is not told by the text as fact, and of 30 told
+before and after, one. No doctrine above tier 1 came to a false conclusion by it.
 
 A step is of its own kind, or a deadline goes wrong: an amended answer is not the answer to the summons, an agency's order is
 no court's (`agencyOrder`), a charge filed with a commission is no filing in the cause, and "on or before" a day bounds it.
