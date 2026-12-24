@@ -80,4 +80,18 @@ object RecordSentences {
     /** Stanza 1.15's reading of [ANSWERED]: the day, not the month, heads the date, and it hangs on the verb. */
     val ANSWERED_STANZA = "Dayco/Dayco/NNP/ORGANIZATION answered/answer/VBD Mr./Mr./NNP King/King/NNP/PERSON ’s/'s/POS complaint/complaint/NN on/on/IN June/June/NNP/DATE 6/6/CD/DATE ,/,/,/DATE 2024/2024/CD/DATE ././." to
         "0>2>root 2>1>nsubj 4>3>nmod:desc 6>4>nmod:poss 4>5>case 2>6>obj 9>7>case 9>8>compound 2>9>obl:on 11>10>punct 9>11>nmod:unmarked 2>12>punct"
+    val AMEND_COMPLAINT = "Plaintiff/plaintiff/NN filed/file/VBD a/a/DT motion/motion/NN to/to/TO amend/amend/VB his/he/PRP$ complaint/complaint/NN on/on/IN June/June/NNP/DATE 16/16/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ././." to
+        "0>2>root 2>1>nsubj 4>3>det 2>4>obj 6>4>nsubj:xsubj 6>5>mark 2>6>xcomp 8>7>nmod:poss 6>8>obj 10>9>case 6>10>obl:on 10>11>nummod 10>12>punct 10>13>nummod 2>14>punct"
+    val GRANTED_PARTIAL = "The/the/DT trial/trial/NN court/court/NN granted/grant/VBD the/the/DT motion/motion/NN for/for/IN partial/partial/JJ summary/summary/NN judgment/judgment/NN on/on/IN May/May/NNP/DATE 18/18/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ././." to
+        "0>4>root 3>1>det 3>2>compound 4>3>nsubj 6>5>det 4>6>obj 10>7>case 10>8>amod 10>9>compound 6>10>nmod:for 12>11>case 6>12>nmod:on 12>13>nummod 12>14>punct 12>15>nummod 4>16>punct"
+    val SCHEDULED_TRIAL = "Randolph/Randolph/NNP/PERSON did/do/VBD not/not/RB amend/amend/VB his/he/PRP$ complaint/complaint/NN before/before/IN the/the/DT scheduled/schedule/VBN trial/trial/NN on/on/IN November/November/NNP/DATE 19/19/CD/DATE ,/,/,/DATE 2009/2009/CD/DATE ././." to
+        "0>4>root 4>1>nsubj 4>2>aux 4>3>advmod 6>5>nmod:poss 4>6>obj 10>7>case 10>8>det 10>9>amod 4>10>obl:before 12>11>case 10>12>nmod:on 12>13>nummod 12>14>punct 12>15>nummod 4>16>punct"
+    val HEARING_HELD = "The/the/DT trial/trial/NN judge/judge/NN/TITLE denied/deny/VBD the/the/DT request/request/NN in/in/IN the/the/DT hearing/hearing/NN held/hold/VBN on/on/IN April/April/NNP/DATE 29/29/CD/DATE ,/,/,/DATE 1991/1991/CD/DATE ././." to
+        "0>4>root 3>1>det 3>2>compound 4>3>nsubj 6>5>det 4>6>obj 9>7>case 9>8>det 6>9>nmod:in 9>10>acl 12>11>case 10>12>obl:on 12>13>nummod 12>14>punct 12>15>nummod 4>16>punct"
+    val ORDER_OF_THE_DAY = "The/the/DT trial/trial/NN court/court/NN did/do/VBD not/not/RB make/make/VB a/a/DT specific/specific/JJ finding/finding/NN of/of/IN willfulness/willfulness/NN in/in/IN its/its/PRP$ January/January/NNP/DATE 15/15/CD/DATE ,/,/,/DATE 2010/2010/CD/DATE order/order/NN ././." to
+        "0>6>root 3>1>det 3>2>compound 6>3>nsubj 6>4>aux 6>5>advmod 9>7>det 9>8>amod 6>9>obj 11>10>case 9>11>nmod:of 18>12>case 18>13>nmod:poss 18>14>compound 14>15>nummod 18>16>punct 18>17>nummod 6>18>obl:in 6>19>punct"
+    val SET_FOR_HEARING = "An/a/DT agreed/agree/VBD order/order/NN was/be/VBD entered/enter/VBN setting/set/VBG the/the/DT motion/motion/NN for/for/IN hearing/hear/VBG on/on/IN May/May/NNP/DATE 4/4/CD/DATE ,/,/,/DATE 2015/2015/CD/DATE ././." to
+        "0>5>root 3>1>det 3>2>amod 5>3>nsubj:pass 5>4>aux:pass 5>6>dep 8>7>det 6>8>obj 10>9>case 6>10>advcl:for 12>11>case 10>12>obl:on 12>13>nummod 12>14>punct 12>15>nummod 5>16>punct"
+    val MOVED = "Howell/Howell/NNP/PERSON moved/move/VBD for/for/IN summary/summary/NN judgment/judgment/NN on/on/IN February/February/NNP/DATE 5/5/CD/DATE ,/,/,/DATE 2007/2007/CD/DATE ././." to
+        "0>2>root 2>1>nsubj 5>3>case 5>4>compound 2>5>obl:for 7>6>case 2>7>obl:on 7>8>nummod 7>9>punct 7>10>nummod 2>11>punct"
 }

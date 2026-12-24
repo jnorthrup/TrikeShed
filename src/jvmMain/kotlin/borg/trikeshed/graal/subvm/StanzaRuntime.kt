@@ -26,6 +26,8 @@ class StanzaRuntime : AutoCloseable {
     @Volatile private var parser: StanzaWorker? = null
     private var enhancer: StanzaEnhancer? = null
     @Volatile private var closed = false
+    /** Readings made, by text: every question asked of one inspection is asked of the same one. */
+    private val parsed = NlpParseCache(CACHE_BYTES)
 
     /** Stanza's reading of the text of [base], over the tokens of [base]; shouted text in sentence case, as CoreNLP reads it. */
     suspend fun read(base: NlpDocument): NlpDocument {
@@ -37,6 +39,7 @@ class StanzaRuntime : AutoCloseable {
         val words = baseTokens.map { ts -> ts.map { cased.substring(it.begin, it.end) } }
         return gate.withLock {
             check(!closed) { "Stanza reader is closed" }
+            parsed[base.text]?.let { met -> if (sameTokens(met, base)) return@withLock met }
             withContext(Dispatchers.IO) {
                 val worker = parser ?: StanzaWorker.start(python.path, resources.absolutePath).also { parser = it }
                 val trees = trees(worker.exchange(jsonOf(_m["sentences" j words])), words)
@@ -47,7 +50,7 @@ class StanzaRuntime : AutoCloseable {
                     val tokensOut = baseTokens[k].mapIndexed { i, t -> t.copy(lemma = trees[k][i].lemma, tag = trees[k][i].tag) }
                     sentences[k].copy(tokens = tokensOut.toSeries(), dependencies = dependencies[k].toSeries())
                 }
-                NlpDocument(base.text, out.toSeries(), metadata(worker.ready, base.metadata), base.mentions)
+                NlpDocument(base.text, out.toSeries(), metadata(worker.ready, base.metadata), base.mentions).also { parsed.put(base.text, it) }
             }
         }
     }
@@ -69,7 +72,15 @@ class StanzaRuntime : AutoCloseable {
         configuration = _m["processors" j "tokenize,pos,lemma,depparse", "tokenize_pretokenized" j "true"],
     )
 
+    /** Whether [met] was read over the tokens [base] has; the same text may have been split otherwise. */
+    private fun sameTokens(met: NlpDocument, base: NlpDocument): Boolean = met.sentences.size == base.sentences.size && (0 until base.sentences.size).all { k ->
+        val a = met.sentences[k].tokens; val b = base.sentences[k].tokens
+        a.size == b.size && (0 until b.size).all { a[it].begin == b[it].begin && a[it].end == b[it].end && a[it].ner == b[it].ner }
+    }
+
     companion object {
+        private const val CACHE_BYTES = 64L * 1024 * 1024
+
         /** The held models; the venv stands beside them. */
         val resources: File get() = File(java.lang.System.getenv("TRIKESHED_STANZA_RESOURCES")
             ?: "${java.lang.System.getProperty("user.home")}/.local/share/TrikeShed/stanza/resources")

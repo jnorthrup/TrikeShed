@@ -34,9 +34,10 @@ class StatedClause(val name: String, val denied: Boolean, val begin: Int, val en
  *    the one the date hangs on, and by which relation;
  *  - `(xcomp e f)`: a clause the head governs, and `(acl e f)`: one that says what its object is or is to do (an order denying the
  *    motion, a motion to dismiss), each with atoms of its own but neither stated nor denied;
- *  - `(mentioned m)`: not a clause but a phrase of the text with a day of its own, `(dated m p p r d)`, that stands under the word
- *    `(under m 'pay' 'obl:in')`: our August 5, 1998 opinion, the hearing on January 26. A definite phrase takes the thing for
- *    granted wherever it stands, in a reported or a conditional clause too;
+ *  - `(mentioned m)`: not a clause but a phrase of the text with a day of its own, `(dated m p p r d)`, and every word it stands
+ *    under, near or far, with the relation next below that word, `(under m 'pay' 'obl:in')`: our August 5, 1998 opinion, the
+ *    hearing on January 26. A definite phrase takes the thing for granted wherever it stands, in a reported or a conditional
+ *    clause too, but not in a citation;
  *  - of the phrases themselves, `(noun "decree of court" 'decree')` the head noun, whose kind the phrase is, `(nmod:for p q)` the
  *    phrase that completes it, `(compound q 'summary')` or `(amod q 'new')` what qualifies it, and `(ner King 'PERSON')` where the
  *    parser tags it as a named entity.
@@ -82,6 +83,8 @@ object StatedClauses {
     val reporting = _s["say", "claim", "allege", "suggest", "report", "assert", "argue", "deny", "dispute", "appear"]
     /** The words that make what they open a condition or a time on the clause they stand under. */
     val conditions = _s["if", "unless", "until", "when", "whenever", "before", "after", "whether", "assuming", "provided"]
+    /** The words a citation opens with. */
+    val signals = _s["see", "cf.", "accord", "compare", "e.g."]
     /** Determiners of no one thing: what is said of `any motion` tells of no motion. */
     val general = _s["any", "every", "each", "no", "either", "neither", "whatever", "whichever"]
     /** Relations that hold no phrase of the clause: its function words, and the attachments read on their own. */
@@ -296,15 +299,19 @@ object StatedClauses {
         val quote = doc.text.substring(sentence.begin, sentence.end)
         val all = stated.toList()
         val mentions = SeriesBuffer<StatedClause>()
-        for ((date, _) in dates) for (edge in edges) if (edge.dependent == date) {
+        val cited = tokens.values.minByOrNull { it.index }?.word?.lowercase() in signals
+        for ((date, _) in dates) for (edge in edges) if (edge.dependent == date && !cited) {
             val r = relation(edge)
             if (tokens[edge.governor]?.tag?.startsWith("NN") != true || edge.governor in dates || !(r.startsWith("nmod") || r == "compound") || !definite(edge.governor)) continue
             val e = terms.name(name(edge.governor)); val p = named(edge.governor) ?: continue
             val into = SeriesBuffer<TermCode>(); val kinds = SeriesBuffer<TermCode>()
             into += terms.list(_a[terms.name("mentioned"), e]); into += terms.list(_a[terms.name("clause"), e, terms.name(cause)])
             into += terms.list(_a[terms.name("dated"), e, p, p, terms.literal(r), named(date)!!])
-            for (over in edges) if (over.dependent == edge.governor && over.governor != 0)
+            val above = HashSet<Int>(); val climb = ArrayDeque(_l[edge.governor])
+            while (climb.isNotEmpty()) { val at = climb.removeLast(); for (over in edges) if (over.dependent == at && over.governor != 0) {
                 into += terms.list(_a[terms.name("under"), e, terms.literal(lemma(over.governor)!!), terms.literal(relation(over))])
+                if (above.add(over.governor)) climb.add(over.governor)
+            } }
             kinds(edge.governor, kinds); kinds(date, kinds)
             mentions += StatedClause(name(edge.governor), false, sentence.begin, sentence.end, quote, into.drain(), kinds.drain())
         }

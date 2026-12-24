@@ -306,7 +306,7 @@ a clause filed) it read one procedural fact and drew no conclusion; those opinio
 - Where the Stanza venv and models are held (`~/.local/share/TrikeShed/stanza`), Stanza reads the inspection's tokens again,
   offline, and a clause counts if either parser states it. Each clause lists its `readers`; one the parsers read differently
   is two clauses, and one sentence is never two observations. `readers` names the parsers and the models by digest. The
-  second reading is made anew for each request and is not retained.
+  second reading is kept in memory for the next question and is not retained.
 - With a `question` (one CLIF or CGIF sentence): every binding under which it holds, each with its proof. Without an
   inspection the corpus itself is asked: `(exists (d) (overrides d "t1.bl.parliament-sovereign"))`.
 - Truth is NAL deduction from the doctrine's truth and one input judgment for each clause. Findings that share a sentence
@@ -339,8 +339,9 @@ It is written by hand from here on.
 - `lexicon.clif` reads the steps: `(step a x c d)`, `(sits q c d)`, `(setFor p c d)`, and then `(inTime a x c d)` or
   `(late a x c d)`. Late needs a time that had begun; a motion in time after judgment suspends the time to appeal until its
   ruling (App. P. 4(b)), so without that ruling no appeal is called late.
-- Ask a record: `(exists (a x d) (late a x CAUSE d))`, or what is still allowed, with the proof down to the sentences:
-  `(exists (a y s t) (allowed a y CAUSE s t))`.
+- Ask a record: `(exists (a x d) (late a x CAUSE d))`, or the last day the rules leave for each step, with the proof down to
+  the sentences: `(exists (a y t) (deadline a y CAUSE t))`. While a motion after judgment suspends the time to appeal there
+  is none for the appeal, and once it is ruled on the last day counts from the ruling.
 - Not read: an enlargement (Civ. P. 6.02), the three days for service by mail (6.05), a day the clerk's office is closed,
   days the governor appoints, and whether an order that grants summary judgment left a claim undecided. A last day is the
   rule's; an order may have moved it.

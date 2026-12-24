@@ -94,6 +94,10 @@ class LegalTiersWireTest {
 
     /** App. 4(b): a motion in time after judgment, and the time to appeal runs from its ruling. */
     @Test fun aTimelyMotionMovesTheTimeToAppeal() {
+        fun toAppeal(vararg sentences: Pair<String, String>) = held(findings(*sentences), "deadline").filter { it.startsWith("noticeOfAppeal") }
+        assertEquals(_l["noticeOfAppeal party cause 2022-06-17"], toAppeal(RecordSentences.GRANTED))
+        assertEquals(emptyList(), toAppeal(RecordSentences.GRANTED, RecordSentences.ALTER_IN_TIME), "the time does not run")
+        assertEquals(_l["noticeOfAppeal party cause 2022-09-28"], toAppeal(RecordSentences.GRANTED, RecordSentences.ALTER_IN_TIME, RecordSentences.ORDER_DENYING))
         assertEquals(_s["noticeOfAppeal defendant cause 2022-09-20"], held(findings(RecordSentences.GRANTED, RecordSentences.NOTICE_SEPTEMBER), "late"))
         val pending = findings(RecordSentences.GRANTED, RecordSentences.ALTER_IN_TIME, RecordSentences.NOTICE_SEPTEMBER)
         assertEquals(emptySet(), held(pending, "late"), "the ruling is not in the record, so nothing says the appeal is late")
@@ -106,6 +110,23 @@ class LegalTiersWireTest {
 
     @Test fun aSessionIsSetForItsDay() {
         assertEquals(_s["trial cause 2022-03-18"], held(findings(RecordSentences.TRIAL_SET), "setFor"))
+        for (planned in _l[RecordSentences.SCHEDULED_TRIAL, RecordSentences.SET_FOR_HEARING]) assertEquals(emptySet(), held(findings(planned), "sits"), "${planned.first}: nothing says it sat")
+        assertEquals(_s["hearing cause 1991-04-29"], held(findings(RecordSentences.HEARING_HELD), "sits"))
+    }
+
+    /** What a wrong kind would do: call a motion about a pleading timely after judgment, or start the time to appeal from half a judgment. */
+    @Test fun aStepIsOfItsOwnKind() {
+        val pleading = findings(RecordSentences.GRANTED, RecordSentences.AMEND_COMPLAINT)
+        assertTrue("motionToAmendPleading plaintiff cause 2022-06-16" in held(pleading, "step"), held(pleading, "step").toString())
+        assertEquals(emptySet(), held(pleading, "inTime"))
+        assertEquals(_s["order trial court cause 2022-05-18"], held(findings(RecordSentences.GRANTED_PARTIAL), "step"))
+        assertEquals(_s["motionForSummaryJudgment Howell cause 2007-02-05"], held(findings(RecordSentences.MOVED), "step"))
+    }
+
+    @Test fun anOrderOnlySpokenOfIsAStepOfItsDay() {
+        assertEquals(_s["order unnamed cause 2010-01-15"], held(findings(RecordSentences.ORDER_OF_THE_DAY), "step"), "though what it holds the court did not do is denied")
+        val cited = RecordSentences.ORDER_OF_THE_DAY.let { (words, edges) -> words.replaceFirst("The/the/DT", "See/see/VB") to edges }
+        assertEquals(emptySet(), held(findings(cited), "step"), "a citation speaks of another cause")
     }
 
     private class Fixture(val ctx: ModuleContext, val documents: InMemoryProjectCorpus, val english: DocumentEnglishWire, val legal: LegalTiersWire, val owner: CompletableJob)
