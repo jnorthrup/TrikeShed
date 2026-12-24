@@ -351,8 +351,8 @@ Measured as dated court steps that two readers, who did not see each other's lab
 | Opinions | Steps | CoreNLP | Stanza | Either | Wrong |
 | --- | --- | --- | --- | --- | --- |
 | 15 the rules were written on | 60 | 40 | 45 | 47 | 0 |
-| 40 not seen, first look | 35 | 5 | 7 | 7 | 0 |
+| 19 not seen, first look | 35 | 5 | 7 | 7 | 0 |
 
-The first look at opinions not seen found one step in five. The reader and the lexicon were then widened on those 40 (dates
+The first look at opinions not seen found one step in five. The reader and the lexicon were then widened on those 19 (dates
 written `August 7,1989`, a phrase with a day of its own such as our August 5, 1998 opinion, judges by name, `moved for`,
 `sued`, `commenced`), which came to 25 of 35, no longer a test.
