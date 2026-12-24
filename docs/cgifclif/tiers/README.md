@@ -288,7 +288,9 @@ parse as atoms in the parser's own terms (`(head e 'fail') (xcomp e f) (obj f de
 and a citation are not taken as stated; "did not", "never", "no answer was filed" and "failed to" are read as omissions.
 
 A doctrine's own rule is open: it reads a denial only where the record states one. "Served and never appeared" comes to
-default; "served" alone comes to nothing.
+default; "served" alone comes to nothing, and so does "did not respond" alone. Until 2026-12-24 a silence with no object was
+taken for the want of an answer: over 147 opinions that made two defaults, both false, one of a suspect silent before an
+officer. What is so "according to" someone is his word and not the record's; it had been read as the record's.
 
 **The lexicon is the limit now, not the parser.** Of the 301 doctrines that make a rule, 53 can be reached from a document:
 34 rules that allow a time, 14 of Chancery process (service, appearance, answer, demurrer, contempt, disobedience,
@@ -371,6 +373,10 @@ The first look at opinions not seen found one step in five. The reader and the l
 written `August 7,1989`, a phrase with a day of its own such as our August 5, 1998 opinion, judges by name, `moved for`,
 `sued`, `commenced`), which came to 25 of 35, no longer a test.
 
-The third row is the figure to quote: 59% of the steps found, and 71 of the 75 given were right. By kind: filed 36 of 49,
+The third row is the last sealed figure: 59% of the steps found, and 71 of the 75 given were right. By kind: filed 36 of 49,
 entered 21 of 42, heard 11 of 15, set for a day 1 of 7, served 0 of 4. Three of the four wrong ones are papers filed with an
-agency and not with a court; the fourth is the date of a cited case.
+agency and not with a court; the fourth is the date of a cited case. The misses were then read and the lexicon widened again:
+94 of the 117, all 96 given right, no longer a test. A new set of 40 is sealed.
+
+A step is of its own kind, or a deadline goes wrong: an amended answer is not the answer to the summons, an agency's order is
+no court's (`agencyOrder`), a charge filed with a commission is no filing in the cause, and "on or before" a day bounds it.

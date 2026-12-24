@@ -112,4 +112,34 @@ object RecordSentences {
         "0>2>root 2>1>nsubj 4>3>det 2>4>obj 6>5>case 4>6>nmod:from 8>7>case 2>8>obl:by 2>9>punct"
     val FOUND_NOT_RETURNED = "The/the/DT court/court/NN found/find/VBD that/that/IN Smith/Smith/NNP/PERSON did/do/VBD not/not/RB return/return/VB the/the/DT money/money/NN to/to/TO Jones/Jones/NNP/PERSON ././." to
         "0>3>root 2>1>det 3>2>nsubj 8>4>mark 8>5>nsubj 8>6>aux 8>7>advmod 3>8>ccomp 10>9>det 8>10>obj 12>11>case 8>12>obl:to 3>13>punct"
+    val SILENT_SUSPECT = "Defendant/defendant/NN did/do/VBD not/not/RB respond/respond/VB as/as/RB to/to/IN whether/whether/IN or/or/CC not/not/RB he/he/PRP understood/understand/VBD Agent/Agent/NNP Utley/Utley/NNP ././." to
+        "0>4>root 4>1>nsubj 4>2>aux 4>3>advmod 11>5>advmod 11>6>mark 11>7>mark 7>8>cc 7>9>fixed 11>10>nsubj 4>11>advcl:not 4>11>advcl:whether 13>12>compound 11>13>obj 4>14>punct"
+    val NOT_ANSWERED = "The/the/DT defendant/defendant/NN did/do/VBD not/not/RB answer/answer/VB ././." to
+        "0>5>root 2>1>det 5>2>nsubj 5>3>aux 5>4>advmod 5>6>punct"
+    val SERVED_MAY = "The/the/DT defendant/defendant/NN was/be/VBD served/serve/VBN with/with/IN process/process/NN on/on/IN May/May/NNP/DATE 2/2/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ././." to
+        "0>4>root 2>1>det 4>2>nsubj:pass 4>3>aux:pass 6>5>case 4>6>obl:with 8>7>case 4>8>obl:on 8>9>nummod 8>10>punct 8>11>nummod 4>12>punct"
+    val ABSENT_FROM_TRIAL = "Mr./Mr./NNP Howell/Howell/NNP/PERSON did/do/VBD not/not/RB appear/appear/VB at/at/IN trial/trial/NN ././." to
+        "0>5>root 2>1>compound 5>2>nsubj 5>3>aux 5>4>advmod 7>6>case 5>7>obl:at 5>8>punct"
+    val ACCORDING_TO = "According/accord/VBG to/to/IN the/the/DT complaint/complaint/NN ,/,/, Dexter/Dexter/NNP/PERSON had/have/VBD a/a/DT vicious/vicious/JJ nature/nature/NN ././." to
+        "0>7>root 4>1>case 1>2>fixed 4>3>det 7>4>obl:according_to 7>5>punct 7>6>nsubj 10>8>det 10>9>amod 7>10>obj 7>11>punct"
+    val ANSWERED_NO = "The/the/DT witnesses/witness/NNS answered/answer/VBD “/“/`` No/no/DT ”/”/'' to/to/IN each/each/DT of/of/IN the/the/DT questions/question/NNS ././." to
+        "0>3>root 2>1>det 3>2>nsubj 3>4>punct 3>5>obj 3>6>punct 8>7>case 3>8>obl:to 11>9>case 11>10>det 8>11>nmod:of 3>12>punct"
+    val TRIED = "The/the/DT Defendants/defendant/NNS/MISC were/be/VBD tried/try/VBN on/on/IN April/April/NNP/DATE 29/29/CD/DATE ,/,/,/DATE 2002/2002/CD/DATE ,/,/, in/in/IN the/the/DT Lauderdale/Lauderdale/NNP/ORGANIZATION County/County/NNP/ORGANIZATION Circuit/Circuit/NNP/ORGANIZATION Court/Court/NNP/ORGANIZATION ././." to
+        "0>4>root 2>1>det 4>2>nsubj:pass 4>3>aux:pass 6>5>case 4>6>obl:on 6>7>nummod 6>8>punct 6>9>obl:tmod 4>10>punct 16>11>case 16>12>det 14>13>compound 16>14>compound 16>15>compound 4>16>obl:in 4>17>punct"
+    val AMENDED_ANSWER = "TRW/TRW/NNP/ORGANIZATION filed/file/VBD an/a/DT amended/amend/VBN answer/answer/NN on/on/IN June/June/NNP/DATE 13/13/CD/DATE ,/,/,/DATE 2003/2003/CD/DATE ././." to
+        "0>2>root 2>1>nsubj 5>3>det 5>4>amod 2>5>obj 7>6>case 2>7>obl:on 7>8>nummod 7>9>punct 7>10>obl:tmod 2>11>punct"
+    val AFFIRMED_BY_AGENCY = "On/on/IN February/February/NNP/DATE 24/24/CD/DATE ,/,/,/DATE 2009/2009/CD/DATE ,/,/, the/the/DT Department/Department/NNP affirmed/affirm/VBD the/the/DT order/order/NN awarding/award/VBG benefits/benefit/NNS to/to/IN Ms./Ms./NNP Doud/Doud/NNP/PERSON ././." to
+        "0>9>root 2>1>case 9>2>obl:on 2>3>nummod 2>4>punct 2>5>nummod 9>6>punct 8>7>det 9>8>nsubj 11>10>det 9>11>obj 11>12>acl 12>13>obj 16>14>case 16>15>compound 13>16>nmod:to 9>17>punct"
+    val CHARGE_WITH_AGENCY = "Booker/Booker/NNP/PERSON filed/file/VBD a/a/DT complaint/complaint/NN with/with/IN the/the/DT federal/federal/JJ Equal/equal/JJ/ORGANIZATION Employment/employment/NN/ORGANIZATION Opportunity/Opportunity/NNP/ORGANIZATION Commission/Commission/NNP/ORGANIZATION on/on/IN July/July/NNP/DATE 2/2/CD/DATE ,/,/,/DATE 1999/1999/CD/DATE ././." to
+        "0>2>root 2>1>nsubj 4>3>det 2>4>obj 11>5>case 11>6>det 11>7>amod 9>8>amod 10>9>compound 11>10>compound 4>11>nmod:with 13>12>case 2>13>obl:on 13>14>nummod 13>15>punct 13>16>nummod 2>17>punct"
+    val BRIEF_FILED = "In/in/IN a/a/DT supplemental/supplemental/JJ brief/brief/NN filed/file/VBN October/October/NNP/DATE 31/31/CD/DATE ,/,/,/DATE 2005/2005/CD/DATE ,/,/, the/the/DT defendant/defendant/NN has/have/VBZ argued/argue/VBN that/that/IN Fleenor/Fleenor/NNP/PERSON waived/waive/VBD his/he/PRP$ privilege/privilege/NN ././." to
+        "0>14>root 4>1>case 4>2>det 4>3>amod 14>4>obl:in 4>5>acl 5>6>obl:tmod 6>7>nummod 6>8>punct 6>9>nummod 14>10>punct 12>11>det 14>12>nsubj 14>13>aux 17>15>mark 17>16>nsubj 14>17>ccomp 19>18>nmod:poss 17>19>obj 14>20>punct"
+    val ANOTHER_DECISION = "Our/we/PRP$ decision/decision/NN in/in/IN Womack/Womack/NNP/PERSON was/be/VBD filed/file/VBN on/on/IN November/November/NNP/DATE 29/29/CD/DATE ,/,/,/DATE 1999/1999/CD/DATE ././." to
+        "0>6>root 2>1>nmod:poss 6>2>nsubj:pass 4>3>case 2>4>nmod:in 6>5>aux:pass 8>7>case 6>8>obl:on 8>9>nummod 8>10>punct 8>11>nummod 6>12>punct"
+    val TO_BE_FILED_STANZA = "Appellant/Appellant/NNP/ORGANIZATION 's/'s/POS brief/brief/NN was/be/VBD to/to/TO be/be/VB filed/file/VBN on/on/IN or/or/CC before/before/IN July/July/NNP/DATE 17/17/CD/DATE ,/,/,/DATE 2012/2012/CD/DATE ././." to
+        "3>1>nmod:poss 1>2>case 7>3>nsubj:pass 7>4>aux 7>5>mark 7>6>aux:pass 0>7>root 12>8>case 10>9>cc 8>10>conj:or 12>11>nmod:unmarked 7>12>obl:on 14>13>punct 12>14>nmod:unmarked 7>15>punct"
+    val ON_OR_AFTER_STANZA = "The/the/DT statute/statute/NN applies/apply/VBZ to/to/IN actions/action/NNS filed/file/VBN on/on/IN or/or/CC after/after/IN July/July/NNP/DATE 1/1/CD/DATE ,/,/,/DATE 2011/2011/CD/DATE ././." to
+        "2>1>det 3>2>nsubj 0>3>root 5>4>case 3>5>obl:to 5>6>acl 11>7>case 9>8>cc 7>9>conj:or 11>10>nmod:unmarked 6>11>obl:on 13>12>punct 11>13>nmod:unmarked 3>14>punct"
+    val TO_BE_BUILT_STANZA = "The/the/DT building/building/NN was/be/VBD to/to/TO be/be/VB completed/complete/VBN on/on/IN or/or/CC before/before/IN December/December/NNP/DATE 15/15/CD/DATE ,/,/,/DATE 2006/2006/CD/DATE ././." to
+        "2>1>det 6>2>nsubj:pass 6>3>aux 6>4>mark 6>5>aux:pass 0>6>root 11>7>case 9>8>cc 7>9>conj:or 11>10>nmod:unmarked 6>11>obl:on 13>12>punct 11>13>nmod:unmarked 6>14>punct"
 }

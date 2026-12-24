@@ -132,6 +132,36 @@ class LegalTiersWireTest {
     private fun LegalFindings.doctrines(statement: String): Set<String> =
         beliefs.view.toList().filter { law.terms.text(it.statement) == statement }.flatMap { belief -> belief.findings.view.toList().map { it.doctrine.id } }.toSet()
 
+    /** A suspect silent before an officer, a witness who says no, a party absent on the day of trial: none of them let a bill go unanswered. */
+    @Test fun aSilenceIsADefaultOnlyOfOneWhoWasServed() {
+        fun defaults(vararg sentences: Pair<String, String>) = findings(*sentences).let { held(it, "failsToAnswer") + held(it, "failsToAppear") }
+        for (silent in _l[RecordSentences.SILENT_SUSPECT, RecordSentences.ANSWERED_NO, RecordSentences.ABSENT_FROM_TRIAL, RecordSentences.NOT_ANSWERED]) {
+            assertEquals(emptySet(), defaults(silent), silent.first)
+            if (silent != RecordSentences.NOT_ANSWERED) assertEquals(emptySet(), defaults(RecordSentences.SERVED_MAY, silent), silent.first)
+        }
+        assertEquals(_s["defendant cause"], defaults(RecordSentences.SERVED_MAY, RecordSentences.NOT_ANSWERED))
+        val absent = findings(RecordSentences.NOT_ANSWERED.let { (words, edges) -> words.replace("answer/answer/VB", "appear/appear/VB") to edges })
+        assertEquals(_s["defendant cause"], held(absent, "failsToAppear"))
+        assertEquals(emptySet(), held(absent, "failsToAnswer"), "nothing says he was served")
+        assertTrue("trcp.55.01.default" in findings(RecordSentences.SERVED_MAY, RecordSentences.NOT_ANSWERED).findings.view.toList().map { it.doctrine.id })
+    }
+
+    @Test fun aStepIsOfTheCauseAndOfItsCourt() {
+        assertEquals(_s["trial cause 2002-04-29"], held(findings(RecordSentences.TRIED), "sits"))
+        assertEquals(_s["agencyOrder department cause 2009-02-24"], held(findings(RecordSentences.AFFIRMED_BY_AGENCY), "step"))
+        assertEquals(emptySet(), held(findings(RecordSentences.CHARGE_WITH_AGENCY), "step"), "a charge to the commission is filed in no court")
+        assertEquals(emptySet(), held(findings(RecordSentences.ANOTHER_DECISION), "step"), "our decision in Womack is another cause's")
+        assertEquals(_s["Appellant brief cause 2012-07-17"], held(findings(RecordSentences.TO_BE_FILED_STANZA), "setFor"))
+        assertEquals(emptySet(), held(findings(RecordSentences.TO_BE_BUILT_STANZA), "setFor"), "a building is no step")
+        assertEquals(emptySet(), held(findings(RecordSentences.ON_OR_AFTER_STANZA), "step"), "a statute's reach is no filing")
+    }
+
+    @Test fun anAmendedAnswerIsNotTheAnswerToTheSummons() {
+        val found = findings(RecordSentences.SERVED_MAY, RecordSentences.AMENDED_ANSWER)
+        assertEquals(_s["serviceOfProcess defendant cause 2022-05-02", "amendedAnswer TRW cause 2003-06-13"], held(found, "step"))
+        assertEquals(emptySet(), held(found, "late"))
+    }
+
     /** Haskel Engineering v. Hartford, 78 Cal. App. 3d 371 (1978), from its one sentence of what was done: the court there held it a constructive trust. */
     @Test fun whatIsEmbezzledIsHeldOnTrustAndIsToBeRestored() {
         val found = findings(RecordSentences.EMBEZZLED)

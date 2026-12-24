@@ -88,6 +88,28 @@ class StatedClausesTest {
         assertTrue("(<obl:on> <r#0.2> \"2024-06-06\")" in texts(read(RecordSentences.ANSWERED_STANZA).single().atoms))
     }
 
+    @Test fun whoAnswersNoIsNotSaidNotToAnswer() {
+        assertTrue(read(RecordSentences.ANSWERED_NO).none { it.denied })
+        assertTrue(read(RecordSentences.NOT_ANSWERED).single().denied)
+    }
+
+    @Test fun whatIsSoAccordingToAnotherIsNotStated() {
+        assertEquals(0, read(RecordSentences.ACCORDING_TO).size)
+    }
+
+    @Test fun aBriefFiledOnADayWasFiledThoughAClauseOnlyMentionsIt() {
+        val filed = read(RecordSentences.BRIEF_FILED).single()
+        assertTrue(texts(filed.atoms).containsAll(_l["(<head> <r#0.5> \"file\")", "(<nsubj:pass> <r#0.5> <supplemental brief>)", "(<obl:tmod> <r#0.5> \"2005-10-31\")"]), texts(filed.atoms).toString())
+    }
+
+    /** Not "obl:on", though that is what the parser draws: the day is a bound. */
+    @Test fun onOrBeforeADayIsNotThatDay() {
+        val planned = read(RecordSentences.TO_BE_FILED_STANZA).single()
+        assertTrue(texts(planned.atoms).containsAll(_l["(<planned> <r#0.7>)", "(<obl:before> <r#0.7> \"2012-07-17\")"]), texts(planned.atoms).toString())
+        val told = read(RecordSentences.ON_OR_AFTER_STANZA).flatMap { texts(it.atoms) }
+        assertTrue("(<obl:after> <r#0.6> \"2011-07-01\")" in told && told.none { "obl:on" in it }, told.toString())
+    }
+
     @Test fun whatACourtFindsIsPassedOnAndNotStated() {
         val (finds, found) = read(RecordSentences.FOUND_FRAUD)
         assertTrue("(<stated> <r#0.3>)" in texts(finds.atoms))
