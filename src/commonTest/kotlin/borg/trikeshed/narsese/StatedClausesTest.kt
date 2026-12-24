@@ -52,7 +52,7 @@ class StatedClausesTest {
     }
 
     @Test fun aNameKeepsItsSpelling() {
-        val answered = read(RecordSentences.ANSWERED).single()
+        val answered = read(RecordSentences.ANSWERED).first()
         assertTrue("(<nsubj> <r#0.2> <Dayco>)" in texts(answered.atoms))
         assertTrue("(<obj> <r#0.2> <King complaint>)" in texts(answered.atoms))
         assertTrue("(<ner> <Dayco> \"ORGANIZATION\")" in texts(answered.kinds))
@@ -84,7 +84,7 @@ class StatedClausesTest {
     }
 
     @Test fun aDateIsOnePhraseWhicheverOfItsWordsTheParserHangsItBy() {
-        assertTrue("(<dated> <r#0.2> <King complaint> <King complaint> \"nmod:on\" \"2024-06-06\")" in texts(read(RecordSentences.ANSWERED).single().atoms))
+        assertTrue("(<dated> <r#0.2> <King complaint> <King complaint> \"nmod:on\" \"2024-06-06\")" in texts(read(RecordSentences.ANSWERED).first().atoms))
         assertTrue("(<obl:on> <r#0.2> \"2024-06-06\")" in texts(read(RecordSentences.ANSWERED_STANZA).single().atoms))
     }
 }

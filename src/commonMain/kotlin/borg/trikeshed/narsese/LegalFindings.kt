@@ -15,8 +15,8 @@ class LegalFinding(val conclusion: TermCode, val doctrine: Doctrine, val step: L
 /**
  * One statement and the [findings] for it and against it. Where they conflict the highest tier decides, as it does between the
  * corpus's own families, and only its side counts; at one tier both sides count and the statement is not [settled]. The
- * [evidence] is NARS's: the surest finding, and each further one revised into it that shares no doctrine and no clause with
- * what is counted already, so one clause read under two doctrines is never two observations.
+ * [evidence] is NARS's: the surest finding, and each further one revised into it that shares no doctrine and no sentence with
+ * what is counted already, so one sentence is never two observations, whatever doctrines and parsers read it.
  */
 class LegalBelief(val statement: TermCode, val findings: Series<LegalFinding>, val evidence: EvidenceCoord, val settled: Boolean) {
     val truth: TruthCoord get() = Nal.truthOf(evidence)
@@ -97,11 +97,11 @@ class LegalFindings(val tiers: LegalTiers, val clauses: Series<StatedClause>, ca
             fun height(side: List<LegalFinding>): DoctrineTier = side.maxOfOrNull { it.doctrine.tier } ?: 0
             val above = height(affirmed) - height(denied)
             var evidence = EvidenceCoord(0, 0)
-            var basis = RoaringSeries.EMPTY
+            val sentences = HashSet<Int>()
             val counted = HashSet<String>()
             for (f in (if (above > 0) affirmed else if (above < 0) denied else borne).sortedByDescending { it.truth.confidence })
-                if (f.doctrine.id !in counted && !basis.intersects(f.basis)) {
-                    counted.add(f.doctrine.id); basis = basis or f.basis
+                if (f.doctrine.id !in counted && f.basis.toIntArray().none { clauses[it].begin in sentences }) {
+                    counted.add(f.doctrine.id); f.basis.toIntArray().mapTo(sentences) { clauses[it].begin }
                     evidence = revise(evidence, if (f.conclusion == statement) f.evidence else EvidenceCoord(f.evidence.negative, f.evidence.positive))
                 }
             LegalBelief(statement, borne.toSeries(), evidence, above != 0)
@@ -110,7 +110,7 @@ class LegalFindings(val tiers: LegalTiers, val clauses: Series<StatedClause>, ca
 
     /** The clauses, each at its offsets from [begin] of the source, and the beliefs with their findings and proofs, terms by content id. */
     fun report(begin: Int = 0): Map<String, Any?> = law.terms.let { terms ->
-        _m["clauses" j clauses.view.map { _m["name" j it.name, "denied" j it.denied, "begin" j begin + it.begin, "end" j begin + it.end, "quote" j it.quote] },
+        _m["clauses" j clauses.view.map { _m["name" j it.name, "denied" j it.denied, "begin" j begin + it.begin, "end" j begin + it.end, "quote" j it.quote, "readers" j it.readers.toList()] },
             "beliefs" j beliefs.view.map { belief ->
                 _m["statement" j terms.text(belief.statement), "statementCid" j terms.cid(belief.statement).value,
                     "frequency" j belief.truth.frequency, "confidence" j belief.truth.confidence, "settled" j belief.settled,

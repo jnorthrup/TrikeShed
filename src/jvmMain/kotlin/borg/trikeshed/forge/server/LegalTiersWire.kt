@@ -3,12 +3,14 @@ package borg.trikeshed.forge.server
 import borg.trikeshed.cursor.BlackboardContext
 import borg.trikeshed.dag.PlaneFacts
 import borg.trikeshed.dag.ReteNetwork
+import borg.trikeshed.graal.subvm.StanzaRuntime
 import borg.trikeshed.job.ContentId
 import borg.trikeshed.lcnc.*
 import borg.trikeshed.lib.*
 import borg.trikeshed.litebike.WireHttpResponse
 import borg.trikeshed.module.ModuleContext
 import borg.trikeshed.narsese.*
+import borg.trikeshed.nlp.NlpDocument
 import borg.trikeshed.parse.*
 import borg.trikeshed.parse.confix.ConfixIndexK
 import borg.trikeshed.parse.confix.LogicChase
@@ -23,9 +25,15 @@ import java.io.File
 /**
  * The seven-tier legal corpus as a surface: [open] puts its doctrines on the Rete plane, and a request asks the corpus a
  * question or applies the law it makes to one retained English inspection. An answer is what the corpus and the recorded
- * parse entail, with its proof; it is unreviewed, and nothing here enters the belief bag.
+ * parse entail, with its proof; it is unreviewed, and nothing here enters the belief bag. Where Stanza is held it reads the
+ * retained parse's tokens again, and a clause either parser states counts, each marked with the parsers that read it so.
  */
-class LegalTiersWire(private val ctx: ModuleContext, private val documents: ProjectCorpus, private val corpus: File) {
+class LegalTiersWire(
+    private val ctx: ModuleContext, private val documents: ProjectCorpus, private val corpus: File,
+    /** The second reading of a parse, or null for none; the host's to supply, as a reader of documents is. */
+    private val second: (suspend (NlpDocument) -> NlpDocument?)? = null,
+) {
+    private val stanza = lazy { StanzaRuntime() }
     private val requests = HeadhunterRequests(CoroutineScope(ctx.scope.coroutineContext + ctx.muxContext.minusKey(Job) + fileIoContext))
     private val runner = LcncNodeRunner { node, inputs ->
         fun parameter(key: String): Any? = inputs[key] ?: inputs["$key?"] ?: node.params[key] ?: ""
@@ -41,6 +49,7 @@ class LegalTiersWire(private val ctx: ModuleContext, private val documents: Proj
         ctx.routes.release(OWNER)
         if (ctx.lcncRunners[TYPE] === runner) ctx.lcncRunners.remove(TYPE)
         requests.drain()
+        if (stanza.isInitialized()) stanza.value.close()
     }
 
     /** The boot read of the corpus: one the reader refuses is reported, never thrown into the daemon. */
@@ -75,16 +84,19 @@ class LegalTiersWire(private val ctx: ModuleContext, private val documents: Proj
         if (inspection.isEmpty()) {
             require(question.isNotEmpty()) { "Name a retained English inspection, or ask the corpus a question" }
             return head + _m["clauses" j emptyList<Any?>(), "beliefs" j emptyList<Any?>(), "answers" j answers(read(corpus).chase, question, closed = true),
-                "source" j _m["selected" j "legal-corpus"], "unresolved" j _l["doctrines-drafted-from-recall-unless-a-printed-atom-settles-them"]]
+                "source" j _m["selected" j "legal-corpus"], "readers" j emptyList<Any?>(), "unresolved" j _l["doctrines-drafted-from-recall-unless-a-printed-atom-settles-them"]]
         }
         require(cause.isNotEmpty()) { "Name the cause the record is of" }
         val snapshot = EnglishObservationGraph.read(ctx.casStore, ContentId(inspection))
         EnglishObservationCurrent.check(documents, s_[snapshot], mode)
         val tiers = read(corpus)
-        val found = LegalFindings(tiers, StatedClauses.read(snapshot.parsed, snapshot.graph, cause, tiers.chase.terms), cause)
+        val again = if (second != null) second.invoke(snapshot.parsed) else if (StanzaRuntime.installed()) stanza.value.read(snapshot.parsed) else null
+        val readings = listOfNotNull(FIRST j snapshot.parsed, again?.let { SECOND j it }).toSeries()
+        val found = LegalFindings(tiers, StatedClauses.read(readings, snapshot.graph, cause, tiers.chase.terms), cause)
         val begin = EnglishObservationGraph.integer(EnglishObservationGraph.map(snapshot.inventory["range"])["begin"])
         val out = head + found.report(begin) + _m["answers" j if (question.isEmpty()) emptyList<Any?>() else answers(found.law, question, closed = false),
-            "source" j snapshot.descriptor(mode), "unresolved" j _l["parser-execution-not-reverified", "producer-authority-not-established",
+            "source" j snapshot.descriptor(mode), "readers" j readings.view.map { (reader, parsed) -> _m["reader" j reader, "processor" j parsed.metadata?.processor, "runtime" j parsed.metadata?.runtime] },
+            "unresolved" j _l["parser-execution-not-reverified", "producer-authority-not-established",
                 "doctrines-drafted-from-recall-unless-a-printed-atom-settles-them", "a-record-is-read-as-stating-what-it-states-not-as-true"]]
         EnglishObservationCurrent.check(documents, s_[snapshot], mode)
         return out
@@ -108,6 +120,8 @@ class LegalTiersWire(private val ctx: ModuleContext, private val documents: Proj
         const val OWNER = "document-english-legal-tiers"
         const val PATH = "/api/documents/english/legal-tiers"
         const val CORPUS = "docs/cgifclif"
+        const val FIRST = "corenlp"
+        const val SECOND = "stanza"
         const val MAX_RESPONSE = 4 * 1024 * 1024
         /** The facts one question may walk. */
         const val WALK = 1 shl 22

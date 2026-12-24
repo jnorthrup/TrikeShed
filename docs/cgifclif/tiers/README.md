@@ -303,9 +303,13 @@ a clause filed) it read one procedural fact and drew no conclusion; those opinio
 - With a retained English inspection: the clauses it states at their source offsets, and one belief for each statement
   the law bears on. Each finding names its doctrine, tier, locator and clauses. The proof has a row for every premise,
   down to a sentence of the record or a module of this corpus.
+- Where the Stanza venv and models are held (`~/.local/share/TrikeShed/stanza`), Stanza reads the inspection's tokens again,
+  offline, and a clause counts if either parser states it. Each clause lists its `readers`; one the parsers read differently
+  is two clauses, and one sentence is never two observations. `readers` names the parsers and the models by digest. The
+  second reading is made anew for each request and is not retained.
 - With a `question` (one CLIF or CGIF sentence): every binding under which it holds, each with its proof. Without an
   inspection the corpus itself is asked: `(exists (d) (overrides d "t1.bl.parliament-sovereign"))`.
-- Truth is NAL deduction from the doctrine's truth and one input judgment for each clause. Findings that share a clause
+- Truth is NAL deduction from the doctrine's truth and one input judgment for each clause. Findings that share a sentence
   or a doctrine are not revised together. Where findings conflict the highest tier decides; at one tier both count and
   the belief is marked unsettled.
 - Nothing is admitted to the belief bag, and the results are unreviewed.
@@ -341,6 +345,13 @@ It is written by hand from here on.
   days the governor appoints, and whether an order that grants summary judgment left a claim undecided. A last day is the
   rule's; an order may have moved it.
 
-Measured on the 15 Tennessee opinions the clause reader was written on, 60 dated court steps two readers labelled alike:
-CoreNLP's parse gives 40, Stanza's 45, either 47; every step given was right. Those opinions were seen while the rules were
-written, so the figure for opinions not seen is the one to quote, and it is not measured yet.
+Measured as dated court steps that two readers, who did not see each other's labels or the program's, labelled alike:
+
+| Opinions | Steps | CoreNLP | Stanza | Either | Wrong |
+| --- | --- | --- | --- | --- | --- |
+| 15 the rules were written on | 60 | 40 | 45 | 47 | 0 |
+| 40 not seen, first look | 35 | 5 | 7 | 7 | 0 |
+
+The first look at opinions not seen found one step in five. The reader and the lexicon were then widened on those 40 (dates
+written `August 7,1989`, a phrase with a day of its own such as our August 5, 1998 opinion, judges by name, `moved for`,
+`sued`, `commenced`), which came to 25 of 35, no longer a test.

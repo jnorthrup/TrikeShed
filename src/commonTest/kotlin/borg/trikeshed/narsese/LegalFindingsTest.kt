@@ -88,6 +88,22 @@ class LegalFindingsTest {
         assertEquals(0.45f, shared.truth.confidence, 0.003f)
     }
 
+    @Test fun oneSentenceReadByTwoParsersIsOneObservation() {
+        val tiers = LegalTiers(s_[module("tiers", """(forall (d p) (if (asserts d p) (establishes d p)))
+            (doctrineTier "a" 2) (memoryTruth "a" 0.9 0.4) (asserts "a" (that (forall (x) (if (served x) (bound x)))))
+            (doctrineTier "b" 2) (memoryTruth "b" 1.0 0.5) (asserts "b" (that (forall (x) (if (summoned x) (bound x)))))""")], s_[module("lexicon", """
+            (forall (e x) (if (and (stated e) (head e 'serve') (nsubj:pass e x)) (served x)))
+            (forall (e x) (if (and (stated e) (head e 'serve') (obj e x)) (summoned x)))""")])
+        val first = parsed(RecordSentences.SERVED)
+        fun bound(second: Pair<String, String>): LegalBelief = LegalFindings(tiers, StatedClauses.read(s_["p" j first, "q" j parsed(second)], "r", "cause", tiers.chase.terms), "cause").beliefs.view.single()
+        val alike = bound(RecordSentences.SERVED)
+        val apart = bound(RecordSentences.SERVED.let { (words, edges) -> words to edges.replace("4>2>nsubj:pass", "4>2>obj 4>6>nsubj") })
+        assertEquals(1, alike.findings.size)
+        assertEquals(2, apart.findings.size)
+        // The surer of the two alone, c = 1 x 0.5 x 0.9: the other parser's word on the same sentence adds nothing.
+        assertEquals(0.45f, apart.truth.confidence, 0.003f)
+    }
+
     @Test fun theHighestTierDecidesAConflictAndOneTierLeavesItOpen() {
         val law = "(<Law> <defendant>)"
         val higher = beliefs("1 0.95 0.45 (forall (x) (if (served x) (Law x)))", "7 0.9 0.4 (forall (x) (if (refused x) (not (Law x))))").getValue(law)

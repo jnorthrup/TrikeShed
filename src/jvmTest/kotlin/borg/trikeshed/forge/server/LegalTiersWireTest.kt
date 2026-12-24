@@ -117,9 +117,10 @@ class LegalTiersWireTest {
         val ctx = ModuleContext(Couch(name, store, cas), ReteNetwork(), ReteProductionRegistry(), null, null, ConfixBlackboard.empty(), cas,
             CouchAttachmentGateway(store, cas), ModuleRouteRegistry(), CoroutineScope(Dispatchers.IO + owner + files), { 123L }, directory.toFile())
         val english = DocumentEnglishWire(ctx, documents) { NlpReader { record } }.also { it.attach() }
-        return Fixture(ctx, documents, english, LegalTiersWire(ctx, documents, corpus).also { it.attach() }, owner)
+        return Fixture(ctx, documents, english, LegalTiersWire(ctx, documents, corpus) { second }.also { it.attach() }, owner)
     }
     private val record = parsed(RecordSentences.DISOBEYED, RecordSentences.NOT_FOUND)
+    private var second: NlpDocument? = null
 
     private suspend fun Fixture.inspected(): String {
         val bytes = record.text.encodeToByteArray()
@@ -160,6 +161,21 @@ class LegalTiersWireTest {
             assertTrue(proof.values.flatMap { rows(it["from"]) }.any { it["authority"] == "t2.tncode.sequestration" })
         } finally { f.close() }
         assertEquals(null, f.ctx.routes.match(LegalTiersWire.PATH))
+    }
+
+    /** The other parser misses that the sheriff could not find him, and reads the disobedience alike. */
+    @Test fun aSecondReadingSaysWhereTheParsersAgree(): Unit = runBlocking {
+        second = parsed(RecordSentences.DISOBEYED, RecordSentences.NOT_FOUND.let { (words, edges) -> words to edges.replace("5>7>obj", "5>7>obl:tmod") })
+        val f = fixture("second", coroutineContext[Job])
+        try {
+            val result = f.ask(f.inspected(), "")
+            assertEquals(_l["corenlp", "stanza"], rows(result["readers"]).map { it["reader"] })
+            val readers = rows(result["clauses"]).associate { (it["quote"] as String).substringBefore(" .") + ("/stanza#" in it["name"].toString()) to it["readers"] }
+            assertEquals(_m["The defendant failed to perform the decreefalse" j _l["corenlp", "stanza"],
+                "The sheriff could not find the defendantfalse" j _l["corenlp"], "The sheriff could not find the defendanttrue" j _l["stanza"]], readers)
+            val belief = rows(result["beliefs"]).single { it["statement"] == "(<power> <court> <defendant> (that (<sequester> <court> (<estateOf> <defendant>))))" }
+            assertEquals(1, rows(belief["findings"]).size, "what one parser alone reads is still read")
+        } finally { f.close() }
     }
 
     @Test fun aRecordAnswersOnlyWhatItSettles(): Unit = runBlocking {
