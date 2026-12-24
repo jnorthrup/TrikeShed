@@ -46,6 +46,15 @@ class LogicSyntaxTest {
         assertEquals("(forall (?0) (if (<Cat> ?0) (<Mammal> ?0)))", sentences(LogicSyntax.CLIF, "(forall ((x Cat)) (Mammal x))")[0])
     }
 
+    @Test fun aPropositionInAnArgumentIsInNormalForm() {
+        val rule = sentences(LogicSyntax.CLIF, "(asserts d (that (forall (x) (if (Cat x) (Mammal x)))))")[0]
+        assertEquals("(<asserts> <d> (that (forall (?0) (if (<Cat> ?0) (<Mammal> ?0)))))", rule)
+        assertEquals(rule, sentences(LogicSyntax.CLIF, "(asserts d (that (forall (y) (if (Cat y) (Mammal y)))))")[0])
+        assertEquals("(forall (?0) (if (<Cat> ?0) (<burden> ?0 <God> (that (<pursue> ?0 <good>)))))",
+            sentences(LogicSyntax.CLIF, "(forall (x) (if (Cat x) (burden x God (that (pursue x good)))))")[0])
+        assertEquals("(forall (?0) (<power> <court> (that ?0)))", sentences(LogicSyntax.CLIF, "(forall (p) (power court (that p)))")[0])
+    }
+
     @Test fun cgifGraphsAndClifSentencesShareStructuralHashes() {
         val pairs = s_[
             "[Cat: *x] [Mat: *y] (On ?x ?y)" j "(exists (a b) (and (Cat a) (Mat b) (On a b)))",

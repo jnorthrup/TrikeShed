@@ -217,8 +217,9 @@ class LogicReading(val syntax: LogicSyntax, index: ConfixIndex, src: Series<Byte
         return "($op (${vars.joinToString(" ") { "?$it" }}) $inner)"
     }
 
+    /** A term as it stands, except that a `(that s)` among a sentence's arguments names the proposition `s` in its own normal form. */
     fun term(row: Int, env: Map<String, LogicBinding>): String {
-        if (!token(row)) return "(${kids(row).joinToString(" ") { term(it, env) }})"
+        if (!token(row)) return if (head(row) == "that") clif(row, env) else "(${kids(row).joinToString(" ") { term(it, env) }})"
         val bound = if (quoted(row)) null else env[text(row)]
         return if (bound != null) "?${bound.a}".also { binders[row] = bound.b } else symbol(row)
     }
