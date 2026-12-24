@@ -162,7 +162,7 @@ class LegalTiersWireTest {
         assertEquals(emptySet(), held(found, "late"))
     }
 
-    /** Haskel Engineering v. Hartford, 78 Cal. App. 3d 371 (1978), from its one sentence of what was done: the court there held it a constructive trust. */
+    /** Haskel Engineering v. Hartford, 78 Cal. App. 3d 371 (1978), from its one sentence of what was done; there he was held a constructive trustee of the land he bought with it. */
     @Test fun whatIsEmbezzledIsHeldOnTrustAndIsToBeRestored() {
         val found = findings(RecordSentences.EMBEZZLED)
         assertEquals(_s["pomeroy.1044", "t3.pomeroy.constructive-trust"], found.doctrines("(<holdsOnTrust> <Bentley> \"\$58,000\" <Haskel>)"))

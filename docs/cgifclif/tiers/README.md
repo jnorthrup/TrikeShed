@@ -289,8 +289,8 @@ and a citation are not taken as stated; "did not", "never", "no answer was filed
 
 A doctrine's own rule is open: it reads a denial only where the record states one. "Served and never appeared" comes to
 default; "served" alone comes to nothing, and so does "did not respond" alone. Until 2026-12-24 a silence with no object was
-taken for the want of an answer: over 147 opinions that made two defaults, both false, one of a suspect silent before an
-officer. What is so "according to" someone is his word and not the record's; it had been read as the record's.
+taken for the want of an answer: over 126 opinions that made
+two defaults, both false: a man read his rights by an officer, and one asleep at the wheel. What is so "according to" someone is his word and not the record's; it had been read as the record's.
 
 **The lexicon is the limit now, not the parser.** Of the 301 doctrines that make a rule, 53 can be reached from a document:
 34 rules that allow a time, 14 of Chancery process (service, appearance, answer, demurrer, contempt, disobedience,
@@ -299,10 +299,12 @@ reference), and 5 on what is wrongfully got. By tier: 1, 36 of 70; 2, 11 of 40; 
 
 What is wrongfully got: "Bentley embezzled some $58,000 from Haskel" (*Haskel Engineering v. Hartford*, 78 Cal. App. 3d 371)
 comes to a constructive trust (tier 3, Pomeroy), a duty to restore (tier 5, Digest 12.6.14) and Cicero's rule against gain
-from another's loss (tier 6), which is what that court held. `equity.clif` has Pomeroy §§ 1044 and 1053 in his own words. The
+from another's loss (tier 6). That court too took Bentley for a constructive trustee, of the land he bought with
+the money; what a thing taken is turned into is not followed here. `equity.clif` has Pomeroy §§ 1044 and 1053 in his own words. The
 recalled constructive-trust atom had never fired: its condition did not say from whom the thing was got, so its conclusion
-named a party the condition left open. It does now. Over 107 opinions this is the one case of it stated as fact; embezzlement
-and fraud are mostly alleged, and an allegation comes to nothing.
+named a party the condition left open. It does now. Over 126 opinions two
+takings are stated as fact, this and a victim's car keys stolen, which come to the duty to restore and to no trust;
+embezzlement and fraud are mostly alleged, and an allegation comes to nothing.
 
 What a court or jury finds is read as the record's own word; what a witness says, and what a court held in a case that is
 cited by name, are not. The reader does not follow which case a paragraph is about, so a finding told of another cause without
