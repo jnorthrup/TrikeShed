@@ -4,6 +4,7 @@ import borg.trikeshed.collections.IntColumn
 import borg.trikeshed.job.ContentId
 import borg.trikeshed.lib._a
 import borg.trikeshed.rdf.QuadStore
+import borg.trikeshed.rdf.RdfTerm
 
 /**
  * A term as one code of a [QuadStore] pool: a name, a literal or a logical word is its lexeme's code, a list its normal
@@ -32,8 +33,15 @@ class LogicTerms(val store: QuadStore = QuadStore()) {
     val forall: TermCode = store.intern("forall")
     val exists: TermCode = store.intern("exists")
 
-    fun name(iri: String): TermCode = store.intern("<$iri>")
+    fun name(iri: String): TermCode = store.intern(RdfTerm.Iri(iri).toTurtle())
+    fun literal(text: String): TermCode = store.intern(RdfTerm.Literal(text).toTurtle())
     fun text(term: TermCode): String = if (term < 0) "?${-1 - term}" else store.lexeme(term)
+    /** A name's IRI, a literal's own text, any other term's normal form. */
+    fun lexical(term: TermCode): String = if (term < 0 || term in lists) text(term) else when (val t = store.term(term)) {
+        is RdfTerm.Iri -> t.iri
+        is RdfTerm.Literal -> t.lexical
+        is RdfTerm.BlankNode -> t.id
+    }
     fun cid(term: TermCode): ContentId = ContentId.of(text(term).encodeToByteArray())
     fun elements(term: TermCode): IntArray? = if (term < 0) null else lists[term]
     /** The head of a list, a term's own code otherwise. */

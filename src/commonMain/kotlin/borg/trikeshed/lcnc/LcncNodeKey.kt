@@ -228,6 +228,7 @@ enum class LcncNodeKey(val type: String) : CoroutineContext.Key<LcncNodeElement>
     ENGLISH_CORPUS_ROUTE(CamelCorpusRouting.TYPE),
     ENGLISH_PATTERNS(EnglishLegalPatternsContract.TYPE),
     ENGLISH_LEGAL_QUERY(EnglishLegalQueryContract.TYPE),
+    LEGAL_TIERS(LegalTiersContract.TYPE),
     BOOK_REVIEW(BookReview.TYPE),
     PREREQUISITE_PASSAGE(BookReview.PASSAGE),
     INGEST_STAGES(borg.trikeshed.narsese.IngestStages.TYPE),

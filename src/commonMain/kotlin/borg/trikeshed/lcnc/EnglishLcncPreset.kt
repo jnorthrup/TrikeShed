@@ -44,6 +44,7 @@ object EnglishLcncPreset {
         EnglishCorpusContract.contract(),
         EnglishLegalPatternsContract.contract(),
         EnglishLegalQueryContract.contract(),
+        LegalTiersContract.contract(),
     ]
 
     fun registry(): Map<String, LcncNodeRunner> = _m[

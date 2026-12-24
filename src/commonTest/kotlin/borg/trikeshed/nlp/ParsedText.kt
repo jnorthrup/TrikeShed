@@ -1,0 +1,60 @@
+package borg.trikeshed.nlp
+
+import borg.trikeshed.lib.*
+
+/**
+ * A parse written out as CoreNLP draws it, so a test reads the parser's own answer without the parser: each sentence is its
+ * `word/lemma/TAG` tokens (`word/lemma/TAG/NER` where the entity tag is not `O`) and its `governor>dependent>relation` edges.
+ */
+fun parsed(vararg sentences: Pair<String, String>): NlpDocument {
+    val text = StringBuilder()
+    val read = sentences.mapIndexed { index, (words, edges) ->
+        if (text.isNotEmpty()) text.append(' ')
+        val begin = text.length
+        val tokens = words.split(' ').mapIndexed { i, token ->
+            val parts = token.split('/')
+            if (i > 0) text.append(' ')
+            NlpToken(i + 1, text.length, text.length + parts[0].length, parts[0], parts[1], parts[2], parts.getOrElse(3) { "O" }).also { text.append(parts[0]) }
+        }
+        val drawn = edges.split(' ').map { edge -> edge.split('>').let { NlpDependency(it[0].toInt(), it[1].toInt(), it[2]) } }
+        NlpSentence(index, begin, text.length, tokens.toSeries(), drawn.toSeries())
+    }
+    return NlpDocument(text.toString(), read.toSeries())
+}
+
+/** CoreNLP 4.6's readings of sentences a record or a rule is made of. */
+object RecordSentences {
+    val SERVED = "The/the/DT defendant/defendant/NN was/be/VBD served/serve/VBN with/with/IN process/process/NN but/but/CC did/do/VBD not/not/RB appear/appear/VB ././." to
+        "0>4>root 2>1>det 4>2>nsubj:pass 10>2>nsubj 4>3>aux:pass 6>5>case 4>6>obl:with 10>7>cc 10>8>aux 10>9>advmod 4>10>conj:but 4>11>punct"
+    val DISOBEYED = "The/the/DT defendant/defendant/NN failed/fail/VBD to/to/TO perform/perform/VB the/the/DT decree/decree/NN ././." to
+        "0>3>root 2>1>det 3>2>nsubj 5>2>nsubj:xsubj 5>4>mark 3>5>xcomp 7>6>det 5>7>obj 3>8>punct"
+    val NOT_FOUND = "The/the/DT sheriff/sheriff/NN/TITLE could/could/MD not/not/RB find/find/VB the/the/DT defendant/defendant/NN ././." to
+        "0>5>root 2>1>det 5>2>nsubj 5>3>aux 5>4>advmod 7>6>det 5>7>obj 5>8>punct"
+    val NO_RELATIONSHIP = "The/the/DT trial/trial/NN court/court/NN found/find/VBD no/no/DT confidential/confidential/JJ relationship/relationship/NN between/between/IN the/the/DT parties/party/NNS ././." to
+        "0>4>root 3>1>det 3>2>compound 4>3>nsubj 7>5>det 7>6>amod 4>7>obj 10>8>case 10>9>det 7>10>nmod:between 4>11>punct"
+    val IF_FAILS = "If/if/IN the/the/DT defendant/defendant/NN fails/fail/VBZ to/to/TO appear/appear/VB ,/,/, the/the/DT bill/bill/NN may/may/MD be/be/VB taken/take/VBN for/for/IN confessed/confess/VBN ././." to
+        "0>12>root 4>1>mark 3>2>det 4>3>nsubj 6>3>nsubj:xsubj 12>4>advcl:if 6>5>mark 4>6>xcomp 12>7>punct 9>8>det 12>9>nsubj:pass 12>10>aux 12>11>aux:pass 14>13>case 12>14>obl:for 12>15>punct"
+    val ALLEGED = "The/the/DT plaintiff/plaintiff/NN alleged/allege/VBD that/that/IN the/the/DT defendant/defendant/NN failed/fail/VBD to/to/TO appear/appear/VB ././." to
+        "0>3>root 2>1>det 3>2>nsubj 7>4>mark 6>5>det 7>6>nsubj 9>6>nsubj:xsubj 3>7>ccomp 9>8>mark 7>9>xcomp 3>10>punct"
+    val ALLEGED_DEBT = "The/the/DT plaintiff/plaintiff/NN alleged/allege/VBD that/that/IN the/the/DT defendant/defendant/NN owed/owe/VBN rent/rent/NN ././." to
+        "0>3>root 2>1>det 3>2>nsubj 7>4>mark 6>5>det 7>6>nsubj 3>7>ccomp 7>8>obj 3>9>punct"
+    val APPEARS_LIABLE = "The/the/DT defendant/defendant/NN appears/appear/VBZ to/to/TO be/be/VB liable/liable/JJ ././." to
+        "0>3>root 2>1>det 3>2>nsubj 6>2>nsubj:xsubj 6>4>mark 6>5>cop 3>6>xcomp 3>7>punct"
+    val SHALL_APPEAR = "The/the/DT defendant/defendant/NN shall/shall/MD appear/appear/VB within/within/IN thirty/thirty/CD/DURATION days/day/NNS/DURATION ././." to
+        "0>4>root 2>1>det 4>2>nsubj 4>3>aux 7>5>case 7>6>nummod 4>7>obl:within 4>8>punct"
+    val CITATION = "See/see/VB Smith/Smith/NNP/PERSON v./v./IN Clay/Clay/NNP ././." to "0>1>root 1>2>obj 4>3>case 2>4>nmod:v. 1>5>punct"
+    val AFTER = "After/after/IN the/the/DT defendant/defendant/NN failed/fail/VBD to/to/TO answer/answer/VB ,/,/, the/the/DT plaintiff/plaintiff/NN moved/move/VBD for/for/IN a/a/DT default/default/NN judgment/judgment/NN ././." to
+        "0>10>root 4>1>mark 3>2>det 4>3>nsubj 6>3>nsubj:xsubj 10>4>advcl:after 6>5>mark 4>6>xcomp 10>7>punct 9>8>det 10>9>nsubj 14>11>case 14>12>det 14>13>compound 10>14>obl:for 10>15>punct"
+    val PRACTICE = "After/after/IN the/the/DT clerk/clerk/NN/TITLE enters/enter/VBZ the/the/DT order/order/NN ,/,/, the/the/DT master/master/NN sells/sell/VBZ the/the/DT land/land/NN ././." to
+        "0>10>root 4>1>mark 3>2>det 4>3>nsubj 10>4>advcl:after 6>5>det 4>6>obj 10>7>punct 9>8>det 10>9>nsubj 12>11>det 10>12>obj 10>13>punct"
+    val DENIED_MOTION = "The/the/DT trial/trial/NN court/court/NN denied/deny/VBD the/the/DT motion/motion/NN to/to/TO dismiss/dismiss/VB ././." to
+        "0>4>root 3>1>det 3>2>compound 4>3>nsubj 6>5>det 4>6>obj 8>6>nsubj:xsubj 8>7>mark 4>8>xcomp 4>9>punct"
+    val REPORTED_IN_MAY = "The/the/DT clerk/clerk/NN/TITLE and/and/CC master/master/NN filed/file/VBD her/she/PRP$ report/report/NN on/on/IN May/May/NNP/DATE 1/1/CD/DATE ,/,/,/DATE 2024/2024/CD/DATE ././." to
+        "0>5>root 2>1>det 5>2>nsubj 4>3>cc 2>4>conj:and 5>4>nsubj 7>6>nmod:poss 5>7>obj 9>8>case 5>9>obl:on 9>10>nummod 9>11>punct 9>12>nummod 5>13>punct"
+    val ANSWERED = "Dayco/Dayco/NNP/ORGANIZATION answered/answer/VBD Mr./Mr./NNP King/King/NNP/PERSON 's/'s/POS complaint/complaint/NN on/on/IN June/June/NNP/DATE 6/6/CD/DATE ,/,/,/DATE 2024/2024/CD/DATE ././." to
+        "0>2>root 2>1>nsubj 4>3>compound 6>4>nmod:poss 4>5>case 2>6>obj 8>7>case 6>8>nmod:on 8>9>nummod 8>10>punct 8>11>nummod 2>12>punct"
+    val LANGUAGE_APPEARS = "Much/much/JJ of/of/IN the/the/DT exculpatory/exculpatory/JJ language/language/NN appears/appear/VBZ in/in/IN bold/bold/JJ print/print/NN ././." to
+        "0>6>root 6>1>nsubj 5>2>case 5>3>det 5>4>amod 1>5>nmod:of 9>7>case 9>8>amod 6>9>obl:in 6>10>punct"
+    val UNTIL = "The/the/DT defendant/defendant/NN did/do/VBD not/not/RB file/file/VB an/a/DT answer/answer/NN until/until/IN June/June/NNP/DATE 5/5/CD/DATE ,/,/,/DATE 2024/2024/CD/DATE ././." to
+        "0>5>root 2>1>det 5>2>nsubj 5>3>aux 5>4>advmod 7>6>det 5>7>obj 9>8>case 5>9>obl:until 9>10>nummod 9>11>punct 9>12>nummod 5>13>punct"
+}

@@ -1646,6 +1646,10 @@ object OroborosDaemon {
         lcncRunnersRef.set(moduleContext.lcncRunners)
         val headhunterWire = borg.trikeshed.forge.server.HeadhunterWire.open(moduleContext, brainClient, patchWire)
         moduleScope.launch { borg.trikeshed.forge.server.PrintedScanWire.open(moduleContext.rete, repoDir.absolutePath) }
+        val legalTiersWire = borg.trikeshed.forge.server.LegalTiersWire(moduleContext, projectCorpus,
+            java.io.File(repoDir.absolutePath, borg.trikeshed.forge.server.LegalTiersWire.CORPUS))
+        legalTiersWire.attach()
+        moduleScope.launch { legalTiersWire.open() }
         requestFactoryRpcTargets["session.info"] = borg.trikeshed.relaxfactory.RequestFactoryRpcTarget { args ->
             linkedMapOf<String, Any?>(
                 "db" to couchDb.info(),
@@ -2505,6 +2509,7 @@ object OroborosDaemon {
                 }
                 // Stop job-agent admission and await accepted writes/model work before their stores close.
                 runCatching { headhunterWire.drain() }
+                runCatching { legalTiersWire.drain() }
                 runCatching { documentReviewWire.stopAdmission() }
                 // The follow/Wiki producer stops at its admission boundary and settles its
                 // current pass before the runner registry, model clients, or stores close.

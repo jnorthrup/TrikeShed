@@ -71,6 +71,14 @@ class LogicChaseTest {
         assertEquals(0, c.facts(c.terms.name("TierAbove"), 3, top).size)
     }
 
+    @Test fun aDerivationIsKeptOnceWhateverOrderItIsMetIn() {
+        // `few` starts shorter than `some` and is met first; what the first round concludes makes it the longer one.
+        val c = chase("""(few k1) (some k1) (some k2) (some k3)
+            (forall (x) (if (and (few x) (some x)) (both x)))
+            (forall (x) (if (both x) (and (few j1) (few j2) (few j3))))""").run()
+        assertEquals(1, c.steps[c.term("(both k1)")]!!.size)
+    }
+
     @Test fun anAbsenceIsReadAfterEveryRuleThatCouldFillIt() {
         // The defeater rule stands first: read in order it would call d1 a defeater before d1 is confirmed.
         val c = chase("""
@@ -82,6 +90,8 @@ class LogicChaseTest {
         assertTrue(c.holds("(defeater d2)"))
         assertEquals(_s[_s["(<Doctrine> <d2>)", "(not (<confirmed> <d2>))"]], c.premises("(defeater d2)"))
         assertFalse(c.holds("(not (confirmed d2))"), "an absence is no fact")
+        val absent = c.proof(c.term("(defeater d2)")).view.single { it["absent"] == true }
+        assertEquals(_l["(not (<confirmed> <d2>))", emptyList<String>()], _l[absent["fact"], absent["statedBy"]], "and its proof says so")
     }
 
     @Test fun aRelationConcludedFromItsOwnAbsenceIsRefused() {

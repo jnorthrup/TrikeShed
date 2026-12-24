@@ -201,22 +201,39 @@ class LogicChase(val terms: LogicTerms = LogicTerms()) {
         return out.toList().toSeries()
     }
 
-    /** Every binding under which [question] holds of the facts. */
-    fun ask(question: TermCode, closed: Boolean = true): Series<LogicAnswer> {
+    /**
+     * [term] and every fact its derivations rest on, nearest first, each a row under its content id: the authorities that state
+     * it, and each rule that concludes it from which premises. What a closed rule met as absent is a row that says so.
+     */
+    fun proof(term: TermCode): Series<Map<String, Any?>> = support(term).let { facts ->
+        facts.size j { i: Int ->
+            val fact = facts[i]
+            _m["cid" j terms.cid(fact).value, "fact" j terms.text(fact), "absent" j !holds(fact),
+                "statedBy" j (sources[fact]?.toIntArray()?.map(terms::lexical) ?: emptyList()),
+                "from" j (steps[fact]?.view?.map { step ->
+                    _m["authority" j terms.lexical(step.rule.source), "axiom" j terms.text(step.rule.axiom),
+                        "premises" j step.premises.map { terms.cid(it).value }]
+                } ?: emptyList())]
+        }
+    }
+
+    /** Every binding under which [question] holds of the facts; [most] bounds the facts the search may walk. */
+    fun ask(question: TermCode, closed: Boolean = true, most: Int = Int.MAX_VALUE): Series<LogicAnswer> {
         require(firstOrder(question)) { "a predicate is a variable: ${terms.text(question)}" }
         val out = SeriesBuffer<LogicAnswer>()
-        val search = LogicSearch(this, terms.width(question), closed)
+        val search = LogicSearch(this, terms.width(question), closed, most)
         search.one(question) { out += LogicAnswer(search.bound.copyOf(), search.used.toIntArray()); false }
         return out.drain()
     }
 }
 
-/** One search over a chase's facts: the bindings so far, the trail that undoes them, and the facts met. */
-class LogicSearch(val chase: LogicChase, width: Int, val closed: Boolean) {
+/** One search over a chase's facts, of which it walks at most [most]: the bindings so far, the trail that undoes them, and the facts met. */
+class LogicSearch(val chase: LogicChase, width: Int, val closed: Boolean, val most: Int = Int.MAX_VALUE) {
     val terms: LogicTerms = chase.terms
     val bound: IntArray = IntArray(width) { UNBOUND }
     val trail: IntColumn = IntColumn(8)
     val used: IntColumn = IntColumn(8)
+    var walked: Int = 0
 
     fun undo(mark: Int) { while (trail.n > mark) bound[trail[--trail.n]] = UNBOUND }
 
@@ -316,6 +333,7 @@ class LogicSearch(val chase: LogicChase, width: Int, val closed: Boolean) {
     fun meet(atom: TermCode, then: () -> Boolean): Boolean {
         val at = candidates(atom) ?: return false
         for (k in 0 until at.n) {
+            require(walked++ < most) { "the search walks more than $most facts" }
             val fact = chase.facts[at[k]]
             val mark = trail.n
             if (match(atom, fact) && used(fact, then)) return true

@@ -1,23 +1,29 @@
 package borg.trikeshed.forge.server
 
+import borg.trikeshed.couch.*
 import borg.trikeshed.cursor.BlackboardContext
-import borg.trikeshed.dag.PlaneFacts
-import borg.trikeshed.dag.ReteNetwork
+import borg.trikeshed.dag.*
+import borg.trikeshed.graal.ConfixBlackboard
+import borg.trikeshed.job.*
+import borg.trikeshed.lcnc.*
 import borg.trikeshed.lib.*
-import borg.trikeshed.narsese.DoctrineStanding
-import borg.trikeshed.narsese.LegalTierFacts
-import borg.trikeshed.narsese.LegalTiers
+import borg.trikeshed.module.*
+import borg.trikeshed.narsese.*
+import borg.trikeshed.nlp.*
+import borg.trikeshed.parse.*
 import borg.trikeshed.parse.confix.LogicChase
-import kotlinx.coroutines.runBlocking
+import borg.trikeshed.userspace.nio.file.spi.*
+import borg.trikeshed.util.oroboros.*
+import kotlinx.coroutines.*
 import java.io.File
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import java.nio.file.Path
+import kotlin.test.*
 
 /** The real corpus through its own axioms. The counts were recomputed from the module text by regular expressions, not read off the chase. */
 class LegalTiersWireTest {
+    @org.junit.jupiter.api.io.TempDir lateinit var directory: Path
     private val corpus = File(LegalTiersWire.CORPUS)
-    private val tiers = runBlocking { LegalTiers(LegalTiersWire.modules(corpus)) }
+    private val tiers = runBlocking { LegalTiersWire.read(corpus) }
 
     private fun LogicChase.texts(terms: IntArray): List<String> = terms.map(this.terms::text)
 
@@ -49,11 +55,122 @@ class LegalTiersWireTest {
         assertEquals(_l["<tiers/seven-tiers.clif>"], chase.texts(chase.sources[tier]!!.toIntArray()))
     }
 
+    private fun findings(vararg sentences: Pair<String, String>): LegalFindings =
+        LegalFindings(tiers, StatedClauses.read(parsed(*sentences), "r", "cause", tiers.chase.terms), "cause")
+
+    @Test fun aRecordOfDisobedienceComesToSequestrationUnderTwoAuthorities() {
+        val found = findings(RecordSentences.DISOBEYED, RecordSentences.NOT_FOUND)
+        val sequestered = found.findings.view.toList().filter { "<sequester>" in found.law.terms.text(it.conclusion) }
+        assertEquals(_s["t2.tncode.sequestration", "t2.bacon.sequestration"], sequestered.map { it.doctrine.id }.toSet())
+        assertTrue(sequestered.all { it.basis.toIntArray().toList() == _l[0, 1] })
+        assertTrue(sequestered.any { found.law.terms.text(it.conclusion) == "(<power> <court> <defendant> (that (<sequester> <court> (<estateOf> <defendant>))))" })
+    }
+
+    @Test fun onlyAPartyAppears() {
+        assertEquals(0, findings(RecordSentences.LANGUAGE_APPEARS).findings.size)
+        val answered = findings(RecordSentences.ANSWERED)
+        val terms = answered.law.terms
+        assertTrue(answered.law.holds(terms.list(_a[terms.not, terms.list(_a[terms.name("failsToAppear"), terms.name("Dayco"), terms.name("cause")])])))
+        assertTrue(findings(RecordSentences.LANGUAGE_APPEARS).law.facts.toIntArray().none { "<failsToAppear>" in terms.text(it) })
+    }
+
+    private class Fixture(val ctx: ModuleContext, val documents: InMemoryProjectCorpus, val english: DocumentEnglishWire, val legal: LegalTiersWire, val owner: CompletableJob)
+
+    /** A document of the two sentences, its parse retained by the English wire: the same receipt a parser run leaves. */
+    private suspend fun fixture(name: String, parent: Job?): Fixture {
+        val files = JvmFileOperations(); val cas = FileCasStore(files, directory.resolve(name).toString())
+        val owner = SupervisorJob(parent); val store = CouchStoreFactory.casBacked(cas); val documents = InMemoryProjectCorpus()
+        val ctx = ModuleContext(Couch(name, store, cas), ReteNetwork(), ReteProductionRegistry(), null, null, ConfixBlackboard.empty(), cas,
+            CouchAttachmentGateway(store, cas), ModuleRouteRegistry(), CoroutineScope(Dispatchers.IO + owner + files), { 123L }, directory.toFile())
+        val english = DocumentEnglishWire(ctx, documents) { NlpReader { record } }.also { it.attach() }
+        return Fixture(ctx, documents, english, LegalTiersWire(ctx, documents, corpus).also { it.attach() }, owner)
+    }
+    private val record = parsed(RecordSentences.DISOBEYED, RecordSentences.NOT_FOUND)
+
+    private suspend fun Fixture.inspected(): String {
+        val bytes = record.text.encodeToByteArray()
+        ctx.casStore.put(bytes); documents.put("legal", "return.txt", bytes)
+        val row = documents.document("legal", "return.txt")!!
+        val reply = english.route("POST", DocumentEnglishWire.PATH, jsonOf(_m["project" j row.project, "id" j row.id, "cid" j row.cid, "rev" j row.rev,
+            "seq" j row.seq, "begin" j 0, "end" j record.text.length]), null)
+        assertEquals(200, reply.status, reply.body)
+        return (reifyStrict(reply.body) as Map<*, *>)["receiptCid"] as String
+    }
+    private suspend fun Fixture.ask(inspection: String, question: String, mode: String = "current", status: Int = 200): Map<*, *> {
+        val reply = ctx.routes.match(LegalTiersWire.PATH)!!.route("POST", LegalTiersWire.PATH,
+            jsonOf(_m["inspectionCid" j inspection, "mode" j mode, "cause" j "doe-v-roe", "question" j question]), null)!!
+        assertEquals(status, reply.status, reply.body)
+        return reifyStrict(reply.body) as Map<*, *>
+    }
+    private suspend fun Fixture.close() { legal.drain(); english.drain(); owner.complete(); owner.join() }
+    private fun rows(value: Any?): List<Map<*, *>> = (value as List<*>).map { it as Map<*, *> }
+
+    @Test fun aRetainedRecordIsConcludedFromWithAProofDownToItsSentences(): Unit = runBlocking {
+        val f = fixture("record", coroutineContext[Job])
+        try {
+            val result = f.ask(f.inspected(), "")
+            assertEquals("not-performed", result["beliefAdmission"])
+            val clauses = rows(result["clauses"]).associateBy { it["name"] }
+            val belief = rows(result["beliefs"]).single { it["statement"] == "(<power> <court> <defendant> (that (<sequester> <court> (<estateOf> <defendant>))))" }
+            val finding = rows(belief["findings"]).single()
+            assertEquals("t2.tncode.sequestration", finding["doctrine"])
+            assertEquals(_l["The defendant failed to perform the decree .", "The sheriff could not find the defendant ."],
+                (finding["clauses"] as List<*>).map { clauses.getValue(it)["quote"] })
+            for (clause in clauses.values) assertEquals(clause["quote"], record.text.substring((clause["begin"] as Number).toInt(), (clause["end"] as Number).toInt()))
+            // The proof is whole: every premise has its row, and what nothing concludes is stated by the corpus or by a clause, or is a cause's or a word's own.
+            val proof = rows(belief["proof"]).associateBy { it["cid"] }
+            assertEquals(belief["statementCid"], proof.values.first()["cid"])
+            for (row in proof.values) for (step in rows(row["from"])) for (premise in step["premises"] as List<*>) assertTrue(premise in proof, "$premise has no row")
+            val stated = proof.values.flatMap { it["statedBy"] as List<*> }.toSet()
+            assertEquals(clauses.keys + "tiers/lexicon.clif", stated)
+            assertTrue(proof.values.flatMap { rows(it["from"]) }.any { it["authority"] == "t2.tncode.sequestration" })
+        } finally { f.close() }
+        assertEquals(null, f.ctx.routes.match(LegalTiersWire.PATH))
+    }
+
+    @Test fun aRecordAnswersOnlyWhatItSettles(): Unit = runBlocking {
+        val f = fixture("question", coroutineContext[Job])
+        try {
+            val inspection = f.inspected()
+            for (question in _l["(exists (d) (cannotBeFound d))", "[*d] (cannotBeFound ?d)"]) {
+                val answer = rows(f.ask(inspection, question)["answers"]).single()
+                assertEquals(_l["defendant"], answer["bindings"])
+                assertTrue(rows(answer["proof"]).any { (it["statedBy"] as List<*>).any { name -> name.toString().startsWith("urn:trikeshed:english:") } })
+            }
+            assertEquals(0, rows(f.ask(inspection, "(exists (d) (and (cannotBeFound d) (not (failsToAppear d doe-v-roe))))")["answers"]).size, "the return does not say whether he appeared")
+        } finally { f.close() }
+    }
+
+    @Test fun theCorpusIsAskedWithoutARecordThroughTheNode(): Unit = runBlocking {
+        val f = fixture("corpus", coroutineContext[Job])
+        try {
+            val node = LcncNode("tiers", LegalTiersWire.TYPE, _m["question" j "(exists (d) (overrides d \"t1.bl.parliament-sovereign\"))"])
+            val answers = rows(f.ctx.lcncRunners.getValue(LegalTiersWire.TYPE).run(node, emptyMap())["answers"])
+            assertEquals(8, answers.size)
+            assertTrue(answers.any { it["bindings"] == _l["t7.torah.king-under-law"] })
+            assertTrue(answers.all { a -> rows(a["proof"]).any { it["statedBy"] == _l["tiers/seven-tiers.clif"] } })
+            assertNotNull(LcncNodeKey.of(LegalTiersWire.TYPE)); assertNotNull(LcncContracts.find(LegalTiersWire.TYPE))
+        } finally { f.close() }
+    }
+
+    @Test fun whatCannotBeAnsweredIsRefused(): Unit = runBlocking {
+        val f = fixture("refused", coroutineContext[Job])
+        try {
+            assertTrue("one sentence" in f.ask("", "(Tier 7) (Tier 6)", status = 409)["error"].toString())
+            assertTrue("walks more than" in f.ask("", "(exists (a b c d) (and (sameAuthority a b) (sameAuthority c d) (< a c)))", status = 409)["error"].toString())
+            assertTrue("question" in f.ask("", "", status = 409)["error"].toString())
+            val inspection = f.inspected()
+            f.documents.put("legal", "return.txt", "The defendant performed the decree.".encodeToByteArray())
+            assertTrue("stale" in f.ask(inspection, "", status = 409)["error"].toString())
+            assertEquals(2, rows(f.ask(inspection, "", mode = "snapshot")["clauses"]).size)
+        } finally { f.close() }
+    }
+
     @Test fun theTiersReachThePlaneAndAReadOfThemAgainChangesNothing() = runBlocking {
         val rete = ReteNetwork()
         val board = BlackboardContext(LegalTierFacts.PARTITION)
         assertEquals(376, LegalTiersWire.publish(rete, tiers))
-        assertEquals(0, LegalTiersWire.publish(rete, LegalTiers(LegalTiersWire.modules(corpus))))
+        assertEquals(0, LegalTiersWire.publish(rete, LegalTiersWire.read(corpus)))
         assertEquals(4, rete.query(board, "standing" j "OVERRIDDEN").size)
         assertEquals(376, LegalTiersWire.publish(rete, LegalTiers(emptySeriesOf())))
         assertTrue(rete.query(board, PlaneFacts.KIND j LegalTierFacts.DOCTRINE).size == 0)

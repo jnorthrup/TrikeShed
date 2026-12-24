@@ -7,7 +7,6 @@ import borg.trikeshed.parse.confix.LogicChase
 import borg.trikeshed.parse.confix.LogicSyntax
 import borg.trikeshed.parse.confix.TermCode
 import borg.trikeshed.parse.confix.facet
-import borg.trikeshed.rdf.RdfTerm
 
 /** A tier of the seed manifest: 7 the highest, eternal and divine law; 1 the lowest, positive municipal law. */
 typealias DoctrineTier = Int
@@ -39,15 +38,21 @@ data class Doctrine(
 /**
  * The seven-tier legal ontology of docs/cgifclif as one body: the seed manifest, the tier module and its printed scans, read
  * by [LogicSyntax] and chased by the axioms they state themselves, so which atom establishes, defeats or overrides is a
- * conclusion of the corpus with its derivation in [chase], never a judgment made here.
+ * conclusion of the corpus with its derivation in [chase], never a judgment made here. The [lexicon] says how a document's
+ * clauses come to the doctrines' own predicates; it is no part of the corpus's settling and is read into the [law] alone.
  */
-class LegalTiers(modules: Series<LegalModule>) {
+class LegalTiers(modules: Series<LegalModule>, val lexicon: Series<LegalModule> = emptySeriesOf()) {
     val chase: LogicChase = LogicChase()
 
     init {
-        for ((name, text) in modules.view) for (sentence in LogicSyntax.CLIF.index(text, chase.terms.store).facet(ConfixIndexK.Sentences).view)
-            chase.read(chase.terms.read(sentence), chase.terms.name(name))
+        for (module in modules.view) read(module, chase, closed = true)
         chase.run()
+    }
+
+    /** Every sentence of [module], filed under its name in [into], which shares this corpus's terms. */
+    fun read(module: LegalModule, into: LogicChase, closed: Boolean) {
+        for (sentence in LogicSyntax.CLIF.index(module.b, chase.terms.store).facet(ConfixIndexK.Sentences).view)
+            into.read(chase.terms.read(sentence), chase.terms.name(module.a), closed)
     }
 
     /** The facts of [relation] about [subject], each as its list. */
@@ -56,17 +61,10 @@ class LegalTiers(modules: Series<LegalModule>) {
         return chase.facts(terms.name(relation), 1, subject) α { terms.elements(it)!! }
     }
 
-    /** A name's IRI or a literal's text. */
-    fun lexical(term: TermCode): String = when (val t = chase.terms.store.term(term)) {
-        is RdfTerm.Iri -> t.iri
-        is RdfTerm.Literal -> t.lexical
-        is RdfTerm.BlankNode -> t.id
-    }
-
-    fun first(relation: String, subject: TermCode, place: Int = 2): String = of(relation, subject).let { if (it.size == 0) "" else lexical(it[0][place]) }
+    fun first(relation: String, subject: TermCode, place: Int = 2): String = of(relation, subject).let { if (it.size == 0) "" else chase.terms.lexical(it[0][place]) }
 
     fun truth(relation: String, subject: TermCode): TruthCoord? = of(relation, subject).let {
-        if (it.size == 0) null else TruthCoord(lexical(it[0][2]).toFloat(), lexical(it[0][3]).toFloat())
+        if (it.size == 0) null else TruthCoord(chase.terms.lexical(it[0][2]).toFloat(), chase.terms.lexical(it[0][3]).toFloat())
     }
 
     /** The recalled tier atoms, in the order the tier module states them. */
@@ -76,13 +74,13 @@ class LegalTiers(modules: Series<LegalModule>) {
         for (i in 0 until asserts.n) {
             val (_, d, proposition) = terms.elements(chase.facts[asserts[i]])!!
             val recalled = truth("memoryTruth", d) ?: continue
-            val over = chase.facts(terms.name("overrides"), 2, d) α { lexical(terms.elements(it)!![1]) }
+            val over = chase.facts(terms.name("overrides"), 2, d) α { terms.lexical(terms.elements(it)!![1]) }
             val suppositions = chase.facts(terms.name("mirrors"), 2, d).view.map { terms.elements(it)!![1] }
             val printed = suppositions.flatMap { s -> _l["concords", "partialConcord"].flatMap { r -> chase.facts(terms.name(r), 2, s).view.map { terms.elements(it)!![1] } } }
             out += Doctrine(
-                id = lexical(d), tier = first("doctrineTier", d).toInt(), work = first("fromWork", d), locator = first("locator", d), gloss = first("gloss", d),
+                id = terms.lexical(d), tier = first("doctrineTier", d).toInt(), work = first("fromWork", d), locator = first("locator", d), gloss = first("gloss", d),
                 truth = truth("revisedTruth", d) ?: recalled,
-                printed = printed.map(::lexical).toSeries(), families = of("inFamily", d) α { lexical(it[2]) },
+                printed = printed.map(terms::lexical).toSeries(), families = of("inFamily", d) α { terms.lexical(it[2]) },
                 standing = when {
                     of("needsResettlement", d).size > 0 -> DoctrineStanding.RESETTLEMENT
                     over.size > 0 -> DoctrineStanding.OVERRIDDEN
@@ -96,10 +94,12 @@ class LegalTiers(modules: Series<LegalModule>) {
     }
 
     /**
-     * What the doctrines that establish assert, as a chase over the same terms, not yet run: each rule under its doctrine's
-     * name, open, so it reads a denial only where a document states one. A caller tells it what a document states.
+     * What the doctrines that establish assert, with the [lexicon], as a chase over the same terms, not yet run. A doctrine's
+     * rule goes by the doctrine's name and is open: it reads a denial only where a document states one. The lexicon's are
+     * closed: a parse is whole, so an object it does not show is not there. A caller tells it what a document states.
      */
     fun law(): LogicChase = LogicChase(chase.terms).also { law ->
+        for (module in lexicon.view) read(module, law, closed = true)
         val established = chase.relations[chase.terms.name("establishes")]?.rows ?: return@also
         for (i in 0 until established.n) {
             val (_, d, proposition) = chase.terms.elements(chase.facts[established[i]])!!

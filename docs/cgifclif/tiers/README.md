@@ -265,6 +265,53 @@ python3 -I check.py ../seven-tiers.clif   # prints 0 and [] when clean
   confidence below 0.5, and a revised atom carries the merged evidence of the recalled and the printed atom.
 - One `occludes` (source covered) and one `omission` (work item) change no truth and are not written back.
 
+## Chased, 2026-12-24
+
+`LegalTiers` reads the manifest, the tiers, the printed scans and `settled.clif` as one body and runs the axioms they
+state (`LogicChase`): an implication is a rule, `not` in a corpus axiom is absence, and every derivation is kept.
+`LegalTiersWireTest` holds the counts, which were recomputed from the module text apart from the chase.
+
+- 347 of the 376 tier atoms establish what they assert, 25 are defeaters, and 4 are overridden: Parliament sovereign
+  (tier 1), *princeps legibus solutus*, *quod principi placuit* and Baldus (tier 5).
+- Before this pass nothing was ever overridden: `conflicts` was stated between families and no axiom carried it to their
+  atoms. A family now prevails by its highest atom, here Deut. 17:18-20.
+- Before this pass nothing concluded `establishes`, only its denial.
+- A printed atom is a defeater by the role of its work, as a recalled one is (19 of 51), not for being printed.
+- A supposition is no `Doctrine`: it has no work, tier or locator of its own.
+- The axioms the ten printed-scan modules repeated stand once, in `seven-tiers.clif`.
+
+### The lexicon
+
+`lexicon.clif` carries what a document says to the predicates the doctrines are written in. `StatedClauses` writes a
+parse as atoms in the parser's own terms (`(head e 'fail') (xcomp e f) (obj f decree)`), and the lexicon's axioms conclude
+`(failsToPerformDecree defendant decree)` from them. It states no law. A condition, a report, an allegation, a question
+and a citation are not taken as stated; "did not", "never", "no answer was filed" and "failed to" are read as omissions.
+
+A doctrine's own rule is open: it reads a denial only where the record states one. "Served and never appeared" comes to
+default; "served" alone comes to nothing.
+
+**The lexicon is the limit now, not the parser.** The doctrines' conditions read 352 predicates and it concludes 12, all
+Chancery process (service, appearance, answer, demurrer, contempt, disobedience, reference), so 12 of the 262 doctrines
+that make a rule can be reached from a document. Over 15 Tennessee appellate opinions (3,726 sentences, 681 of them with
+a clause filed) it read one procedural fact and drew no conclusion; those opinions turn on none of the 12.
+
+### Asking it
+
+`POST /api/documents/english/legal-tiers`, or the LCNC node `document.english.tiers`, with exactly `inspectionCid`,
+`mode`, `cause` and `question`.
+
+- With a retained English inspection: the clauses it states at their source offsets, and one belief for each statement
+  the law bears on. Each finding names its doctrine, tier, locator and clauses. The proof has a row for every premise,
+  down to a sentence of the record or a module of this corpus.
+- With a `question` (one CLIF or CGIF sentence): every binding under which it holds, each with its proof. Without an
+  inspection the corpus itself is asked: `(exists (d) (overrides d "t1.bl.parliament-sovereign"))`.
+- Truth is NAL deduction from the doctrine's truth and one input judgment for each clause. Findings that share a clause
+  or a doctrine are not revised together. Where findings conflict the highest tier decides; at one tier both count and
+  the belief is marked unsettled.
+- Nothing is admitted to the belief bag, and the results are unreviewed.
+
+The doctrines are also on the Rete plane: `/api/rete/facts?partition=legal-tiers&field=standing&value=OVERRIDDEN`.
+
 ## Weakest spots
 
 - Tier 3 section numbers in Story and Pomeroy are approximate.

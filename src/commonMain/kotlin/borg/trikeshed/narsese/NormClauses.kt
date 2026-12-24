@@ -413,11 +413,16 @@ object NormClauses {
      * question, quoted assertion, or attribution/uncertainty cue. This avoids promoting an embedded
      * or qualified claim to an unconditional positive premise; it never mints negative evidence.
      * Some affirmative facts will be omitted, and unrecognized language can still pass the filter.
+     * [read] names tokens the caller has read already (the negator of a clause it files as denied): the filter passes over them.
      */
-    internal fun maySupplyPositivePremise(doc: NlpDocument, sentence: NlpSentence, pastTense: Boolean = false): Boolean {
+    internal fun maySupplyPositivePremise(doc: NlpDocument, sentence: NlpSentence, pastTense: Boolean = false, read: Set<Int> = emptySet()): Boolean {
         if (doc.projectionIssue(sentence) != null) return false
         if (sentence.begin < 0 || sentence.end <= sentence.begin || sentence.end > doc.text.length) return false
-        val text = doc.text.substring(sentence.begin, sentence.end)
+        val text = if (read.isEmpty()) doc.text.substring(sentence.begin, sentence.end) else buildString {
+            append(doc.text, sentence.begin, sentence.end)
+            for (token in sentence.tokens.values()) if (token.index in read)
+                for (i in token.begin until token.end) this[i - sentence.begin] = ' '
+        }
         if ('?' in text || '"' in text || '“' in text || '”' in text) return false
         val excluded = _s["no", "not", "never", "none", "neither", "nor", "or", "without", "cannot",
             "if", "unless", "until", "when", "whenever", "before", "after", "whether", "assuming", "provided",
@@ -434,12 +439,13 @@ object NormClauses {
         if (words.any { it in excludedHere || it.endsWith("n't") } ||
             Regex("\\bsubject\\s+to\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)) return false
         for (token in sentence.tokens.values()) {
+            if (token.index in read) continue
             val word = token.word.lowercase().replace('’', '\'')
             val pastTags = if (pastTense) _s["MD"] else _s["MD", "VBD", "VBN"]
             if (token.tag in pastTags || word in excludedHere ||
                 token.lemma.lowercase() in excludedHere || word.endsWith("n't")) return false
         }
-        if (sentence.dependencies.values().any { it.relation.lowercase().startsWith("neg") }) return false
+        if (sentence.dependencies.values().any { it.dependent !in read && it.relation.lowercase().startsWith("neg") }) return false
         return true
     }
 

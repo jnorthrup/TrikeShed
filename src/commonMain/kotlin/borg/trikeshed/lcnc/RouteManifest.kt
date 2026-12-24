@@ -123,6 +123,9 @@ object RouteManifest {
         ("EnglishLegalQueryWire" j _l[
             RouteEntry("POST", "/api/documents/english/legal-patterns/query", "bounded visual SPARQL over source-linked parser-role and quantity candidates; no legal applicability or global graph admission"),
         ]).pair,
+        ("LegalTiersWire" j _l[
+            RouteEntry("POST", "/api/documents/english/legal-tiers", "what the seven-tier legal corpus concludes from a retained English inspection, or answers to a CLIF or CGIF question, each with its proof; unreviewed, no belief admission"),
+        ]).pair,
         "DocumentPdfLinksWire" to listOf(
             RouteEntry("POST", "/api/documents/pdf-links", "retain unreviewed URI annotation candidates from an exact current PDF revision; no fetch or model"),
             RouteEntry("POST", "/api/documents/pdf-links/collect", "collect selected host-issued PDF links under existing egress policy into the same manual project; source-linked and unreviewed"),
