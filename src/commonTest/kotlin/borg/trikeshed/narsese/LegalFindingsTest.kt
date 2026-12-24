@@ -102,6 +102,15 @@ class LegalFindingsTest {
         assertEquals(2, apart.findings.size)
         // The surer of the two alone, c = 1 x 0.5 x 0.9: the other parser's word on the same sentence adds nothing.
         assertEquals(0.45f, apart.truth.confidence, 0.003f)
+        // Two inspections of one place in one paper are no more than that place; the same words in another paper are another statement.
+        val served = parsed(RecordSentences.SERVED.let { (words, edges) -> words to edges.replace("4>2>nsubj:pass", "4>2>obj 4>6>nsubj") })
+        fun twice(paper: String): Float {
+            val terms = tiers.chase.terms
+            val clauses = StatedClauses.read(first, "r1", "cause", terms, ClauseSource("order")).view + StatedClauses.read(served, "r2", "cause", terms, ClauseSource(paper)).view
+            return LegalFindings(tiers, clauses.toList().toSeries(), "cause").beliefs.view.single().truth.confidence
+        }
+        assertEquals(0.45f, twice("order"), 0.003f)
+        assertEquals(0.565f, twice("motion"), 0.003f)
     }
 
     @Test fun theHighestTierDecidesAConflictAndOneTierLeavesItOpen() {

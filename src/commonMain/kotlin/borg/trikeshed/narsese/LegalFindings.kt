@@ -44,7 +44,7 @@ class LegalFindings(val tiers: LegalTiers, val clauses: Series<StatedClause>, ca
      * The clauses each fact rests on, by ordinal: every least set of them that is enough for some derivation of it, the
      * smallest [BASES] kept. A fact that is law and no document's, like a tier's own `(partOf ...)`, rests on the empty set.
      */
-    val bases: HashMap<TermCode, List<RoaringSeries>> = HashMap<TermCode, List<RoaringSeries>>().also { bases ->
+    val bases: HashMap<TermCode, List<RoaringSeries>> by lazy { HashMap<TermCode, List<RoaringSeries>>().also { bases ->
         val ordinals = HashMap<TermCode, Int>()
         for ((i, clause) in clauses.view.withIndex()) ordinals[law.terms.name(clause.name)] = i
         for (i in 0 until law.facts.n) {
@@ -60,7 +60,7 @@ class LegalFindings(val tiers: LegalTiers, val clauses: Series<StatedClause>, ca
                 if (met != held) { bases[fact] = met; moved = true }
             }
         } while (moved)
-    }
+    } }
 
     /** What [step] rests on: one basis of each fact it met, taken together every way. What it met as absent no clause states. */
     fun together(step: LogicStep, bases: Map<TermCode, List<RoaringSeries>>): List<RoaringSeries> =
@@ -77,7 +77,7 @@ class LegalFindings(val tiers: LegalTiers, val clauses: Series<StatedClause>, ca
      * One finding for each doctrine, conclusion and basis. A clause is one input judgment however many of its atoms a rule
      * met, so a conclusion from `n` clauses is deduced from the doctrine's truth and `n` such judgments together.
      */
-    val findings: Series<LegalFinding> = law.terms.let { terms ->
+    val findings: Series<LegalFinding> by lazy { law.terms.let { terms ->
         val doctrines = tiers.doctrines.view.associateBy { terms.name(it.id) }
         val out = SeriesBuffer<LegalFinding>()
         for (i in 0 until law.facts.n) for (step in law.steps[law.facts[i]]?.view ?: continue) {
@@ -89,28 +89,32 @@ class LegalFindings(val tiers: LegalTiers, val clauses: Series<StatedClause>, ca
             }
         }
         out.drain()
-    }
+    } }
 
-    val beliefs: Series<LegalBelief> = law.terms.let { terms ->
+    val beliefs: Series<LegalBelief> by lazy { law.terms.let { terms ->
         findings.view.groupBy { if (terms.head(it.conclusion) == terms.not) terms.elements(it.conclusion)!![1] else it.conclusion }.map { (statement, borne) ->
             val (affirmed, denied) = borne.partition { it.conclusion == statement }
             fun height(side: List<LegalFinding>): DoctrineTier = side.maxOfOrNull { it.doctrine.tier } ?: 0
             val above = height(affirmed) - height(denied)
             var evidence = EvidenceCoord(0, 0)
-            val sentences = HashSet<Int>()
+            val sentences = HashSet<ClauseSource>()
             val counted = HashSet<String>()
             for (f in (if (above > 0) affirmed else if (above < 0) denied else borne).sortedByDescending { it.truth.confidence })
-                if (f.doctrine.id !in counted && f.basis.toIntArray().none { clauses[it].begin in sentences }) {
-                    counted.add(f.doctrine.id); f.basis.toIntArray().mapTo(sentences) { clauses[it].begin }
+                if (f.doctrine.id !in counted && f.basis.toIntArray().none { clauses[it].sentence in sentences }) {
+                    counted.add(f.doctrine.id); f.basis.toIntArray().mapTo(sentences) { clauses[it].sentence }
                     evidence = revise(evidence, if (f.conclusion == statement) f.evidence else EvidenceCoord(f.evidence.negative, f.evidence.positive))
                 }
             LegalBelief(statement, borne.toSeries(), evidence, above != 0)
         }.toSeries()
-    }
+    } }
 
-    /** The clauses, each at its offsets from [begin] of the source, and the beliefs with their findings and proofs, terms by content id. */
-    fun report(begin: Int = 0): Map<String, Any?> = law.terms.let { terms ->
-        _m["clauses" j clauses.view.map { _m["name" j it.name, "denied" j it.denied, "begin" j begin + it.begin, "end" j begin + it.end, "quote" j it.quote, "readers" j it.readers.toList()] },
+    /** A clause as a row: where it stands in which document, and who reads it so. */
+    fun row(clause: StatedClause): Map<String, Any?> = _m["name" j clause.name, "denied" j clause.denied, "text" j clause.text, "begin" j clause.begin, "end" j clause.end,
+        "quote" j clause.quote, "readers" j clause.readers.toList()]
+
+    /** Every clause, and the beliefs with their findings and proofs, terms by content id. */
+    fun report(): Map<String, Any?> = law.terms.let { terms ->
+        _m["clauses" j clauses.view.map(::row),
             "beliefs" j beliefs.view.map { belief ->
                 _m["statement" j terms.text(belief.statement), "statementCid" j terms.cid(belief.statement).value,
                     "frequency" j belief.truth.frequency, "confidence" j belief.truth.confidence, "settled" j belief.settled,

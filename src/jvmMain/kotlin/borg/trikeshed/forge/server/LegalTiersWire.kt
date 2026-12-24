@@ -1,5 +1,6 @@
 package borg.trikeshed.forge.server
 
+import borg.trikeshed.collections.SeriesBuffer
 import borg.trikeshed.cursor.BlackboardContext
 import borg.trikeshed.dag.PlaneFacts
 import borg.trikeshed.dag.ReteNetwork
@@ -24,9 +25,10 @@ import java.io.File
 
 /**
  * The seven-tier legal corpus as a surface: [open] puts its doctrines on the Rete plane, and a request asks the corpus a
- * question or applies the law it makes to one retained English inspection. An answer is what the corpus and the recorded
- * parse entail, with its proof; it is unreviewed, and nothing here enters the belief bag. Where Stanza is held it reads the
- * retained parse's tokens again, and a clause either parser states counts, each marked with the parsers that read it so.
+ * question or applies the law it makes to the record of a cause: retained English inspections of its papers, read together, so
+ * a judgment in one bears on the notice of appeal in another. An answer is what the corpus and the recorded parses entail, with
+ * its proof; it is unreviewed, and nothing here enters the belief bag. Where Stanza is held it reads each retained parse's
+ * tokens again, and a clause either parser states counts, each marked with the parsers that read it so.
  */
 class LegalTiersWire(
     private val ctx: ModuleContext, private val documents: ProjectCorpus, private val corpus: File,
@@ -37,7 +39,8 @@ class LegalTiersWire(
     private val requests = HeadhunterRequests(CoroutineScope(ctx.scope.coroutineContext + ctx.muxContext.minusKey(Job) + fileIoContext))
     private val runner = LcncNodeRunner { node, inputs ->
         fun parameter(key: String): Any? = inputs[key] ?: inputs["$key?"] ?: node.params[key] ?: ""
-        val reply = submit(jsonOf(FIELDS.associateWith(::parameter)))
+        val receipts = parameter(RECEIPTS).let { if (it !is String) it else if (it.isBlank()) emptyList<Any?>() else reifyStrict(it) }
+        val reply = submit(jsonOf(FIELDS.associateWith { if (it == RECEIPTS) receipts else parameter(it) }))
         val result = reifyStrict(reply.body) as? Map<*, *> ?: error("Invalid legal tier response")
         require(reply.status == 200) { result["error"]?.toString() ?: "Legal tier request refused" }
         @Suppress("UNCHECKED_CAST")
@@ -71,7 +74,9 @@ class LegalTiersWire(
         val request = DocumentReviewWire.taxonomyRequest(body)
         require(request.keys == FIELDS) { "A legal tier request holds exactly ${FIELDS.joinToString()}" }
         fun field(key: String): String = (request[key] as? String ?: error("$key must be text")).trim()
-        val response = jsonOf(respond(field("inspectionCid"), field("mode"), field("cause"), field("question")))
+        val receipts = request[RECEIPTS] as? List<*> ?: error("$RECEIPTS must be an array")
+        require(receipts.size <= MAX_RECEIPTS && receipts.all { it is String } && receipts.toSet().size == receipts.size) { "Name at most $MAX_RECEIPTS distinct English inspections" }
+        val response = jsonOf(respond(receipts.map { ContentId(it as String) }, field("mode"), field("cause"), field("question")))
         require(response.encodeToByteArray().size <= MAX_RESPONSE) { "Legal tier response exceeds 4MiB; ask a narrower question or inspect a smaller range" }
         WireHttpResponse(200, response, "application/json; charset=utf-8")
     } } catch (cancelled: CancellationException) { throw cancelled }
@@ -79,26 +84,37 @@ class LegalTiersWire(
     catch (failure: Exception) { json(_m["error" j (failure.message ?: "Legal tier request refused")], 409) }
 
     /** The corpus is read anew for each request: what a record says is interned beside it and goes with it. */
-    private suspend fun respond(inspection: String, mode: String, cause: String, question: String): Map<String, Any?> {
+    private suspend fun respond(receipts: List<ContentId>, mode: String, cause: String, question: String): Map<String, Any?> {
         val head = _m["schema" j "trikeshed.legal-tiers.v1", "reviewStatus" j "unreviewed", "beliefAdmission" j "not-performed"]
-        if (inspection.isEmpty()) {
-            require(question.isNotEmpty()) { "Name a retained English inspection, or ask the corpus a question" }
+        if (receipts.isEmpty()) {
+            require(question.isNotEmpty()) { "Name the retained English inspections of a record, or ask the corpus a question" }
             return head + _m["clauses" j emptyList<Any?>(), "beliefs" j emptyList<Any?>(), "answers" j answers(read(corpus).chase, question, closed = true),
                 "source" j _m["selected" j "legal-corpus"], "readers" j emptyList<Any?>(), "unresolved" j _l["doctrines-drafted-from-recall-unless-a-printed-atom-settles-them"]]
         }
         require(cause.isNotEmpty()) { "Name the cause the record is of" }
-        val snapshot = EnglishObservationGraph.read(ctx.casStore, ContentId(inspection))
-        EnglishObservationCurrent.check(documents, s_[snapshot], mode)
+        val snapshots = receipts.map { EnglishObservationGraph.read(ctx.casStore, it) }.toSeries()
+        EnglishObservationCurrent.check(documents, snapshots, mode)
         val tiers = read(corpus)
-        val again = if (second != null) second.invoke(snapshot.parsed) else if (StanzaRuntime.installed()) stanza.value.read(snapshot.parsed) else null
-        val readings = listOfNotNull(FIRST j snapshot.parsed, again?.let { SECOND j it }).toSeries()
-        val found = LegalFindings(tiers, StatedClauses.read(readings, snapshot.graph, cause, tiers.chase.terms), cause)
-        val begin = EnglishObservationGraph.integer(EnglishObservationGraph.map(snapshot.inventory["range"])["begin"])
-        val out = head + found.report(begin) + _m["answers" j if (question.isEmpty()) emptyList<Any?>() else answers(found.law, question, closed = false),
-            "source" j snapshot.descriptor(mode), "readers" j readings.view.map { (reader, parsed) -> _m["reader" j reader, "processor" j parsed.metadata?.processor, "runtime" j parsed.metadata?.runtime] },
-            "unresolved" j _l["parser-execution-not-reverified", "producer-authority-not-established",
+        val clauses = SeriesBuffer<StatedClause>()
+        val readers = LinkedHashSet<Map<String, Any?>>()
+        for (snapshot in snapshots.view) {
+            val again = if (second != null) second.invoke(snapshot.parsed) else if (StanzaRuntime.installed()) stanza.value.read(snapshot.parsed) else null
+            val readings = listOfNotNull(FIRST j snapshot.parsed, again?.let { SECOND j it }).toSeries()
+            for ((reader, parsed) in readings.view) readers.add(_m["reader" j reader, "processor" j parsed.metadata?.processor, "runtime" j parsed.metadata?.runtime])
+            val at = ClauseSource(snapshot.source.extractedTextCid.value, EnglishObservationGraph.integer(EnglishObservationGraph.map(snapshot.inventory["range"])["begin"]))
+            for (clause in StatedClauses.read(readings, snapshot.graph, cause, tiers.chase.terms, at).view) clauses += clause
+        }
+        val found = LegalFindings(tiers, clauses.drain(), cause)
+        // A question is answered from the clauses its proofs rest on; what else the record comes to is not worked out for it.
+        val answered = if (question.isEmpty()) found.report() + _m["answers" j emptyList<Any?>()] else {
+            val answers = answers(found.law, question, closed = false)
+            val met = answers.flatMap { it["proof"] as List<*> }.flatMap { (it as Map<*, *>)["statedBy"] as List<*> }.toSet()
+            _m["clauses" j found.clauses.view.filter { it.name in met }.map(found::row), "beliefs" j emptyList<Any?>(), "answers" j answers]
+        }
+        val out = head + answered + _m["source" j _m["selected" j "english-receipts", "mode" j mode, "historical" j (mode == "snapshot"), "sources" j snapshots.view.map { it.descriptor(mode) }],
+            "readers" j readers.toList(), "unresolved" j _l["parser-execution-not-reverified", "producer-authority-not-established",
                 "doctrines-drafted-from-recall-unless-a-printed-atom-settles-them", "a-record-is-read-as-stating-what-it-states-not-as-true"]]
-        EnglishObservationCurrent.check(documents, s_[snapshot], mode)
+        EnglishObservationCurrent.check(documents, snapshots, mode)
         return out
     }
 
@@ -123,9 +139,11 @@ class LegalTiersWire(
         const val FIRST = "corenlp"
         const val SECOND = "stanza"
         const val MAX_RESPONSE = 4 * 1024 * 1024
+        const val MAX_RECEIPTS = 32
+        const val RECEIPTS = "receiptCids"
         /** The facts one question may walk. */
         const val WALK = 1 shl 22
-        val FIELDS = _s["inspectionCid", "mode", "cause", "question"]
+        val FIELDS = _s[RECEIPTS, "mode", "cause", "question"]
 
         /**
          * The modules under [corpus], filed by their path in it, in the order they import each other: the manifest, the tiers, then

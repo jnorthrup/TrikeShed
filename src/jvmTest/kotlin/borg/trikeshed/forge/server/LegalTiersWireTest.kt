@@ -137,24 +137,28 @@ class LegalTiersWireTest {
         val owner = SupervisorJob(parent); val store = CouchStoreFactory.casBacked(cas); val documents = InMemoryProjectCorpus()
         val ctx = ModuleContext(Couch(name, store, cas), ReteNetwork(), ReteProductionRegistry(), null, null, ConfixBlackboard.empty(), cas,
             CouchAttachmentGateway(store, cas), ModuleRouteRegistry(), CoroutineScope(Dispatchers.IO + owner + files), { 123L }, directory.toFile())
-        val english = DocumentEnglishWire(ctx, documents) { NlpReader { record } }.also { it.attach() }
+        val english = DocumentEnglishWire(ctx, documents) { NlpReader { text -> papers.first { it.text == text } } }.also { it.attach() }
         return Fixture(ctx, documents, english, LegalTiersWire(ctx, documents, corpus) { second }.also { it.attach() }, owner)
     }
     private val record = parsed(RecordSentences.DISOBEYED, RecordSentences.NOT_FOUND)
+    /** What the parser gives for each text it may be handed. */
+    private val papers = mutableListOf(record)
     private var second: NlpDocument? = null
 
-    private suspend fun Fixture.inspected(): String {
-        val bytes = record.text.encodeToByteArray()
-        ctx.casStore.put(bytes); documents.put("legal", "return.txt", bytes)
-        val row = documents.document("legal", "return.txt")!!
+    private suspend fun Fixture.inspected(name: String = "return.txt", paper: NlpDocument = record, before: String = ""): String {
+        val text = before + paper.text; val bytes = text.encodeToByteArray()
+        ctx.casStore.put(bytes); documents.put("legal", name, bytes)
+        val row = documents.document("legal", name)!!
         val reply = english.route("POST", DocumentEnglishWire.PATH, jsonOf(_m["project" j row.project, "id" j row.id, "cid" j row.cid, "rev" j row.rev,
-            "seq" j row.seq, "begin" j 0, "end" j record.text.length]), null)
+            "seq" j row.seq, "begin" j before.length, "end" j text.length]), null)
         assertEquals(200, reply.status, reply.body)
         return (reifyStrict(reply.body) as Map<*, *>)["receiptCid"] as String
     }
-    private suspend fun Fixture.ask(inspection: String, question: String, mode: String = "current", status: Int = 200): Map<*, *> {
+    private suspend fun Fixture.ask(inspection: String, question: String, mode: String = "current", status: Int = 200): Map<*, *> =
+        ask(if (inspection.isEmpty()) emptyList() else _l[inspection], question, mode, status)
+    private suspend fun Fixture.ask(inspections: List<String>, question: String, mode: String = "current", status: Int = 200): Map<*, *> {
         val reply = ctx.routes.match(LegalTiersWire.PATH)!!.route("POST", LegalTiersWire.PATH,
-            jsonOf(_m["inspectionCid" j inspection, "mode" j mode, "cause" j "doe-v-roe", "question" j question]), null)!!
+            jsonOf(_m["receiptCids" j inspections, "mode" j mode, "cause" j "doe-v-roe", "question" j question]), null)!!
         assertEquals(status, reply.status, reply.body)
         return reifyStrict(reply.body) as Map<*, *>
     }
@@ -209,6 +213,42 @@ class LegalTiersWireTest {
                 assertTrue(rows(answer["proof"]).any { (it["statedBy"] as List<*>).any { name -> name.toString().startsWith("urn:trikeshed:english:") } })
             }
             assertEquals(0, rows(f.ask(inspection, "(exists (d) (and (cannotBeFound d) (not (failsToAppear d doe-v-roe))))")["answers"]).size, "the return does not say whether he appeared")
+        } finally { f.close() }
+    }
+
+    /** The judgment stands in one paper and the notice of appeal in another: neither alone says the appeal is late. */
+    @Test fun thePapersOfACauseAreReadTogether(): Unit = runBlocking {
+        val order = parsed(RecordSentences.GRANTED); val notice = parsed(RecordSentences.NOTICE_OCTOBER); papers += _l[order, notice]
+        val f = fixture("papers", coroutineContext[Job])
+        try {
+            val caption = "IN THE CIRCUIT COURT.\n"
+            val (first, other) = f.inspected("order.txt", order, before = caption) to f.inspected("notice.txt", notice)
+            val late = "(exists (a x d) (late a x doe-v-roe d))"
+            for (alone in _l[first, other]) assertEquals(0, rows(f.ask(alone, late)["answers"]).size)
+            val result = f.ask(_l[first, other], late)
+            assertEquals(_l["noticeOfAppeal", "defendant", "2022-10-20"], rows(result["answers"]).single()["bindings"])
+            val clauses = rows(result["clauses"]).associateBy { it["quote"] }
+            assertEquals(_s[order.text, notice.text], clauses.keys, "what the answer rests on, from both papers")
+            val granted = clauses.getValue(order.text)
+            assertEquals(f.documents.document("legal", "order.txt")!!.cid, granted["text"])
+            assertEquals(order.text, (caption + order.text).substring((granted["begin"] as Number).toInt(), (granted["end"] as Number).toInt()))
+            assertEquals(2, rows((result["source"] as Map<*, *>)["sources"]).size)
+            assertTrue("distinct" in f.ask(_l[first, first], late, status = 409)["error"].toString())
+        } finally { f.close() }
+    }
+
+    @Test fun theDeadlinesPanelAsksTheRecordItsThreeQuestions(): Unit = runBlocking {
+        val order = parsed(RecordSentences.GRANTED); val notice = parsed(RecordSentences.NOTICE_OCTOBER); papers += _l[order, notice]
+        val f = fixture("panel", coroutineContext[Job])
+        try {
+            val program = LegalDeadlinesPreset.build(_l[f.inspected("order.txt", order), f.inspected("notice.txt", notice)], "current", "doe-v-roe")
+            assertEquals(emptyList(), LcncTypeCheck.check(program, LcncContracts.all().associateBy { it.type }, strict = true))
+            val display = TribunalNodes.registry(TribunalDialog { _, _, _ -> error("the law calls no model") }).filterKeys { it == "display" }
+            val returns = LcncRunner(PureNodes.registry { 123L } + f.ctx.lcncRunners + display).runProcedure(program).returns
+            fun answers(name: String) = rows(returns[name]).map { it["bindings"] }.toSet()
+            assertTrue(_l["judgment", "circuit court", "2022-05-18"] in answers("steps"))
+            assertTrue(_l["noticeOfAppeal", "party", "2022-06-17"] in answers("deadlines"))
+            assertEquals(_s[_l["noticeOfAppeal", "defendant", "2022-10-20"]], answers("late"))
         } finally { f.close() }
     }
 

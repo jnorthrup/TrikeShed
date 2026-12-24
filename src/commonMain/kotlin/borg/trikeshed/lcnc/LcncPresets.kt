@@ -290,7 +290,7 @@ object LcncPresets {
             see = "A per-module verdict, and the mismatches if there are any.",
             tweakFirst = "Nothing — read it first; it only reports.",
         ),
-    ) + LcncWorkspacePresets.catalog + EnglishLcncPreset.info + EnglishLcncPreset.copularInfo + EnglishLcncPreset.copularPatternInfo + EnglishNalPreset.info + EnglishRelationPreset.info + EnglishCorpusPreset.info + CamelCorpusRouting.info + BookReview.info + borg.trikeshed.narsese.IngestStages.info
+    ) + LcncWorkspacePresets.catalog + EnglishLcncPreset.info + EnglishLcncPreset.copularInfo + EnglishLcncPreset.copularPatternInfo + EnglishNalPreset.info + EnglishRelationPreset.info + EnglishCorpusPreset.info + LegalDeadlinesPreset.info + CamelCorpusRouting.info + BookReview.info + borg.trikeshed.narsese.IngestStages.info
 
     /**
      * TURBOHAUL, AS AN ORG CHART — a STRAWMAN, not a release.
@@ -418,6 +418,7 @@ object LcncPresets {
         (BookReview.NAME j LcncProgramConfix.toJson(BookReview.build())).pair,
         (borg.trikeshed.narsese.IngestStages.NAME j LcncProgramConfix.toJson(borg.trikeshed.narsese.IngestStages.build())).pair,
         (EnglishCorpusPreset.NAME j LcncProgramConfix.toJson(EnglishCorpusPreset.build())).pair,
+        (LegalDeadlinesPreset.NAME j LcncProgramConfix.toJson(LegalDeadlinesPreset.build())).pair,
         EnglishLcncPreset.NAME to LcncProgramConfix.toJson(EnglishLcncPreset.build()),
         (EnglishLcncPreset.COPULAR_NAME j LcncProgramConfix.toJson(EnglishLcncPreset.buildCopular())).pair,
         (EnglishLcncPreset.COPULAR_PATTERN_NAME j LcncProgramConfix.toJson(EnglishLcncPreset.copularPattern())).pair,

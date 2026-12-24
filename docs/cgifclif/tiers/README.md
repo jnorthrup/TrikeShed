@@ -290,25 +290,27 @@ and a citation are not taken as stated; "did not", "never", "no answer was filed
 A doctrine's own rule is open: it reads a denial only where the record states one. "Served and never appeared" comes to
 default; "served" alone comes to nothing.
 
-**The lexicon is the limit now, not the parser.** The doctrines' conditions read 352 predicates and it concludes 12, all
-Chancery process (service, appearance, answer, demurrer, contempt, disobedience, reference), so 12 of the 262 doctrines
-that make a rule can be reached from a document. Over 15 Tennessee appellate opinions (3,726 sentences, 681 of them with
-a clause filed) it read one procedural fact and drew no conclusion; those opinions turn on none of the 12.
+**The lexicon is the limit now, not the parser.** Of the 298 doctrines that make a rule, 48 can be reached from a document:
+34 rules that allow a time, and 14 of Chancery process (service, appearance, answer, demurrer, contempt, disobedience,
+reference). By tier: 1, 36 of 70; 2, 11 of 40; 4, 1 of 22; and none of tiers 3, 5, 6 and 7. No paper yet comes to anything
+in equity, the law of nations, natural or divine law.
 
 ### Asking it
 
-`POST /api/documents/english/legal-tiers`, or the LCNC node `document.english.tiers`, with exactly `inspectionCid`,
-`mode`, `cause` and `question`.
+`POST /api/documents/english/legal-tiers`, or the LCNC node `document.english.tiers`, with exactly `receiptCids` (an array),
+`mode`, `cause` and `question`. The panel `preset-legal-deadlines` asks a record for its steps, deadlines and late steps.
 
-- With a retained English inspection: the clauses it states at their source offsets, and one belief for each statement
+- The record of a cause is up to 32 retained English inspections of its papers, read together: a judgment in one bears on
+  the notice of appeal in another. A place in a paper is one observation, however often it is inspected.
+- With a record and no question: the clauses it states at their source offsets, and one belief for each statement
   the law bears on. Each finding names its doctrine, tier, locator and clauses. The proof has a row for every premise,
   down to a sentence of the record or a module of this corpus.
 - Where the Stanza venv and models are held (`~/.local/share/TrikeShed/stanza`), Stanza reads the inspection's tokens again,
   offline, and a clause counts if either parser states it. Each clause lists its `readers`; one the parsers read differently
   is two clauses, and one sentence is never two observations. `readers` names the parsers and the models by digest. The
   second reading is kept in memory for the next question and is not retained.
-- With a `question` (one CLIF or CGIF sentence): every binding under which it holds, each with its proof. Without an
-  inspection the corpus itself is asked: `(exists (d) (overrides d "t1.bl.parliament-sovereign"))`.
+- With a `question` (one CLIF or CGIF sentence): every binding under which it holds, each with its proof, and only the
+  clauses those proofs rest on. Without a record the corpus itself is asked: `(exists (d) (overrides d "t1.bl.parliament-sovereign"))`.
 - Truth is NAL deduction from the doctrine's truth and one input judgment for each clause. Findings that share a sentence
   or a doctrine are not revised together. Where findings conflict the highest tier decides; at one tier both count and
   the belief is marked unsettled.

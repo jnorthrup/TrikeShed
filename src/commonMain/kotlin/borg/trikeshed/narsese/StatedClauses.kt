@@ -12,15 +12,20 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 
+/** A place in a document: [begin] of the text named [text]. */
+data class ClauseSource(val text: String, val begin: Int = 0)
+
 /**
  * A main clause a text states, or states not to be so ([denied]). [name] is its head's token in its sentence, the term its
- * [atoms] are about; [quote] is the sentence, at `[begin, end)` of the text. Its [kinds] are of its words, not of what it
- * states: they hold of a phrase wherever it stands, so they are no evidence from this clause. The [readers] are the parsers that
- * read it so, where more than one was asked.
+ * [atoms] are about; [quote] is the sentence, at `[begin, end)` of the document [text]. Its [kinds] are of its words, not of what
+ * it states: they hold of a phrase wherever it stands, so they are no evidence from this clause. The [readers] are the parsers
+ * that read it so, where more than one was asked.
  */
-class StatedClause(val name: String, val denied: Boolean, val begin: Int, val end: Int, val quote: String, val atoms: Series<TermCode>, val kinds: Series<TermCode>,
+class StatedClause(val name: String, val denied: Boolean, val text: String, val begin: Int, val end: Int, val quote: String, val atoms: Series<TermCode>, val kinds: Series<TermCode>,
                    val readers: Set<String> = emptySet()) {
-    fun by(readers: Set<String>, kinds: Series<TermCode> = this.kinds): StatedClause = StatedClause(name, denied, begin, end, quote, atoms, kinds, readers)
+    /** The one place in one document it is read from, whichever parser reads it and however often the place is inspected. */
+    val sentence: ClauseSource get() = ClauseSource(text, begin)
+    fun by(readers: Set<String>, kinds: Series<TermCode> = this.kinds): StatedClause = StatedClause(name, denied, text, begin, end, quote, atoms, kinds, readers)
 }
 
 /**
@@ -62,12 +67,12 @@ object StatedClauses {
      * alike is one clause; what the second states otherwise, or alone, is its own clause named under that parser, so no clause
      * is ever put together from the halves of two parses.
      */
-    fun read(readings: Series<Join<String, NlpDocument>>, source: String, cause: String, terms: LogicTerms): Series<StatedClause> {
+    fun read(readings: Series<Join<String, NlpDocument>>, source: String, cause: String, terms: LogicTerms, at: ClauseSource = ClauseSource(source)): Series<StatedClause> {
         val out = LinkedHashMap<String, StatedClause>()
         for ((i, reading) in readings.view.withIndex()) {
             val (reader, doc) = reading
-            val stated = read(doc, source, cause, terms)
-            val apart = if (i == 0) stated else read(doc, "$source/$reader", cause, terms)
+            val stated = read(doc, source, cause, terms, at)
+            val apart = if (i == 0) stated else read(doc, "$source/$reader", cause, terms, at)
             for (k in 0 until stated.size) {
                 val met = out[stated[k].name]
                 val alike = met != null && met.denied == stated[k].denied && met.atoms.view.toSet() == stated[k].atoms.view.toSet()
@@ -90,10 +95,10 @@ object StatedClauses {
     /** Relations that hold no phrase of the clause: its function words, and the attachments read on their own. */
     val closed = _s["punct", "det", "aux", "aux:pass", "cc", "cc:preconj", "mark", "advmod", "neg", "ref", "discourse", "expl", "root", "cop", "case"]
 
-    /** The clauses [doc] states of [cause], named under [source]. */
-    fun read(doc: NlpDocument, source: String, cause: String, terms: LogicTerms): Series<StatedClause> {
+    /** The clauses [doc] states of [cause], named under [source]; [doc] is the text that stands [at] a place of its document. */
+    fun read(doc: NlpDocument, source: String, cause: String, terms: LogicTerms, at: ClauseSource = ClauseSource(source)): Series<StatedClause> {
         val out = SeriesBuffer<StatedClause>()
-        for (sentence in doc.sentences.view) for (clause in clauses(doc, sentence, source, cause, terms).view) out += clause
+        for (sentence in doc.sentences.view) for (clause in clauses(doc, sentence, source, cause, terms, at).view) out += clause
         return out.drain()
     }
 
@@ -122,7 +127,7 @@ object StatedClauses {
         return out
     }
 
-    fun clauses(doc: NlpDocument, sentence: NlpSentence, source: String, cause: String, terms: LogicTerms): Series<StatedClause> {
+    fun clauses(doc: NlpDocument, sentence: NlpSentence, source: String, cause: String, terms: LogicTerms, at: ClauseSource = ClauseSource(source)): Series<StatedClause> {
         val tokens = sentence.tokens.view.associateBy { it.index }
         val edges = sentence.dependencies.view.toList().filter { it.governorCopy == 0 && it.dependentCopy == 0 }
         val dates = dates(sentence)
@@ -313,7 +318,7 @@ object StatedClauses {
                 if (above.add(over.governor)) climb.add(over.governor)
             } }
             kinds(edge.governor, kinds); kinds(date, kinds)
-            mentions += StatedClause(name(edge.governor), false, sentence.begin, sentence.end, quote, into.drain(), kinds.drain())
+            mentions += StatedClause(name(edge.governor), false, at.text, at.begin + sentence.begin, at.begin + sentence.end, quote, into.drain(), kinds.drain())
         }
         val named = mentions.drain()
         return (all.size + named.size) j { i: Int -> if (i >= all.size) named[i - all.size] else {
@@ -321,7 +326,7 @@ object StatedClauses {
             val kinds = SeriesBuffer<TermCode>()
             into += terms.list(_a[terms.name(if (all[i] in denied) "denied" else "stated"), terms.name(name(all[i]))])
             atoms(all[i], HashSet(), into, kinds)
-            StatedClause(name(all[i]), all[i] in denied, sentence.begin, sentence.end, quote, into.drain(), kinds.drain())
+            StatedClause(name(all[i]), all[i] in denied, at.text, at.begin + sentence.begin, at.begin + sentence.end, quote, into.drain(), kinds.drain())
         } }
     }
 
