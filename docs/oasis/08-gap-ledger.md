@@ -23,7 +23,7 @@ grep -rEn --exclude-dir=build --exclude-dir=.cache --exclude-dir=.git \
   --include='*.py' --include='*.nix' --include='*.json' '<PATTERN>' .
 ```
 
-The patterns and the line counts:
+The patterns and the line counts, at those commits. Since mlir-nix `ce22cc7` the first eight are there:
 
 | Pattern | TrikeShed (outside docs/oasis) | mlir-nix | Where the zero matters |
 |---|---|---|---|
@@ -67,10 +67,10 @@ before it.
 
 | Id | Gap | Absence evidence | Existing anchor | Landing paths (exact) | Blocks |
 |---|---|---|---|---|---|
-| **G0** | The deontic, mvs and uring dialects and the `MustConsumeOnce` trait: `!deontic.cap<T>`, `!deontic.failure`, `!deontic.outcome<Ok, Fail>`, `deontic.policy`, `deontic.gate`, `deontic.outcomeFold`, `deontic.failure_kind`, `deontic.with_layer`, `deontic.yield`, `!mvs.borrow<T>`, `mvs.borrow`/`read`/`write`/`end`, `!uring.lease<ring q, T...>`, `uring.acquire`/`window`/`release` | 0 hits for every name in both trees (table above); no `include/NixDialect/*Deontic*` or `*Lease*` file | `mach` dialect as the pattern: `include/NixDialect/Mach.td`, `lib/Dialect/MachDialect.cpp`, `lib/Dialect/MachToTrikeShed.cpp`, `include/NixDialect/ToolDialects.h:26-28`, `lib/CMakeLists.txt:17-20`, `include/NixDialect/CMakeLists.txt:86-93`; ring semantics `include/Composite/TrikeShedCore.td:251` and `lib/Composite/CursorLowering.cpp:445-455,1341-1378,1472-1478`; `MustConsumeOnce`'s precedent `include/NixDialect/Son.td:195`, `lib/Dialect/SonDialect.cpp:343` | `mlir-nix/include/NixDialect/DeonticOps.td`, `Deontic.h`, `UringLease.td`, `UringLease.h`, `LinearTraits.h`; `mlir-nix/lib/Dialect/DeonticDialect.cpp`, `UringLeaseDialect.cpp`; `mlir-nix/include/NixDialect/CMakeLists.txt`; `mlir-nix/lib/CMakeLists.txt`; `mlir-nix/include/NixDialect/ToolDialects.h`; `mlir-nix/test/mlir/{deontic,deontic-invalid,uring-lease,uring-lease-invalid}.mlir` | G1, G2, G3 |
+| **G0**, closed 25 December 2026 | The deontic, mvs and uring dialects, the `MustConsumeOnce` trait and the lowering of the linear two | Built in mlir-nix `ce22cc7`; the result is in [evidence/g0-20261225/verification.json](evidence/g0-20261225/verification.json) | `mach` as the pattern, `trikeshed`'s ring as the ground | [02-deontic-ods.md](02-deontic-ods.md) §1 | — |
 | **G1** | Ring 0 Blue track: VIRTIO 1.2 packed virtqueues over a modern (Version 2) MMIO transport; DMA regions as `Series<Byte>`; device interrupt → edge ring → atomic cursor advance; `!uring.lease` window over the descriptor ring | `VIRTIO_F_RING_PACKED` 0 hits; the existing driver is legacy Version 1 split-ring, polled, IRQs 48-79 disabled (`utils/mach/virtio-net.mlir:1-50`, `utils/mach/aarch64/machine.mlir:11-13`) | `utils/mach/virtio-net.mlir`; `utils/mach/aarch64/machine.mlir:50-104`; `utils/mach/riscv64/machine.mlir:70-79`; `utils/mach/Makefile:40,90`; `test/mlir/mach.mlir:49-52`; `include/Composite/TrikeShedCore.td:221-268` | `mlir-nix/utils/mach/virtio-net.mlir` (modern transport + packed ring); `utils/mach/aarch64/machine.mlir` and `utils/mach/riscv64/machine.mlir` (device IRQ); `utils/mach/Makefile`; a new `test/mlir/virtio-packed.mlir` or an extension of `test/mlir/mach.mlir`; optionally TrikeShed `src/commonMain/kotlin/borg/trikeshed/userspace/nio/` or a DMA region type for the hosted mirror | G6 |
 | **G2** | Ring 1: the XACML 3.0 bounded subset reader and verifier for `deontic.policy`; the `deontic-to-trikeshed` lowering of `deontic.gate`; AMQP 1.0 link-credit accounting; the FIR2 static CCEK check and emission | `XACML` 0, `AMQP` 0 in both trees; no FIR2 checker (only the post-Fir2Ir `IrToKir.kt`) | `include/NixDialect/DeonticOps.td` (G0); `src/kirPlugin/kotlin/borg/trikeshed/mlir/IrToKir.kt:1382` (the K2 plugin point); `src/commonMain/kotlin/borg/trikeshed/ccek/CCEK.kt` and `PRELOAD.md:225-275` (CCEK elements); `userspace/FunctionalUringFacade.kt:100` (an example key) | `mlir-nix/lib/Dialect/DeonticDialect.cpp` (`PolicyOp::verify`, `deontic-to-trikeshed`); `TrikeShed/src/kirPlugin/kotlin/borg/trikeshed/mlir/DeonticFirCheck.kt` (new); `mlir-nix/test/mlir/deontic.mlir`, `deontic-invalid.mlir` | G3, G4 |
-| **G3** | Ring 2: `mvs`/`uring` lowerings (`uring-lease-to-trikeshed`, `mvs-borrow-to-trikeshed`), the Pony refcap bridge (`val` window, `iso` lease, `EscalateToPony`), and the KMIP/CMIS object profiles over the existing CAS | `mvs\.borrow` 0, `uring\.lease` 0, `KMIP` 0, `CMIS` 0; no Pony/refcap code | `mlir-nix/lib/Dialect/UringLeaseDialect.cpp` (new, G0); `Trikeshed/cas/TreeCas.kt:47-99`; `TrikeShed/job/ContentId.kt`; `cas/VolumeCasStore.kt:70-119`; `cas/CasManifest.kt`; `collections/RingSeries.kt:27-53`; `cas/CursorTrie.kt:28,273` | `mlir-nix/lib/Dialect/UringLeaseDialect.cpp`; `mlir-nix/test/mlir/{uring-lease,uring-lease-invalid,lane-ring-lease}.mlir`; TrikeShed `cas/` (KMIP/CMIS property records, if implemented); `TrikeShed/src/kirPlugin/.../DeonticFirCheck.kt` | G6 |
+| **G3** | Ring 2: the Pony refcap bridge (`val` window, `iso` lease, `EscalateToPony`), and the KMIP/CMIS object profiles over the existing CAS | `KMIP` 0, `CMIS` 0; no Pony/refcap code | `mlir-nix/lib/Dialect/UringLeaseDialect.cpp` (G0); `Trikeshed/cas/TreeCas.kt:47-99`; `TrikeShed/job/ContentId.kt`; `cas/VolumeCasStore.kt:70-119`; `cas/CasManifest.kt`; `collections/RingSeries.kt:27-53`; `cas/CursorTrie.kt:28,273` | TrikeShed `cas/` (KMIP/CMIS property records, if implemented); `TrikeShed/src/kirPlugin/.../DeonticFirCheck.kt` | G6 |
 | **G4** | Ring 3: the TOSCA 1.3 topology importer and the `shell-to-deontic` lowering; the command table for `shell.run`; FIR2 cap scoping | `TOSCA` 0 in both trees; no importer; no `shell-to-deontic` pass (`lib/Dialect/ShellToNix.cpp` is the only shell lowering) | `mlir-nix/include/NixDialect/Shell.td`; `lib/Dialect/ShellToNix.cpp`; `TrikeShed/src/commonMain/kotlin/borg/trikeshed/host/Shell.kt` (`ShellLine:62`, `ShellRefusalKind:71`, `ShellParse:99`), `ShellIr.kt:12`, `NixStd.kt:14`, `Host.kt`; `include/NixDialect/Kir.td`, `src/kirPlugin/.../IrToKir.kt` | new `mlir-nix/include/NixDialect/Tosca.td` + `lib/Dialect/ToscaDialect.cpp` (or a `tools/mlnix-tosca.cpp`), new `lib/Dialect/ShellToDeontic.cpp`, tests `test/mlir/shell-to-deontic.mlir`; `src/kirPlugin/.../DeonticFirCheck.kt` | G6 |
 | **G5** | Build and proof spine: the witness record and `--emit-witness`, the TreeCas leaf generalization, the Rainbow-Box manifest, the DSS-2.0-shaped signature, sealing into the boot image, the Nix CA derivation output | `Rainbow-Box` 0, `Rainbow-Tree` 0, `OASIS` 0; no witness pass; `TreeCas.leafCid` takes a `LineNode` only | `mlir-nix/docs/SEA-OF-NODES.md`, `include/NixDialect/Son.td:159,195`; `lowered/nixstore/Ed25519.mlir:786,832`; `lib/Store/Hash.cpp`; `include/Nix/Store.h:147`; `TrikeShed/cas/TreeCas.kt:47-99`, `cas/CasManifest.kt`, `cas/ContentId.kt`, `ipns/Ed25519.kt` | `TrikeShed/src/commonMain/kotlin/borg/trikeshed/cas/` (witness/ Rainbow-Box record, `TreeCas` leaf fold); `mlir-nix` witness pass; `utils/mach/Makefile` (seal + boot verify); `utils/mach/aarch64/kernel.ld` | G6 |
 | **G6** | Acceptance and evidence: the QEMU/hosted equivalence run with device interrupts, the FileCheck suites, and an evidence record in the style of `docs/airgap/evidence/*/verification.json` | No packed-ring or deontic tests exist | `utils/mach/Makefile:90` (`check`), `test/mlir/mach.mlir:49-52`, `docs/airgap/README.md` (evidence format) | `mlir-nix/utils/mach/Makefile`, `mlir-nix/test/mlir/*.mlir`, `TrikeShed/docs/oasis/` (this directory) | — |
@@ -81,19 +81,14 @@ The three candidate artifacts of the brief are G0, G1 and G2. Their dependency e
 
 - G1 uses `!uring.lease` (G0) for the ring window.
 - G2 uses `!deontic.gate`, `!deontic.outcome`, `!deontic.cap` (G0).
-- G0 uses nothing that does not exist: it adds two TableGen files, two C++ dialect files, three registration lines and lit tests. It changes no existing op, no existing test and no existing behavior.
+- G0 used nothing that did not exist, and changed no existing op, test or behavior.
 
 So the shortest sum is:
 
-1. **G0 first** — `include/NixDialect/DeonticOps.td` and `include/NixDialect/UringLease.td`
-   (plus `LinearTraits.h` and the two dialect `.cpp` files). This is **the concrete artifact to
-   produce next**: the clean-room MLIR ODS specification of `!deontic.cap<T>`,
-   `!deontic.outcome<Ok, Fail>`, `!mvs.borrow<T>` and `!uring.lease<ring q, T...>`, with
-   `deontic.gate` and `deontic.with_layer`. The full TableGen is in
-   [02-deontic-ods.md](02-deontic-ods.md), ready to be copied into the two files.
+1. **G0 first**: done ([02-deontic-ods.md](02-deontic-ods.md)).
 2. **G1 and G2 in parallel** — Ring 0's packed virtqueue mapping ([03-ring0-virtio.md](03-ring0-virtio.md))
    and Ring 1's XACML gate lowering ([04-ring1-xacml-gate.md](04-ring1-xacml-gate.md)). Neither
-   can be written as type-checked IR before G0, and neither changes the other's files.
+   changes the other's files.
 3. **G3 and G4** — the Ring 2 storage/refcap profiles and the Ring 3 topology/shell, which read
    the same types ([05-ring2-actors-storage.md](05-ring2-actors-storage.md),
    [06-ring3-shell-topology.md](06-ring3-shell-topology.md)).
@@ -101,11 +96,8 @@ So the shortest sum is:
    discharged obligations of G0-G4 and can start its schema while G1/G2 are being written.
 5. **G6** — the acceptance runs; every gap's acceptance is stated in its document.
 
-The count of missing pieces in the first cut is therefore five new files in mlir-nix for G0
-(`DeonticOps.td`, `Deontic.h`, `UringLease.td`, `UringLease.h`, `LinearTraits.h`) plus two
-`.cpp` dialect files, two CMake edits, one ToolDialects edit and four lit test files. G1 and G2
-then land in the files that already exist (`utils/mach/virtio-net.mlir`,
-`lib/Dialect/DeonticDialect.cpp`) rather than in new subsystems.
+G1 and G2 land in files that exist (`utils/mach/virtio-net.mlir`, `lib/Dialect/DeonticDialect.cpp`)
+rather than in new subsystems.
 
 ## 4. What is not a gap (anchors that already work)
 
@@ -126,7 +118,5 @@ These were checked and are not to be rebuilt:
 ## 5. Acceptance of the ledger
 
 The ledger is closed for a gap when its document's acceptance section is run and its result is
-recorded in the style of TrikeShed `docs/airgap/evidence/*/verification.json`. No acceptance run
-has been made yet: this directory is a specification, not a completion claim. The next artifact is
-G0, whose exact files and TableGen content are in
-[02-deontic-ods.md](02-deontic-ods.md).
+recorded in the style of TrikeShed `docs/airgap/evidence/*/verification.json`. G0's was run on 25
+December 2026 and is recorded; no other has been. The next artifacts are G1 and G2.

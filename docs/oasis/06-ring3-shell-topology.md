@@ -140,11 +140,11 @@ The source-level forms the FIR2 plugin checks (specified in 02-deontic-ods.md §
 1. `context(Cap<T>)`: a parameter of type `Cap<T>`; the checker resolves `T`'s companion
    `Key : CoroutineContext.Key<T>` in the enclosing CCEK scope and rejects a key that no
    enclosing scope supplies.
-2. A block that supplies a capability (`deontic.with_layer`): the block's argument is the
-   element; the checker emits `deontic.with_layer %cap : !deontic.cap<T> -> ... { ... }
-   deontic.yield ... }`.
-3. A gate call in that scope: emits `deontic.gate %cap, %value, %credit {policy = @...,
-   on_deny = #deontic.failure_kind<...>} : ... -> !deontic.outcome<..., !deontic.failure>`.
+2. A block that supplies a capability (`deontic.with_layer`): it is given the element, and its
+   argument is the cap; the checker emits `deontic.with_layer %element : T -> ... {
+   ^bb0(%cap: !deontic.cap<T>): ... deontic.yield ... }`.
+3. A gate call in that scope: emits `deontic.gate %cap, %value, %credit by @policy else drop
+   : ... -> !deontic.outcome<..., !deontic.failure>`.
 4. The plugin runs in the existing K2 plugin, after Fir2Ir, beside `IrToKirRegistrar`
    (`src/kirPlugin/kotlin/borg/trikeshed/mlir/IrToKir.kt` line 1382); the new check file is
    `src/kirPlugin/kotlin/borg/trikeshed/mlir/DeonticFirCheck.kt` (a FIR checker, because the

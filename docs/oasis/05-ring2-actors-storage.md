@@ -45,7 +45,7 @@ harness stores objects in its existing CAS.
 
 What is **absent**: no file in either repository names Pony or a reference capability (`iso`,
 `trn`, `val`, `ref`, `box`, `tag` as a capability system), Perceus, MVS, KMIP or CMIS. The
-`mvs` and `uring` dialects are specified in 02-deontic-ods.md; the object profiles below are the
+`mvs` and `uring` dialects are built (02-deontic-ods.md); the object profiles below are the
 specification.
 
 ## 3. The bounded windows: 1-4 KiB
@@ -57,7 +57,8 @@ specification.
   at `(head + i) & (q - 1)`;
 - `uring.acquire` claims the rows the lane currently holds, `uring.window` returns one
   `!trikeshed.series<T_i>` per column, and `uring.release` advances the head by the window's
-  count in O(1) (`CursorLowering.cpp` lines 1472-1478: `head += count; count = 0`);
+  count in O(1) (the ring branch of `DrainLowering` in `CursorLowering.cpp`: `head += count; count = 0`); in between, the
+  ring is only read;
 - the window's byte size is `count * sizeof(T)`. A ring room `q` of 512 rows of `i16` is
   1 KiB; 2048 rows of `i16` is 4 KiB; `q` is a power of two because `RingSeries` and the
   `trikeshed` lane require it (`RingSeries.kt` lines 32-35; `TrikeShedDialect.cpp` lines 45-48).
@@ -145,9 +146,6 @@ is in either repository.
 
 | Missing piece | Exact place | What closes it |
 |---|---|---|
-| `mvs` dialect and `!mvs.borrow<T>` | `mlir-nix/include/NixDialect/UringLease.td` (`Mvs_BorrowType`, `Mvs_BorrowOp`, `Mvs_ReadOp`, `Mvs_WriteOp`, `Mvs_EndOp`), `lib/Dialect/UringLeaseDialect.cpp` | G0, 02-deontic-ods.md §5 |
-| `uring` dialect and `!uring.lease<ring q, T...>` | `mlir-nix/include/NixDialect/UringLease.td` (`Uring_LeaseType`, `Uring_AcquireOp`, `Uring_WindowOp`, `Uring_ReleaseOp`), `lib/Dialect/UringLeaseDialect.cpp` | G0, 02-deontic-ods.md §5 |
-| `MustConsumeOnce` trait and verifier | `mlir-nix/include/NixDialect/LinearTraits.h` (`mlir::linear::MustConsumeOnce`, `verifyMustConsumeOnce`) | G0, 02-deontic-ods.md §5.2 |
 | FIR2 check for borrows/leases | `TrikeShed/src/kirPlugin/kotlin/borg/trikeshed/mlir/` (new `DeonticFirCheck.kt`, invoked after Fir2Ir by `IrToKirRegistrar`, line 1382) | G0/G2, 02-deontic-ods.md §6 |
 | KMIP object profile | this document §5.1; if it becomes code, a property record and a lifecycle transition over `cas/VolumeCasStore.kt` and `cas/CasManifest.kt` | No code today; no OASIS wire protocol is required |
 | CMIS object profile | this document §5.2; properties as a `Cursor` row over the existing `cas` package | No code today |

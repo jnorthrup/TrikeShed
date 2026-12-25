@@ -1,0 +1,62 @@
+{
+  "result": "PASS",
+  "scope": "G0: the uring and mvs dialects verified, lowered and executed hosted; deontic parsed, printed and verified. No gate is lowered, no policy is read, and nothing was booted.",
+  "testedSourceCommit": "ce22cc79dc39405eb3f148cdd08386595d8feb9d",
+  "repository": "mlir-nix",
+  "llvm": "23.1.6",
+  "host": "macOS arm64",
+  "mlirTests": {
+    "passed": 100,
+    "failed": 0,
+    "runLinesSkipped": 4,
+    "skippedFor": [
+      "lean-checkers",
+      "sumo",
+      "vampire"
+    ]
+  },
+  "langTests": {
+    "passed": 488,
+    "of": 488
+  },
+  "executed": [
+    140,
+    3,
+    0,
+    3,
+    1260,
+    4,
+    0,
+    7,
+    170,
+    2,
+    9,
+    0,
+    0,
+    110,
+    100,
+    33,
+    9,
+    8
+  ],
+  "refusals": {
+    "uring-lease-invalid.mlir": 19,
+    "deontic-invalid.mlir": 11
+  },
+  "mutants": {
+    "caught": 26,
+    "of": 26
+  },
+  "sha256": {
+    "include/NixDialect/DeonticOps.td": "fffea48655e43d615256f58c0a14dec1d1070b7d2a0ef0cfcec8cb31242f332b",
+    "include/NixDialect/UringLease.td": "12c4438c11c6e5c70e7815690cf04deaeb6108ce3f3da642cfc0f5d80a0bee78",
+    "include/NixDialect/LinearTraits.h": "2cc9f05346883ee525976bdf3b96947f15679c4309263d68c305f4e71e41000a",
+    "lib/Dialect/DeonticDialect.cpp": "1e5fceae2b9a04c82ba11a0fb61539b1f2ca744829e702954d29f6b5ce0b5cd2",
+    "lib/Dialect/UringLeaseDialect.cpp": "7334871137ffa642cdf08ed772e4adf4e5af7bad21af1d0733132a11798d84a7",
+    "lib/Dialect/MvsDialect.cpp": "f2ccbaf2275ba8d9cfc974667c4bc08eda2e3a5c836ed1aea75761a8915cfacf",
+    "test/mlir/uring-lease.mlir": "571c5f22c57f45edcd583c81e1cf27790f07fc7ef62ef447e9873ef9105b55e6",
+    "test/mlir/uring-lease-invalid.mlir": "0128eaff7507996d824833262f996707628fd0ec1cfa56db0ef7e04e1f73f625",
+    "test/mlir/deontic.mlir": "a193083dd7f8989c62ca3ef2d773d7ec596b238dcf9c1fbdfced7f4e1bb2593b",
+    "test/mlir/deontic-invalid.mlir": "3ff7198369f82df8cc9b094a45500689e94cfe2b348805472f920e3816795b1b"
+  }
+}

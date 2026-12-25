@@ -242,7 +242,7 @@ The existing `@acquire16`/`@release16` are the exact instruction shape (`virtio-
 
 ## 6. Acceptance (not yet run; this is the test plan)
 
-1. `mlnix-opt --uring-lease-to-trikeshed` on a module with `uring.acquire`/`uring.window`/`uring.release` over a
+1. `mlnix-opt --linear-to-trikeshed` on a module with `uring.acquire`/`uring.window`/`uring.release` over a
    `!trikeshed.lane<ring (16*q), i8>` verifies and lowers; `--trikeshed-lower-cursors` lowers the
    ring to count/head/rows.
 2. `make -C utils/mach check ARCH=aarch64` passes with the packed driver: booted output equals

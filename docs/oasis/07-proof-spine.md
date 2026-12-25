@@ -74,12 +74,12 @@ The witness kinds of the first cut:
 
 | Witness | Produced by | Law | Standard |
 |---|---|---|---|
-| `cap-in-scope` | `deontic.gate` verifier | the cap's element type is a function argument of the module entry or a block argument of an enclosing `deontic.with_layer` | XACML 3.0 §3.1 (PEP), §7.2 |
+| `cap-in-scope` | `deontic.gate` verifier | the cap is an argument of the gate's function or of an enclosing `deontic.with_layer`'s region | XACML 3.0 §3.1 (PEP), §7.2 |
 | `policy-bounded` | `deontic.policy` verifier | the PolicySet parses and every element is in the closed subset | XACML 3.0 §3.3, §5.1, §5.14, §5.21 |
-| `credit-first` | `deontic-to-trikeshed` lowering | `credit == 0` yields `channel_full` without reading the policy | AMQP 1.0 Part 2 §2.6.7 |
+| `credit-first` | `deontic-to-trikeshed` lowering | `credit <= 0` yields `channel_full` without reading the policy | AMQP 1.0 Part 2 §2.6.7 |
 | `outcome-total` | `deontic-to-trikeshed` lowering | every `deontic.outcomeFold` has both regions and each yields the op's result types | none (IR law) |
-| `lease-linear` | `MustConsumeOnce` verifier | every lease/borrow has exactly one `uring.release` / `mvs.end`, after every view | none (IR law) |
-| `ring-room` | `uring.acquire` verifier and `trikeshed.lane` verifier | the ring's qlimit is a power of two and equals the lease's qlimit | none (IR law; RingSeries) |
+| `lease-linear` | `MustConsumeOnce` verifier | every lease/borrow has exactly one `uring.release` / `mvs.end`, after every read of it and of what a view gave; a leased ring is only read | none (IR law) |
+| `ring-room` | `uring.acquire` verifier and `trikeshed.lane` verifier | the ring's room is a power of two, and the lease's | none (IR law; RingSeries) |
 | `packed-order` | `virtio` ring helpers (G1) | the descriptor's flags are stored release before notify, and read acquire before the buffer | VIRTIO 1.2 §2.8.1, §2.8.21.1.1, §2.8.22 |
 
 ## 4. The sea of nodes: where the witnesses are minted

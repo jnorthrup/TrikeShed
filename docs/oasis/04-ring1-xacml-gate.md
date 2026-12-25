@@ -15,8 +15,8 @@ Part 2: Transport, §2.6.7 Flow Control (`[AMQP-1.0]`).
   (`DOCTRINE`, line 34; Hohfeld statuses O, F, P, W, I, C, L and breach axioms), and
   `docs/cgifclif/tiers/deontic-root.clif` (ISO/IEC 15414 tokens `burden`, `permit`, `embargo`
   and their correlatives, lines 4-9). None of these names a CCEK key, a cap or a ring.
-- No `deontic` dialect in mlir-nix: `grep -rEn "Deontic|deontic\.gate|deontic\.cap|
-  deontic\.outcome"` over `include lib test utils docs` returns 0 lines (see 08-gap-ledger.md).
+- The `deontic` dialect (G0) is in mlir-nix since `ce22cc7`: it parses, prints and verifies
+  ([02-deontic-ods.md](02-deontic-ods.md)). It does not read a policy, and nothing lowers a gate.
 - What exists to hook into: `mach`'s full-port behaviour (`Mach.td` "a send to a full port
   first FIRES it ... Nothing is refused and nothing waits") is the opposite of backpressure: a
   full ring in the Ring 1 gate produces the `ChannelFull` outcome instead of firing. The
@@ -46,8 +46,8 @@ run-time PDP call. The subset is closed; anything outside it is a compile-time e
 
 | XACML 3.0 element (clause) | Accepted | Lowering |
 |---|---|---|
-| `PolicySet` (5.1) | Yes; `PolicyCombiningAlgId` one of `deny-overrides`, `permit-overrides`, `first-applicable`, `only-one-applicable` (the `urn:oasis:names:tc:xacml:3.0:policy-combining-algorithm:` identifiers) | Combined decision table |
-| `Policy` (5.14) | Yes; `RuleCombiningAlgId` one of `deny-overrides`, `permit-overrides`, `first-applicable` (the `urn:oasis:names:tc:xacml:3.0:rule-combining-algorithm:` identifiers) | Combined decision table |
+| `PolicySet` (5.1) | Yes; `PolicyCombiningAlgId` one of `deny-overrides`, `permit-overrides` (`urn:oasis:names:tc:xacml:3.0:policy-combining-algorithm:`), `first-applicable`, `only-one-applicable` (the same under `1.0`: the standard gives them no other) | Combined decision table |
+| `Policy` (5.14) | Yes; `RuleCombiningAlgId` one of `deny-overrides`, `permit-overrides` (`urn:oasis:names:tc:xacml:3.0:rule-combining-algorithm:`), `first-applicable` (under `1.0`) | Combined decision table |
 | `Rule` (5.21) | Yes: `Effect` = `Permit` or `Deny`, `Target`, optional `Condition` | A bounded predicate over the gate's SSA operands |
 | `Target` (5.6), `AnyOf` (5.7), `AllOf` (5.8), `Match` (5.9) | Yes | `arith.cmpi` / `arith.andi` / `arith.ori` over attribute values |
 | `Condition` (5.26), `Apply` (5.27), `Function` (5.28) | Yes, for the closed function list below | `arith` comparisons and boolean ops |
@@ -66,10 +66,15 @@ Closed function list (XACML 3.0 Appendix A identifiers, all with the
 - order: `integer-greater-than`, `integer-greater-than-or-equal`, `integer-less-than`,
   `integer-less-than-or-equal`;
 - logical: `and`, `or`, `not`, `n-of`;
-- bag: `string-is-in`, `integer-is-in`, `boolean-is-in`, `type-is-in`, `string-one-and-only`,
+- bag: `string-is-in`, `integer-is-in`, `boolean-is-in`, `string-one-and-only`,
   `integer-one-and-only`, `boolean-one-and-only`, `string-bag-size`, `integer-bag-size`,
   `boolean-bag-size`;
-- string: `string-concatenate`, `string-begins-with`, `string-ends-with`, `string-contains`.
+- string: `string-concatenate` (`2.0`); `string-starts-with`, `string-ends-with`, `string-contains`
+  (`3.0`).
+
+Each was looked up in the standard's text. `type-is-in`, which stood here, is only its pattern for the
+functions of each type (`urn:oasis:names:tc:xacml:x.x:function:type-is-in`), and `string-begins-with`
+is no function of XACML.
 
 The only attribute categories read are the standard four:
 `urn:oasis:names:tc:xacml:1.0:subject-category:access-subject`,
@@ -82,7 +87,7 @@ The only attribute categories read are the standard four:
 
 The decision order is fixed by the brief's Ring 1 law and by AMQP 1.0 §2.6.7:
 
-1. `credit == 0` → `Fail(channel_full)` and the policy is **not** read. AMQP 1.0 §2.6.7:
+1. `credit <= 0` → `Fail(channel_full)` and the policy is **not** read. AMQP 1.0 §2.6.7:
    "If the link-credit is less than or equal to zero, i.e., the delivery-count is the same as or
    greater than the delivery-limit, a sender MUST NOT send more messages."
 2. `credit > 0` and XACML decision `Permit` → `Ok(value)`.
@@ -100,7 +105,7 @@ AMQP 1.0's four flow-control variables and their harness counterpart:
 | `available` | controlled by the sender: how much link-credit it could use; the receiver keeps a floor of zero | `trikeshed.size` of the producer's ring (rows waiting); the receiver's refill is its own turn's decision |
 | `drain` | the receiver asks the sender to consume all remaining credit at the end of available messages | the outermost subnet's flush at the end of a turn (`SYNAPSE-KERNEL.md` §4): leftover credit is not carried across the turn as a promise |
 
-The `ChannelFull` outcome is the harness's name for `credit == 0`: it is an ordinary SSA result
+The `ChannelFull` outcome is the harness's name for `credit <= 0`: it is an ordinary SSA result
 of `deontic.gate`, not an exception, not `errno`, not a blocking `send`. The sender's frame is
 not consumed, and the ring is untouched.
 
@@ -169,8 +174,7 @@ module {
                           %frame: !trikeshed.series<i8>,
                           %credit: index)
       -> !deontic.outcome<!trikeshed.series<i8>, !deontic.failure> {
-    %gate = deontic.gate %cap, %frame, %credit
-        {policy = @ring1_net, on_deny = #deontic.failure_kind<drop>}
+    %gate = deontic.gate %cap, %frame, %credit by @ring1_net else drop
         : !deontic.cap<!kir.type<"borg.trikeshed.userspace.FunctionalUringFacade">>,
           !trikeshed.series<i8> -> !deontic.outcome<!trikeshed.series<i8>, !deontic.failure>
     return %gate : !deontic.outcome<!trikeshed.series<i8>, !deontic.failure>
@@ -182,7 +186,7 @@ module {
 
 `deontic-to-trikeshed` does three things:
 
-1. **Credit first.** `credit == 0` yields the `channel_full` failure with no policy read.
+1. **Credit first.** `credit <= 0` yields the `channel_full` failure with no policy read.
 2. **Policy as a bounded boolean DAG.** The PolicySet's target and rules become a tree of
    comparisons and boolean ops over SSA operands. For the policy above, with the subject subnet
    and action known at build time, the condition is
@@ -199,7 +203,7 @@ func.func @ring1_send(%frame: !trikeshed.series<i8>, %credit: index)
   %zero = arith.constant 0 : index
   %one = arith.constant 1 : index
   %empty = trikeshed.series 0 { ^bb0(%i: index): ... } : !trikeshed.series<i8>
-  %full = arith.cmpi eq, %credit, %zero : index
+  %full = arith.cmpi sle, %credit, %zero : index
   %result = scf.if %full -> (!trikeshed.series<i8>) {
     // channel_full: the policy is not read and the frame is not consumed
     scf.yield %empty : !trikeshed.series<i8>
@@ -260,7 +264,6 @@ the first cut does not implement.
 
 | Missing piece | Exact place | What closes it |
 |---|---|---|
-| `deontic` dialect types/ops (`!deontic.cap`, `!deontic.outcome`, `deontic.gate`, `deontic.policy`, `deontic.outcomeFold`, `deontic.failure_kind`, `deontic.with_layer`) | `mlir-nix/include/NixDialect/DeonticOps.td` (new), `lib/Dialect/DeonticDialect.cpp` (new), registered in `include/NixDialect/ToolDialects.h` and `lib/CMakeLists.txt` | G0, 02-deontic-ods.md |
 | XACML 3.0 bounded reader and verifier for `deontic.policy` | `mlir-nix/lib/Dialect/DeonticDialect.cpp` (`PolicyOp::verify`) — a bounded XML reader over TrikeShed's Confix (the repo's scanner: `parse/confix/Confix.kt`, `Syntax.JSON/CBOR/YAML`, no XML syntax today) or a small hand-written reader; no external XACML library | The PolicySet XML parses into the subset of §3; every out-of-subset element is a diagnostic |
 | `deontic-to-trikeshed` lowering | `mlir-nix/lib/Dialect/DeonticDialect.cpp` (the pass), with `test/mlir/deontic.mlir` | The §5.3 lowering, plus `deontic-invalid.mlir` for each refusal |
 | FIR2 static CCEK resolution (`context(Cap<T>)`, `deontic.with_layer`) | `TrikeShed/src/kirPlugin/kotlin/borg/trikeshed/mlir/` (new `DeonticFirCheck.kt` beside `IrToKir.kt`; the plugin already runs after Fir2Ir, `IrToKirRegistrar` at line 1382) | The checker emits the `deontic` ops around the block and types the parameter `!deontic.cap<T>`; no cap is constructed at run time |
@@ -268,5 +271,5 @@ the first cut does not implement.
 
 Acceptance (not yet run): `mlnix-opt test/mlir/deontic.mlir --deontic-to-trikeshed` shows the
 credit-first `scf.if`, the policy condition, and the multi-result ok/fail; a gate with
-`credit = 0` returns `channel_full`; a gate with a policy outside the subset fails
+`credit <= 0` returns `channel_full`; a gate with a policy outside the subset fails
 verification; a `deontic.with_layer` that returns its cap fails verification.

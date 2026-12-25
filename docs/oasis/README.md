@@ -3,8 +3,8 @@
 25 December 2026 · @JimN's brief
 Read-only look at TrikeShed `6008d56ca9f8` (master) and mlir-nix `f58ba1c50800` (master).
 
-This directory is the omnibus of the harness's technical specifications. It is a specification
-only: no file under `src/`, `include/` or `lib/` of either repository is changed by it. Every path
+This directory is the omnibus of the harness's technical specifications. Of its gaps G0 is built, in
+mlir-nix `ce22cc7`; the rest is a specification. Every path
 and symbol named here was read from the trees at those commits; every claim of absence was a
 search of both trees, and the searches and their counts are in
 [08-gap-ledger.md](08-gap-ledger.md).
@@ -52,7 +52,7 @@ The five clean-room primitives of the brief, as native MLIR dialect types and op
 |---|---|---|---|
 | Capability attestation | `!deontic.cap<T>` | A CCEK element resolved statically as a lexical authority; the XACML PEP | [02-deontic-ods.md](02-deontic-ods.md) |
 | Algebraic failure and credit | `!deontic.outcome<Ok, Fail>`, `deontic.gate` | `Ok` or one of the closed refusals `drop`, `escalate_to_pony`, `channel_full`; AMQP credit checked before policy | [02-deontic-ods.md](02-deontic-ods.md), [04-ring1-xacml-gate.md](04-ring1-xacml-gate.md) |
-| Lexical handler injection | `deontic.with_layer` | A CCEK element as the region's argument, inlined by the sea of nodes | [02-deontic-ods.md](02-deontic-ods.md) |
+| Lexical handler injection | `deontic.with_layer` | A scope given a CCEK element, whose region holds the cap of it | [02-deontic-ods.md](02-deontic-ods.md) |
 | Mutable value semantics | `!mvs.borrow<T>` | A non-escaping borrow, verified by `MustConsumeOnce` | [02-deontic-ods.md](02-deontic-ods.md) |
 | Linear ring window | `!uring.lease<ring q, T...>` | A linear lease on a ring's rows; release advances head in O(1) | [02-deontic-ods.md](02-deontic-ods.md), [03-ring0-virtio.md](03-ring0-virtio.md) |
 
@@ -79,7 +79,7 @@ The five clean-room primitives of the brief, as native MLIR dialect types and op
 The three candidate artifacts of the brief, ranked by the shortest sum of missing pieces rather
 than by size:
 
-1. **G0 — the MLIR ODS specification** (`DeonticOps.td`, `UringLease.td`, and the linear trait):
+1. **G0 — the MLIR ODS specification**, built in mlir-nix `ce22cc7` (`DeonticOps.td`, `UringLease.td`, and the linear trait):
    the types `!deontic.cap<T>`, `!deontic.outcome<Ok, Fail>`, `!mvs.borrow<T>` and
    `!uring.lease<ring q, T...>`, the ops `deontic.gate`, `deontic.with_layer`, `deontic.outcomeFold`,
    `uring.acquire`, `uring.window`, `uring.release`, `mvs.borrow`, `mvs.read`, `mvs.write`, `mvs.end`,
@@ -93,19 +93,18 @@ than by size:
    the policy reader, the bounded XACML 3.0 subset, the PDP evaluated where the IR is built, and
    `ChannelFull` as an SSA outcome instead of a wait or an errno.
 
-**The shortest sum is G0 first, then G1 and G2 in parallel.** G0 is the only one of the three with
-no dependency, and it is what turns the other two from prose into type-checked IR: G1 needs
-`!uring.lease`, G2 needs `!deontic.gate` and `!deontic.outcome`, and no file in either repository
-defines any of them (zero hits for each name in both trees; recorded in
-[08-gap-ledger.md](08-gap-ledger.md)). The whole ledger, including the Ring 2, Ring 3 and proof
-spine gaps that bound the horizon, is G0 to G6 there.
+**The shortest sum was G0 first, then G1 and G2 in parallel.** G0 had no dependency, and it is what
+turns the other two from prose into type-checked IR: G1 needs `!uring.lease`, G2 needs
+`deontic.gate` and `!deontic.outcome`. With it built, G1 and G2 are next, and neither waits for the
+other. The whole ledger, including the Ring 2, Ring 3 and proof spine gaps that bound the horizon, is
+G0 to G6 in [08-gap-ledger.md](08-gap-ledger.md).
 
 ## Document map
 
 | File | What it specifies |
 |---|---|
 | [01-standards-boundary.md](01-standards-boundary.md) | The exact OASIS citations, their status and clauses, the non-OASIS prior art, and the clean-room naming rule |
-| [02-deontic-ods.md](02-deontic-ods.md) | The ODS specification: `DeonticOps.td`, `UringLease.td`, the `MustConsumeOnce` trait, lowerings, FIR2 partner, test plan |
+| [02-deontic-ods.md](02-deontic-ods.md) | The dialects as built: `DeonticOps.td`, `UringLease.td`, the `MustConsumeOnce` trait, the lowering, what building them corrected; and the FIR2 partner |
 | [03-ring0-virtio.md](03-ring0-virtio.md) | VIRTIO 1.2 packed virtqueue ↔ `PRELOAD.md` / `!trikeshed.lane` mapping for the Ring 0 Blue track, and the delta from the existing driver |
 | [04-ring1-xacml-gate.md](04-ring1-xacml-gate.md) | XACML 3.0 bounded subset → `deontic.gate`; AMQP 1.0 link-credit and `ChannelFull`; a worked lowering |
 | [05-ring2-actors-storage.md](05-ring2-actors-storage.md) | Ring 2: Pony refcap bridge, Perceus/MVS, KMIP key lifecycle, CMIS content objects, and the existing lane/ring/cas anchors |
@@ -115,9 +114,11 @@ spine gaps that bound the horizon, is G0 to G6 there.
 
 ## Honest limits
 
-- None of the deontic, mvs or uring dialects, the XACML/KMIP/CMIS/TOSCA/DSS mappings, the packed
-  virtqueue, or the Rainbow-Box / Rainbow-Tree CAS exists in either repository. They are specified
-  here as gaps, each with a landing path.
+- The `uring` and `mvs` dialects run. `deontic` parses, prints and verifies, and nothing lowers it: a
+  policy's XACML is not read yet, so no gate decides anything.
+- None of the XACML/KMIP/CMIS/TOSCA/DSS mappings, the packed virtqueue, or the Rainbow-Box /
+  Rainbow-Tree CAS exists in either repository. They are specified here as gaps, each with a landing
+  path.
 - The base this builds on does exist: the `mach` dialect lowers whole into `trikeshed`, its
   ring is a `!trikeshed.lane<ring q, ...>`, and `utils/mach` boots a kernel with a virtio-net
   device on QEMU's virt machine for aarch64 and riscv64. That is what the specifications extend,
