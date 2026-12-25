@@ -67,24 +67,27 @@ class StatedClause(val name: String, val denied: Boolean, val text: String, val 
  * thing, of a thing of its own day, or of one in a clause that is itself told; of `any motion` nothing is told.
  */
 /**
- * The one name each noun of [doc] goes by. A named entity keeps its own spelling, the party King is not the king, and keeps it where
- * the parser misses that it is one: AllStates in one sentence and allstates in the next would be two parties to the law. A word
- * the text also uses as a common noun is one however it is capitalized: the Defendants are the defendants.
+ * The one name each noun of [docs], the papers of a record, goes by. A named entity keeps its own spelling, the party King is not the king, and keeps it where
+ * the parser misses that it is one: AllStates in one sentence and allstates in the next paper would be two parties to the law. A word
+ * the record also uses as a common noun is one however it is capitalized: the Defendants are the defendants. A capital within a word
+ * makes a name of it, whatever the parser takes it for.
  */
-class NounNames(doc: NlpDocument) {
+class NounNames(docs: Series<NlpDocument>) {
+    constructor(doc: NlpDocument) : this(s_[doc])
+
     private val common = HashSet<String>()
     private val spelled = HashMap<String, String>()
 
     init {
-        for (sentence in doc.sentences.view) for (t in sentence.tokens.view)
+        for (doc in docs.view) for (sentence in doc.sentences.view) for (t in sentence.tokens.view)
             if (t.tag in _s["NN", "NNS"] && t.word[0].isLowerCase()) common += t.lemma.lowercase()
             else if (t.ner in StatedClauses.entities && t.tag.startsWith("NNP") && t.word.lowercase() !in spelled) spelled[t.word.lowercase()] = t.word
     }
 
     fun of(t: NlpToken): String = t.lemma.lowercase().let { lemma -> when {
         t.ner != "PERSON" && lemma in common -> lemma
-        t.ner in StatedClauses.entities -> t.word
-        t.tag.startsWith("NNP") -> spelled[t.word.lowercase()] ?: lemma
+        t.ner in StatedClauses.entities || t.word.drop(1).any { it.isUpperCase() } -> t.word
+        t.word[0].isUpperCase() -> spelled[t.word.lowercase()] ?: lemma
         else -> lemma
     } }
 }
@@ -96,7 +99,8 @@ object StatedClauses {
      * is ever put together from the halves of two parses. A noun goes by the first parser's lemma in all of them: one party under
      * two names would be two parties to the law.
      */
-    fun read(readings: Series<Join<String, NlpDocument>>, source: String, cause: String, terms: LogicTerms, at: ClauseSource = ClauseSource(source)): Series<StatedClause> {
+    fun read(readings: Series<Join<String, NlpDocument>>, source: String, cause: String, terms: LogicTerms, at: ClauseSource = ClauseSource(source),
+             names: NounNames = NounNames(readings[0].b)): Series<StatedClause> {
         val out = LinkedHashMap<String, StatedClause>()
         for ((i, reading) in readings.view.withIndex()) {
             val reader = reading.a
@@ -104,8 +108,8 @@ object StatedClauses {
                 val base = readings[0].b.sentences.let { if (n < it.size) it[n] else null }?.tokens?.takeIf { it.size == s.tokens.size } ?: return@mapIndexed s
                 s.copy(tokens = s.tokens.view.mapIndexed { k, t -> base[k].let { if (it.begin == t.begin && it.tag.startsWith("NN") && t.tag.startsWith("NN")) t.copy(lemma = it.lemma) else t } }.toList().toSeries())
             }.toList().toSeries()) }
-            val stated = read(doc, source, cause, terms, at)
-            val apart = if (i == 0) stated else read(doc, "$source/$reader", cause, terms, at)
+            val stated = read(doc, source, cause, terms, at, names)
+            val apart = if (i == 0) stated else read(doc, "$source/$reader", cause, terms, at, names)
             for (k in 0 until stated.size) {
                 val met = out[stated[k].name]
                 val alike = met != null && met.denied == stated[k].denied && met.atoms.view.toSet() == stated[k].atoms.view.toSet()
@@ -151,9 +155,8 @@ object StatedClauses {
     val closed = _s["punct", "det", "aux", "aux:pass", "cc", "cc:preconj", "mark", "advmod", "neg", "ref", "discourse", "expl", "root", "cop", "case"]
 
     /** The clauses [doc] states of [cause], named under [source]; [doc] is the text that stands [at] a place of its document. */
-    fun read(doc: NlpDocument, source: String, cause: String, terms: LogicTerms, at: ClauseSource = ClauseSource(source)): Series<StatedClause> {
+    fun read(doc: NlpDocument, source: String, cause: String, terms: LogicTerms, at: ClauseSource = ClauseSource(source), names: NounNames = NounNames(doc)): Series<StatedClause> {
         val out = SeriesBuffer<StatedClause>()
-        val names = NounNames(doc)
         for (sentence in doc.sentences.view) for (clause in clauses(doc, sentence, source, cause, terms, at, names).view) out += clause
         return out.drain()
     }

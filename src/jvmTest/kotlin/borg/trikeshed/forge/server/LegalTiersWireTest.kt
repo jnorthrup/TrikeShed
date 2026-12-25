@@ -189,14 +189,14 @@ class LegalTiersWireTest {
     /** AllStates, as the Court of Appeals told it: ordered to reply by July 2, it filed on July 6, "one day after the deadline". */
     @Test fun anOrderedDayTakesThePlaceOfTheRules() {
         val ordered = findings(RecordSentences.ORDERED_BY_A_DAY_STANZA)
-        assertEquals(_s["\"response\" plaintiff cause 2015-06-26", "\"reply\" allstate cause 2015-07-02"].map { it.replace("\"", "") }.toSet(), held(ordered, "ordered"))
+        assertEquals(_s["\"response\" plaintiff cause 2015-06-26", "\"reply\" AllStates cause 2015-07-02"].map { it.replace("\"", "") }.toSet(), held(ordered, "ordered"))
         val replied = findings(RecordSentences.ORDERED_BY_A_DAY_STANZA, RecordSentences.REPLY_FILED)
-        assertEquals(_s["reply allstate cause 2015-07-06"], held(replied, "late"))
+        assertEquals(_s["reply AllStates cause 2015-07-06"], held(replied, "late"))
         assertEquals(emptySet(), held(findings(RecordSentences.REPLY_FILED), "late"), "without the order nothing says it was late")
         val both = RecordSentences.ORDERED_BY_A_DAY_STANZA.let { (words, edges) -> words.replace("response/response/NN", "reply/reply/NN") to edges }
         assertEquals(emptySet(), held(findings(both, RecordSentences.REPLY_FILED), "late"), "where two were ordered to reply, whose it was is not told")
         val intime = RecordSentences.REPLY_FILED.let { (words, edges) -> words.replace("6/6/CD", "1/1/CD") to edges }
-        assertEquals(_s["reply allstate cause 2015-07-01"], held(findings(RecordSentences.ORDERED_BY_A_DAY_STANZA, intime), "inTime"))
+        assertEquals(_s["reply AllStates cause 2015-07-01"], held(findings(RecordSentences.ORDERED_BY_A_DAY_STANZA, intime), "inTime"))
         assertEquals(_s["answer Defendants cause 2012-03-14"], held(findings(RecordSentences.GRANTED_UNTIL_STANZA), "ordered"))
         assertEquals(_s["transcript party cause 2010-11-12"], held(findings(RecordSentences.TIME_EXTENDED), "ordered"))
     }
@@ -341,6 +341,17 @@ class LegalTiersWireTest {
             assertEquals(order.text, (caption + order.text).substring((granted["begin"] as Number).toInt(), (granted["end"] as Number).toInt()))
             assertEquals(2, rows((result["source"] as Map<*, *>)["sources"]).size)
             assertTrue("distinct" in f.ask(_l[first, first], late, status = 409)["error"].toString())
+        } finally { f.close() }
+    }
+
+    /** The order's parse has allstates, the reply's allstate, a plural. One company was ordered, and it was late. */
+    @Test fun aPartyIsOneInAllThePapersOfItsCause(): Unit = runBlocking {
+        val order = parsed(RecordSentences.ORDERED_BY_A_DAY_STANZA.let { (words, edges) -> words.replace("AllStates/AllState/NNP", "Allstates/Allstate/NNP") to edges })
+        val reply = parsed(RecordSentences.REPLY_NAMED.let { (words, edges) -> words.replace("AllStates/allstate/NNS", "Allstates/Allstates/NNP/ORGANIZATION") to edges }); papers += _l[order, reply]
+        val f = fixture("names", coroutineContext[Job])
+        try {
+            val both = _l[f.inspected("order.txt", order), f.inspected("reply.txt", reply)]
+            assertEquals(_l["reply", "Allstates", "2015-07-06"], rows(f.ask(both, "(exists (a x d) (late a x doe-v-roe d))")["answers"]).single()["bindings"])
         } finally { f.close() }
     }
 

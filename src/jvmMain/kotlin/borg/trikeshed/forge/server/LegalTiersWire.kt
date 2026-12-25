@@ -97,12 +97,13 @@ class LegalTiersWire(
         val tiers = read(corpus)
         val clauses = SeriesBuffer<StatedClause>()
         val readers = LinkedHashSet<Map<String, Any?>>()
+        val names = NounNames(snapshots.view.map { it.parsed }.toList().toSeries())
         for (snapshot in snapshots.view) {
             val again = if (second != null) second.invoke(snapshot.parsed) else if (StanzaRuntime.installed()) stanza.value.read(snapshot.parsed) else null
             val readings = listOfNotNull(FIRST j snapshot.parsed, again?.let { SECOND j it }).toSeries()
             for ((reader, parsed) in readings.view) readers.add(_m["reader" j reader, "processor" j parsed.metadata?.processor, "runtime" j parsed.metadata?.runtime])
             val at = ClauseSource(snapshot.source.extractedTextCid.value, EnglishObservationGraph.integer(EnglishObservationGraph.map(snapshot.inventory["range"])["begin"]))
-            for (clause in StatedClauses.read(readings, snapshot.graph, cause, tiers.chase.terms, at).view) clauses += clause
+            for (clause in StatedClauses.read(readings, snapshot.graph, cause, tiers.chase.terms, at, names).view) clauses += clause
         }
         val found = LegalFindings(tiers, clauses.drain(), cause)
         // A question is answered from the clauses its proofs rest on; what else the record comes to is not worked out for it.

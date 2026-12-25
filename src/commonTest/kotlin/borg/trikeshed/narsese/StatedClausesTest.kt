@@ -156,6 +156,10 @@ class StatedClausesTest {
         val missed = RecordSentences.ANSWERED.let { (words, edges) -> words.replace("Dayco/Dayco/NNP/ORGANIZATION", "Dayco/dayco/NNP") to edges }
         assertEquals(_s["<Dayco>)"], subjects(RecordSentences.ANSWERED, missed))
         assertEquals(_s["<dayco>)"], subjects(missed), "where nothing says it is a name")
+        assertEquals(_s["<AllStates>)"], subjects(RecordSentences.REPLY_NAMED), "a capital within it makes it a name")
+        val record = NounNames(s_[parsed(missed), parsed(RecordSentences.ANSWERED)])
+        val told = StatedClauses.read(parsed(missed), "r", "cause", terms, names = record).view.toList().flatMap { texts(it.atoms) }
+        assertTrue("(<nsubj> <r#0.2> <Dayco>)" in told, "another paper of the record says it")
         assertEquals(_s["<defendant>)"], subjects(RecordSentences.TRIED, RecordSentences.NOT_ANSWERED))
     }
 

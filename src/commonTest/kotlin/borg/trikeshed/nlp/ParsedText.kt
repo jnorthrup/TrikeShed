@@ -280,4 +280,6 @@ object RecordSentences {
         "0>9>root 2>1>case 9>2>obl:on 2>3>nummod 2>4>punct 2>5>nummod 9>6>punct 8>7>det 9>8>nsubj 11>10>det 9>11>obj 9>12>punct 16>13>cc 15>14>det 16>15>nsubj 9>16>conj:and 18>17>det 16>18>obj 9>19>punct"
     val ORDER_FILED = "The/the/DT Final/final/JJ Order/order/NN of/of/IN the/the/DT trial/trial/NN court/court/NN ,/,/, filed/file/VBD December/December/NNP/DATE 20/20/CD/DATE ,/,/,/DATE 2005/2005/CD/DATE ,/,/, states/state/VBZ as/as/IN follows/follow/VBZ ././." to
         "0>9>root 3>1>det 3>2>amod 9>3>nsubj 7>4>case 7>5>det 7>6>compound 3>7>nmod:of 3>8>punct 9>10>obl:tmod 10>11>nummod 10>12>punct 10>13>nummod 9>14>punct 9>15>dep 17>16>case 15>17>obl:as 9>18>punct"
+    val REPLY_NAMED = "AllStates/allstate/NNS filed/file/VBD a/a/DT reply/reply/NN on/on/IN July/July/NNP/DATE 6/6/CD/DATE ,/,/,/DATE 2015/2015/CD/DATE ././." to
+        "0>2>root 2>1>nsubj 4>3>det 2>4>obj 6>5>case 2>6>obl:on 6>7>nummod 6>8>punct 6>9>nummod 2>10>punct"
 }

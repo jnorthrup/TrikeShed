@@ -394,6 +394,7 @@ steps from 82 opinions labelled by one reader, whose other half was read:
 | a clause stands by its own verb, not by a word anywhere in it | 65 | 88 | 103 |
 | open classes: whatever a party files is a paper, whatever a court does of a day rules unless it only sits or remarks, a noun with its day (the denial, the answer, the hearing of May 5) is an act | 72 | 106 | 119 |
 | what 42 opinions without labels left untold, every dated sentence of them read | 77 | 109 | 121 |
+| one name for a party in all the papers of its cause | 77 | 108 | 121 |
 
 These are checks and no sealed score; of the 87 given on the fourth set 79 are right, and 4 of the other 8 the key calls filed
 where the program says entered, on the same day. Of 60 steps drawn at random from the 42 opinions 58 are right.
@@ -403,8 +404,9 @@ March 28, 2008 from a judgment of February 25 (300 S.W.3d 710, "untimely filed")
 (519 S.W.3d 586). A motion to alter of January 20, 2004 from a judgment of December 19, 2003 (195 S.W.3d 48) is in time only
 because the thirtieth day was a Sunday and the Monday after it Martin Luther King Day.
 
-A noun goes by one name in all readings and throughout a text (`NounNames`). The two parsers' lemmas for AllStates differ, and one
-of them knows it for a company in one sentence and not in the next; that made two parties of it, and no late reply.
+A noun goes by one name in all readings and in all the papers of a record (`NounNames`). The two parsers' lemmas for AllStates
+differ, and one of them takes it for a company in one sentence and for a plural in the next; that made two parties of it, one
+ordered to reply and one that replied, and no late reply.
 
 A step is of its own kind, or a deadline goes wrong: an amended answer is not the answer to the summons, an agency's order is
 no court's (`agencyOrder`), a charge filed with a commission is no filing in the cause, and "on or before" a day bounds it.
