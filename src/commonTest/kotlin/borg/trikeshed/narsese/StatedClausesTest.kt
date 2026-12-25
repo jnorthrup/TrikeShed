@@ -99,6 +99,23 @@ class StatedClausesTest {
         assertTrue(texts(filed.atoms).none { "2012-04-25" in it }, texts(filed.atoms).toString())
     }
 
+    /** "Twelve days after the meeting on June 28", "three years after the suit settled, on May 2, he filed": the day goes with what it stands beside, or, set off by a comma, with the main clause. */
+    @Test fun aDayGoesWithWhatItStandsBeside() {
+        val suit = read(RecordSentences.AFTER_THE_MEETING_STANZA).first { clause -> texts(clause.atoms).any { it.endsWith("\"file\")") } }
+        assertTrue(texts(suit.atoms).none { it.startsWith("(<obl:on>") }, texts(suit.atoms).toString())
+        val filed = read(RecordSentences.SET_OFF).single { clause -> texts(clause.atoms).any { it.endsWith("\"file\")") } }
+        assertTrue(texts(filed.atoms).any { it.startsWith("(<obl:on>") && it.endsWith("\"2014-05-02\")") }, texts(filed.atoms).toString())
+    }
+
+    /** One lemmatizer has AllStates, the other AllState: one company all the same. */
+    @Test fun aNounGoesByOneNameInAllReadings() {
+        val one = parsed(RecordSentences.REPLY_FILED)
+        val two = parsed(RecordSentences.REPLY_FILED.let { (words, edges) -> words.replace("reply/reply/NN", "reply/replie/NN") to edges })
+        val read = StatedClauses.read(s_["a" j one, "b" j two], "r", "cause", terms)
+        assertEquals(1, read.size)
+        assertEquals(_s["a", "b"], read[0].readers)
+    }
+
     @Test fun aDayMakesAPracticeOneEvent() {
         assertEquals(_l["set"], heads(RecordSentences.HEARING_IS_SET))
         assertEquals(_l["argue", "schedule"], heads(RecordSentences.SCHEDULED_WOULD_BE), "it was scheduled, whatever it would have been")
@@ -131,6 +148,15 @@ class StatedClausesTest {
         assertTrue("(<nsubj> <r#0.2> <Dayco>)" in texts(answered.atoms))
         assertTrue("(<obj> <r#0.2> <King complaint>)" in texts(answered.atoms))
         assertTrue("(<ner> <Dayco> \"ORGANIZATION\")" in texts(answered.kinds))
+    }
+
+    /** The parser knows a name in one sentence and misses it in the next, and tags the Defendants for a company. */
+    @Test fun aPartyGoesByOneNameThroughoutAText() {
+        fun subjects(vararg sentences: Pair<String, String>) = read(*sentences).flatMap { texts(it.atoms) }.filter { it.startsWith("(<nsubj") }.map { it.substringAfterLast(' ') }.toSet()
+        val missed = RecordSentences.ANSWERED.let { (words, edges) -> words.replace("Dayco/Dayco/NNP/ORGANIZATION", "Dayco/dayco/NNP") to edges }
+        assertEquals(_s["<Dayco>)"], subjects(RecordSentences.ANSWERED, missed))
+        assertEquals(_s["<dayco>)"], subjects(missed), "where nothing says it is a name")
+        assertEquals(_s["<defendant>)"], subjects(RecordSentences.TRIED, RecordSentences.NOT_ANSWERED))
     }
 
     @Test fun aRelativeClauseOfThePastTellsMoreOfOneThing() {

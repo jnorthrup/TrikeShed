@@ -156,6 +156,58 @@ class LegalTiersWireTest {
         assertEquals(emptySet(), held(findings(RecordSentences.ON_OR_AFTER_STANZA), "step"), "a statute's reach is no filing")
     }
 
+    /** Whatever a party files is a paper, and whatever a court does of a day is a ruling, whatever the noun or the verb. */
+    @Test fun aFilingAndARulingAreKnownByWhoActs() {
+        assertEquals(_s["proposal grandparent cause 2002-09-18"], held(findings(RecordSentences.PROPOSAL), "step"))
+        assertEquals(_s["order chief justice cause 2008-05-15"], held(findings(RecordSentences.ASSIGNED), "step"))
+        assertEquals(emptySet(), held(findings(RecordSentences.INVITED), "step"), "to invite rules nothing")
+        assertEquals(_s["motionToAlter Finova cause 2004-08-05"], held(findings(RecordSentences.MOVED_TO_AMEND), "step"))
+    }
+
+    /** The denial, the answer, the hearing of a day: the day may stand on the noun, or deep in its phrase. */
+    @Test fun whatIsSpokenOfByItsDayWasDoneThatDay() {
+        assertEquals(_s["order court cause 2010-01-11"], held(findings(RecordSentences.GRANT_OF_THE_DAY_STANZA), "step"))
+        assertEquals(_s["answer unnamed cause 2004-04-04"], held(findings(RecordSentences.ANSWER_OF_THE_DAY), "step"))
+        assertEquals(_s["answer unnamed cause 1997-09-04"], held(findings(RecordSentences.ANSWER_FILED_STANZA), "step"))
+        assertEquals(_s["hearing cause 2007-07-18"], held(findings(RecordSentences.DURING_THE_HEARING), "sits"))
+        assertEquals(_s["judgment unnamed cause 2005-12-20"], held(findings(RecordSentences.ORDER_FILED), "step"), "an order files nothing, it is filed")
+        for (none in _l[RecordSentences.WORK_ORDER, RecordSentences.CITED_REPORT, RecordSentences.CITED_BY_REPORTER_STANZA, RecordSentences.IN_ANOTHER_CASE]) assertEquals(emptySet(), held(findings(none), "step"), none.first)
+    }
+
+    @Test fun whatIsDoneAtASessionIsDoneOnItsDay() {
+        for ((sentence, day) in _l[RecordSentences.AT_THE_HEARING j "2003-05-05", RecordSentences.WHEREIN j "2011-05-16"]) {
+            assertEquals(_s["order trial court cause $day"], held(findings(sentence), "step"), sentence.first)
+            assertEquals(_s["hearing cause $day"], held(findings(sentence), "sits"), sentence.first)
+        }
+        assertEquals(_s["order trial court cause 2000-11-30"], held(findings(RecordSentences.DAY_PUT_FIRST), "step"), "a day put first stands over both")
+        assertEquals(_s["complaint plaintiff cause 2000-11-30"], held(findings(RecordSentences.DISMISSED_LATER_STANZA), "step"), "but not over what came later")
+        assertEquals(_s["complaint plaintiff cause 2000-11-30"], held(findings(RecordSentences.ANOTHER_ANSWERED), "step"), "nor over what another did")
+        assertEquals(_s["hearing cause 2012-02-22"], held(findings(RecordSentences.NEXT_DAY_STANZA), "sits"))
+        for (other in _l[RecordSentences.GRAND_JURY, RecordSentences.PUBLIC_HEARING]) assertEquals(emptySet(), held(findings(other), "sits"), other.first)
+    }
+
+    /** AllStates, as the Court of Appeals told it: ordered to reply by July 2, it filed on July 6, "one day after the deadline". */
+    @Test fun anOrderedDayTakesThePlaceOfTheRules() {
+        val ordered = findings(RecordSentences.ORDERED_BY_A_DAY_STANZA)
+        assertEquals(_s["\"response\" plaintiff cause 2015-06-26", "\"reply\" allstate cause 2015-07-02"].map { it.replace("\"", "") }.toSet(), held(ordered, "ordered"))
+        val replied = findings(RecordSentences.ORDERED_BY_A_DAY_STANZA, RecordSentences.REPLY_FILED)
+        assertEquals(_s["reply allstate cause 2015-07-06"], held(replied, "late"))
+        assertEquals(emptySet(), held(findings(RecordSentences.REPLY_FILED), "late"), "without the order nothing says it was late")
+        val both = RecordSentences.ORDERED_BY_A_DAY_STANZA.let { (words, edges) -> words.replace("response/response/NN", "reply/reply/NN") to edges }
+        assertEquals(emptySet(), held(findings(both, RecordSentences.REPLY_FILED), "late"), "where two were ordered to reply, whose it was is not told")
+        val intime = RecordSentences.REPLY_FILED.let { (words, edges) -> words.replace("6/6/CD", "1/1/CD") to edges }
+        assertEquals(_s["reply allstate cause 2015-07-01"], held(findings(RecordSentences.ORDERED_BY_A_DAY_STANZA, intime), "inTime"))
+        assertEquals(_s["answer Defendants cause 2012-03-14"], held(findings(RecordSentences.GRANTED_UNTIL_STANZA), "ordered"))
+        assertEquals(_s["transcript party cause 2010-11-12"], held(findings(RecordSentences.TIME_EXTENDED), "ordered"))
+    }
+
+    @Test fun aDayIsSetByAnOrderADeadlineOrWhatWasToBeDone() {
+        assertEquals(_s["reply cause 2015-07-02"], held(findings(RecordSentences.REPLY_TO_BE_FILED), "setFor"))
+        assertEquals(emptySet(), held(findings(RecordSentences.REPLY_TO_BE_FILED), "actor").filter { "2015" in it }.toSet(), "a day files nothing")
+        assertEquals(_s["deadline for discovery request cause 2013-05-01"], held(findings(RecordSentences.DEADLINE_WAS), "setFor"))
+        assertEquals(_s["motion cause 2015-05-04"], held(findings(RecordSentences.ORDER_SETTING_STANZA), "setFor"))
+    }
+
     @Test fun anAmendedAnswerIsNotTheAnswerToTheSummons() {
         val found = findings(RecordSentences.SERVED_MAY, RecordSentences.AMENDED_ANSWER)
         assertEquals(_s["serviceOfProcess defendant cause 2022-05-02", "amendedAnswer TRW cause 2003-06-13"], held(found, "step"))

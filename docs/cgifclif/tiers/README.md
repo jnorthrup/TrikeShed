@@ -362,9 +362,11 @@ It is written by hand from here on.
 - Ask a record: `(exists (a x d) (late a x CAUSE d))`, or the last day the rules leave for each step, with the proof down to
   the sentences: `(exists (a y t) (deadline a y CAUSE t))`. While a motion after judgment suspends the time to appeal there
   is none for the appeal, and once it is ruled on the last day counts from the ruling.
-- Not read: an enlargement (Civ. P. 6.02), the three days for service by mail (6.05), a day the clerk's office is closed,
-  days the governor appoints, and whether an order that grants summary judgment left a claim undecided. A last day is the
-  rule's; an order may have moved it.
+- An order takes the place of the rule (Civ. P. 6.02) where the record tells it: `(ordered a x c t)`, x ordered to file the paper a
+  by t, given until then, or the time for it extended. The next such paper x files is in time or late by the order. A paper that
+  goes by a name many bear, a motion, a request, is passed over.
+- Not read: the three days for service by mail (6.05), a day the clerk's office is closed, days the governor appoints, and
+  whether an order that grants summary judgment left a claim undecided. A last day is what the record and the rules give.
 
 Measured as dated court steps that two readers, who did not see each other's labels or the program's, labelled alike:
 
@@ -379,23 +381,30 @@ The first look at opinions not seen found one step in five. The reader and the l
 written `August 7,1989`, a phrase with a day of its own such as our August 5, 1998 opinion, judges by name, `moved for`,
 `sued`, `commenced`), which came to 25 of 35, no longer a test.
 
-The third row, sealed: 59% of the steps found, and 71 of the 75 given were right. By kind: filed 36 of 49,
-entered 21 of 42, heard 11 of 15, set for a day 1 of 7, served 0 of 4. Three of the four wrong ones are papers filed with an
-agency and not with a court; the fourth is the date of a cited case. The misses were then read and the lexicon widened again:
-94 of the 117, all 96 given right, no longer a test.
+The third row, sealed: 59% of the steps found, and 71 of the 75 given were right. Its 48 misses were read and the lexicon widened
+by them, and the fourth row, sealed, is no better: 58% found, 60 of the 64 given right. The code before that widening finds 58 of
+the same 104, so reading 48 misses bought 25 steps on the opinions they came from and 2 on opinions they did not.
 
-**The fourth row is the figure to quote: 58% found, and 60 of the 64 given were right.** The second widening did not carry over.
-The code before it finds 58 of these 104 steps, so reading 48 misses bought 25 steps on the opinions they came from and 2 on
-opinions they did not. Of the 44 missed, 19 stand in a clause the reader does not take as stated, 13 are read without the day
-being tied to an act, 9 are acts the lexicon has no word for, and 3 have a date it does not recognise: for the steps of a cause
-the reader is the limit, not the lexicon. The 44 have been counted by stage and not read, so that this set can still check a
-change to the reader.
+What did carry over, checked on that fourth set, whose misses have been counted by stage and never read, and on one half of 287
+steps from 82 opinions labelled by one reader, whose other half was read:
 
-The first such change: the reader had refused a clause for a word anywhere in it ("the trial court entered an order ..., but not
-its substantive rights"), and now looks at the verb's own auxiliary, mark, negator and speaker. The set that was not read then
-gives 65 of the 104, and 65 of the 69 given are right; that is a check, and no sealed score. Over the 126 opinions held it tells
-32,435 clauses for 25,910. Of 40 of the new ones drawn at random and read, one is not told by the text as fact, and of 30 told
-before and after, one. No doctrine above tier 1 came to a false conclusion by it.
+| Change | Fourth set, of 104 | Half not read, of 145 | Half read, of 142 |
+| --- | --- | --- | --- |
+| before | 60 | | |
+| a clause stands by its own verb, not by a word anywhere in it | 65 | 88 | 103 |
+| open classes: whatever a party files is a paper, whatever a court does of a day rules unless it only sits or remarks, a noun with its day (the denial, the answer, the hearing of May 5) is an act | 72 | 106 | 119 |
+| what 42 opinions without labels left untold, every dated sentence of them read | 77 | 109 | 121 |
+
+These are checks and no sealed score; of the 87 given on the fourth set 79 are right, and 4 of the other 8 the key calls filed
+where the program says entered, on the same day. Of 60 steps drawn at random from the 42 opinions 58 are right.
+
+Over 134 opinions 7 steps come out in time and 3 late. Two of the late ones the opinions tell themselves: a notice of appeal of
+March 28, 2008 from a judgment of February 25 (300 S.W.3d 710, "untimely filed"), and a reply of July 6, 2015 ordered by July 2
+(519 S.W.3d 586). A motion to alter of January 20, 2004 from a judgment of December 19, 2003 (195 S.W.3d 48) is in time only
+because the thirtieth day was a Sunday and the Monday after it Martin Luther King Day.
+
+A noun goes by one name in all readings and throughout a text (`NounNames`). The two parsers' lemmas for AllStates differ, and one
+of them knows it for a company in one sentence and not in the next; that made two parties of it, and no late reply.
 
 A step is of its own kind, or a deadline goes wrong: an amended answer is not the answer to the summons, an agency's order is
 no court's (`agencyOrder`), a charge filed with a commission is no filing in the cause, and "on or before" a day bounds it.
