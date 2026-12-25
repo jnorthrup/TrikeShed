@@ -295,10 +295,26 @@ default; "served" alone comes to nothing, and so does "did not respond" alone. U
 taken for the want of an answer: over 126 opinions that made
 two defaults, both false: a man read his rights by an officer, and one asleep at the wheel. What is so "according to" someone is his word and not the record's; it had been read as the record's.
 
-**The lexicon is the limit now, not the parser.** Of the 302 doctrines that make a rule, 54 can be reached from a document:
-35 rules that allow a time, 14 of Chancery process (service, appearance, answer, demurrer, contempt, disobedience,
-reference), and 5 on what is wrongfully got. By tier: 1, 37 of 71; 2, 11 of 40; 3, 3 of 34; 4, 1 of 22; 5, 1 of 53; 6, 1 of
-39; 7, none of 43.
+**The lexicon is the limit now, not the parser.** Of the 322 doctrines that make a rule, 83 can be reached from a document. By tier: 1, 40 of
+72; 2, 11 of 42; 3, 8 of 36; 4, 6 of 31; 5, 8 of 55; 6, 6 of 39; 7, 4 of 47. Before what follows it was 54 of 302, and none of
+tier 7.
+
+What one does to another. The lexicon reads who killed, hurt, robbed, defrauded or bore false witness against whom, by the
+word for it, by a conviction or by whose neglect an injury came; who promised or agreed to what, and did not; who hired and did
+not pay; who sold and hid a defect; who asks for what equity gives, and is barred. "The defendant killed the victim" comes to the
+measure of Exodus and the Talmud's money for it (7), harm no one (5), the open courts of Tennessee (4) and *Marbury*'s right to a
+remedy (1). An attempt is not the crime, a promise on a condition is not read as owing, and what only one of the two parsers makes
+of a sentence charges no one: "the State alleged that ... killed John Neely" had come out as the State killing him.
+
+What is forbidden to everyone, "do not steal", used to be no rule at all, for it names no one. It is now read of whoever the
+record tells to have done it, or not to have. `deontic-root.clif` is the root of the spec's Part 3: what x owes y, y may claim;
+and `(breach x y p)`, x did what was forbidden him or is told not to have done what he owed. `(p)` says, as in IKL, that the
+proposition p holds.
+
+Another case. A sentence is of another case where it opens with that case (In *State v. Smith*; In *Smith*, once the text has
+cited it; In that case) and so are those after it in the paragraph, until the text comes back to its own; where a text has lost
+its paragraphs, five sentences, the median of those that have theirs. Over 150 opinions this took away 14 conclusions, from 11
+sentences, and every one of them was of another case.
 
 What is wrongfully got: "Bentley embezzled some $58,000 from Haskel" (*Haskel Engineering v. Hartford*, 78 Cal. App. 3d 371)
 comes to a constructive trust (tier 3, Pomeroy), a duty to restore (tier 5, Digest 12.6.14) and Cicero's rule against gain
@@ -310,8 +326,7 @@ takings are stated as fact, this and a victim's car keys stolen, which come to t
 embezzlement and fraud are mostly alleged, and an allegation comes to nothing.
 
 What a court or jury finds is read as the record's own word; what a witness says, and what a court held in a case that is
-cited by name, are not. The reader does not follow which case a paragraph is about, so a finding told of another cause without
-its name beside it would be taken for this one's.
+cited by name, are not. Nor is what is told of another case.
 
 ### Asking it
 
@@ -368,7 +383,7 @@ It is written by hand from here on.
 - An order takes the place of the rule (Civ. P. 6.02) where the record tells it: `(ordered a x c t)`, x ordered to file the paper a
   by t, given until then, or the time for it extended. The next such paper x files is in time or late by the order. A paper that
   goes by a name many bear, a motion, a request, is passed over.
-- Another case retold at length, and named in some of its sentences only, is taken for this cause in the others.
+
 - Not read: a day that follows the object of a verb in the present, "appeals the dismissal of his petition on May 5", which is taken
   for the appeal's; the three days for service by mail (6.05), a day the clerk's office is closed, days the governor appoints, and
   whether an order that grants summary judgment left a claim undecided. A last day is what the record and the rules give.

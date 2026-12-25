@@ -40,9 +40,10 @@ data class Doctrine(
  * The seven-tier legal ontology of docs/cgifclif as one body: the seed manifest, the tier module and its printed scans, read
  * by [LogicSyntax] and chased by the axioms they state themselves, so which atom establishes, defeats or overrides is a
  * conclusion of the corpus with its derivation in [chase], never a judgment made here. The [lexicon] says how a document's
- * clauses come to the doctrines' own predicates; it is no part of the corpus's settling and is read into the [law] alone.
+ * clauses come to the doctrines' own predicates; it is no part of the corpus's settling and is read into the [law] alone. So is
+ * the [root], which says how the words of duty stand to each other.
  */
-class LegalTiers(modules: Series<LegalModule>, val lexicon: Series<LegalModule> = emptySeriesOf()) {
+class LegalTiers(modules: Series<LegalModule>, val lexicon: Series<LegalModule> = emptySeriesOf(), val root: Series<LegalModule> = emptySeriesOf()) {
     val chase: LogicChase = LogicChase()
 
     init {
@@ -96,12 +97,13 @@ class LegalTiers(modules: Series<LegalModule>, val lexicon: Series<LegalModule> 
     }
 
     /**
-     * What the doctrines that establish assert, with the [lexicon], as a chase over the same terms, not yet run. A doctrine's
-     * rule goes by the doctrine's name and is open: it reads a denial only where a document states one. The lexicon's are
+     * What the doctrines that establish assert, with the [lexicon] and the [root], as a chase over the same terms, not yet run. A
+     * doctrine's rule goes by the doctrine's name and is open, as the root is: it reads a denial only where a document states one. The lexicon's are
      * closed: a parse is whole, so an object it does not show is not there. A caller tells it what a document states.
      */
     fun law(): LogicChase = LogicChase(chase.terms).also { law ->
         for (module in lexicon.view) read(module, law, closed = true)
+        for (module in root.view) read(module, law, closed = false)
         val established = chase.relations[chase.terms.name("establishes")]?.rows ?: return@also
         for (i in 0 until established.n) {
             val (_, d, proposition) = chase.terms.elements(chase.facts[established[i]])!!

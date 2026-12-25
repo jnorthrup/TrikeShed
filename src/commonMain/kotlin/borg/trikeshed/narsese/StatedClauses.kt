@@ -26,46 +26,12 @@ class StatedClause(val name: String, val denied: Boolean, val text: String, val 
     /** The one place in one document it is read from, whichever parser reads it and however often the place is inspected. */
     val sentence: ClauseSource get() = ClauseSource(text, begin)
     fun by(readers: Set<String>, kinds: Series<TermCode> = this.kinds): StatedClause = StatedClause(name, denied, text, begin, end, quote, atoms, kinds, readers)
+    /** With each clause its atoms name put by the name it is [joined] under. */
+    fun told(joined: Map<TermCode, TermCode>, terms: LogicTerms): StatedClause = StatedClause(name, denied, text, begin, end, quote,
+        (atoms α { atom -> terms.elements(atom)!!.let { e -> if (e.none { it in joined }) atom else terms.list(IntArray(e.size) { joined[e[it]] ?: e[it] }) } }).toList().toSeries(), kinds, readers)
+    fun with(more: List<TermCode>): StatedClause = StatedClause(name, denied, text, begin, end, quote, (atoms.view + more).toList().toSeries(), kinds, readers)
 }
 
-/**
- * What a parsed text states as fact, as ground atoms in the parser's own terms, for a lexicon of CLIF axioms to read:
- *
- *  - `(clause e c)`: `e` is a clause of the cause `c`, and `(stated e)` or `(denied e)`; `(planned e)` where it only was to be (the
- *    brief was to be filed by July 17); or, where another clause `f` that is stated says it, `(said e f)` or `(saidNot e f)`: what a court found is not the text's own word, and whose word it is and
- *    whether that counts is for the lexicon;
- *  - `(head e 'serve')`: the lemma of its head, or the day where that is what something is (the deadline was May 1), and `(case e 'in')` that of a preposition the head stands under;
- *  - `(nsubj:pass e defendant)`, `(obl:with e process)`: each dependent of the head by its enhanced relation, as the phrase it
- *    heads; a full date is the phrase '2026-03-03', and a sum of money the phrase '$58,000';
- *  - `(dated e order order 'nmod:of' '2024-05-30')`: a date that hangs, however deep, under a phrase of the clause: that phrase,
- *    the one the date hangs on, and by which relation;
- *  - `(hangs e p 'nmod:from' q)`: a phrase `q` that hangs on a phrase `p` of the clause, where the parser may as well have hung it
- *    on the head (embezzled $58,000 from Haskel);
- *  - `(cites e)`: the clause's own words name a case, Peeler v. Luther; `(afterCase e)`: one is named before it in the sentence;
- *  - `(xcomp e f)`: a clause the head governs, and `(acl e f)`: one that says what its object is or is to do (an order denying the
- *    motion, a motion to dismiss, the time for filing it), and `(advcl:to e f)`: what for, where the head has a day it runs to, each with atoms of its own but neither stated nor denied;
- *  - `(fronted f e)`: `f` is joined to the clause `e`, which a day was put before; `(wherein f e)`: `f` was done at the session that
- *    `e` tells of; `(cop e 'be')`: the head of `e` is what something is, and no act; `(compound:prt e 'aside')`: the particle of
- *    its verb, to set aside;
- *  - `(mentioned m)`: not a clause but a phrase of the text with a day of its own, `(dated m p p r d)`, and every word it stands
- *    under, near or far, with the relation next below that word, `(under m 'pay' 'obl:in')`: our August 5, 1998 opinion, the
- *    hearing on January 26, the denial of the motion of May 5. A definite phrase takes the thing for granted wherever it stands, in a reported or a conditional
- *    clause too, but not in a citation;
- *  - of the phrases themselves, `(noun "decree of court" 'decree')` the head noun, whose kind the phrase is, `(nmod:for p q)` or
- *    `(nmod:poss p q)` the phrase that completes it, `(compound q 'summary')` or `(amod q 'new')` what qualifies it, and `(ner King 'PERSON')` where the
- *    parser tags it as a named entity.
- *
- * A clause has a subject: a citation (`See Smith v. Clay`) or a heading states nothing, but a sentence a heading has run into is
- * still read. Each clause stands or falls by how its own verb stands, and not by the words of its other phrases: a modal, a
- * question, a condition, a doubt, an alternative, what only seems, a practice in the present and quoted speech leave it open; a negator on
- * the verb, or a `no` on its subject or object, denies it. A conjunct that shares an auxiliary shares its fate.
- *
- * With the main clause of a sentence are told its `and`/`but` conjuncts, the one beside it, and those that tell when, why or how
- * it was done (after the court ruled, by filing a motion), which take the thing for done even where the main clause is denied or
- * open. What another says is passed on with who says it. A clause that tells which thing is meant (a motion which the court
- * granted, the hearing held on April 29, an affidavit filed April 30, whose noun is then what was filed) is told of a definite
- * thing, of a thing of its own day, or of one in a clause that is itself told; of `any motion` nothing is told.
- */
 /**
  * The one name each noun of [docs], the papers of a record, goes by. A named entity keeps its own spelling, the party King is not the king, and keeps it where
  * the parser misses that it is one: AllStates in one sentence and allstates in the next paper would be two parties to the law. A word
@@ -92,6 +58,48 @@ class NounNames(docs: Series<NlpDocument>) {
     } }
 }
 
+/**
+ * What a parsed text states as fact, as ground atoms in the parser's own terms, for a lexicon of CLIF axioms to read:
+ *
+ *  - `(clause e c)`: `e` is a clause of the cause `c`, and `(stated e)` or `(denied e)`; `(planned e)` where it only was to be (the
+ *    brief was to be filed by July 17); or, where another clause `f` that is stated says it, `(said e f)` or `(saidNot e f)`: what a court found is not the text's own word, and whose word it is and
+ *    whether that counts is for the lexicon;
+ *  - `(head e 'serve')`: the lemma of its head, or the day where that is what something is (the deadline was May 1), and `(case e 'in')` that of a preposition the head stands under;
+ *  - `(nsubj:pass e defendant)`, `(obl:with e process)`: each dependent of the head by its enhanced relation, as the phrase it
+ *    heads; a full date is the phrase '2026-03-03', and a sum of money the phrase '$58,000';
+ *  - `(dated e order order 'nmod:of' '2024-05-30')`: a date that hangs, however deep, under a phrase of the clause: that phrase,
+ *    the one the date hangs on, and by which relation;
+ *  - `(hangs e p 'nmod:from' q)`: a phrase `q` that hangs on a phrase `p` of the clause, where the parser may as well have hung it
+ *    on the head (embezzled $58,000 from Haskel);
+ *  - `(cites e)`: the clause's own words name a case, Peeler v. Luther; `(afterCase e)`: one is named before it in the sentence;
+ *    `(elsewhere e)`: the sentence tells of another case than the text's own; `(conditional e)`: it was to be so only if, or once,
+ *    another thing was;
+ *  - of a text that more than one parser read, `(alone e)`: one of them reads the clause so and no other; `(twin e f)`: `f` is what
+ *    another makes of the same words;
+ *  - `(xcomp e f)`: a clause the head governs, or what it makes of someone (found him guilty of theft), and `(acl e f)`: one that says what its object is or is to do (an order denying the
+ *    motion, a motion to dismiss, the time for filing it), and `(advcl:to e f)`: what for, where the head has a day it runs to, each with atoms of its own but neither stated nor denied;
+ *  - `(fronted f e)`: `f` is joined to the clause `e`, which a day was put before; `(wherein f e)`: `f` was done at the session that
+ *    `e` tells of; `(cop e 'be')`: the head of `e` is what something is, and no act; `(compound:prt e 'aside')`: the particle of
+ *    its verb, to set aside; `(advmod e 'negligently')`: the manner of it;
+ *  - `(mentioned m)`: not a clause but a phrase of the text with a day of its own, `(dated m p p r d)`, and every word it stands
+ *    under, near or far, with the relation next below that word, `(under m 'pay' 'obl:in')`: our August 5, 1998 opinion, the
+ *    hearing on January 26, the denial of the motion of May 5. A definite phrase takes the thing for granted wherever it stands, in a reported or a conditional
+ *    clause too, but not in a citation;
+ *  - of the phrases themselves, `(noun "decree of court" 'decree')` the head noun, whose kind the phrase is, `(nmod:for p q)` or
+ *    `(nmod:poss p q)` the phrase that completes it, `(compound q 'summary')` or `(amod q 'new')` what qualifies it, and `(ner King 'PERSON')` where the
+ *    parser tags it as a named entity, `(proper p)` where it has it for a name and does not know whose.
+ *
+ * A clause has a subject: a citation (`See Smith v. Clay`) or a heading states nothing, but a sentence a heading has run into is
+ * still read. Each clause stands or falls by how its own verb stands, and not by the words of its other phrases: a modal, a
+ * question, a condition, a doubt, an alternative, what only seems, a practice in the present and quoted speech leave it open; a negator on
+ * the verb, or a `no` on its subject or object, denies it. A conjunct that shares an auxiliary shares its fate.
+ *
+ * With the main clause of a sentence are told its `and`/`but` conjuncts, the one beside it, and those that tell when, why or how
+ * it was done (after the court ruled, by filing a motion), which take the thing for done even where the main clause is denied or
+ * open. What another says is passed on with who says it. A clause that tells which thing is meant (a motion which the court
+ * granted, the hearing held on April 29, an affidavit filed April 30, whose noun is then what was filed) is told of a definite
+ * thing, of a thing of its own day, or of one in a clause that is itself told; of `any motion` nothing is told.
+ */
 object StatedClauses {
     /**
      * What the [readings] of one text state, each a parser's name and its parse over the same tokens. A clause two of them state
@@ -102,6 +110,8 @@ object StatedClauses {
     fun read(readings: Series<Join<String, NlpDocument>>, source: String, cause: String, terms: LogicTerms, at: ClauseSource = ClauseSource(source),
              names: NounNames = NounNames(readings[0].b)): Series<StatedClause> {
         val out = LinkedHashMap<String, StatedClause>()
+        /** What a later reader's clause goes by where it is the first's too: a finding that one reader has is still the finding of the court both read. */
+        val joined = HashMap<TermCode, TermCode>()
         for ((i, reading) in readings.view.withIndex()) {
             val reader = reading.a
             val doc = if (i == 0) reading.b else reading.b.let { doc -> doc.copy(sentences = doc.sentences.view.mapIndexed { n, s ->
@@ -113,11 +123,19 @@ object StatedClauses {
             for (k in 0 until stated.size) {
                 val met = out[stated[k].name]
                 val alike = met != null && met.denied == stated[k].denied && met.atoms.view.toSet() == stated[k].atoms.view.toSet()
+                if (met != null && alike) joined[terms.name(apart[k].name)] = terms.name(met.name)
                 if (met != null && alike) out[met.name] = met.by(met.readers + reader, (met.kinds.view + stated[k].kinds.view).toSet().toList().toSeries())
                 else out[apart[k].name] = apart[k].by(_s[reader])
             }
         }
-        return out.values.toList().toSeries()
+        if (readings.size < 2) return out.values.toList().toSeries()
+        /** The clauses at each word, by the sentence and the token their names end with. */
+        val beside = out.values.groupBy { it.name.substringAfterLast('#') }
+        return out.values.map { clause ->
+            val alone = clause.readers.size == 1
+            val others = if (alone) beside.getValue(clause.name.substringAfterLast('#')).filter { it.readers.size == 1 && it.readers != clause.readers } else emptyList()
+            if (!alone) clause else terms.name(clause.name).let { e -> clause.told(joined, terms).with(_l[terms.list(_a[terms.name("alone"), e])] + others.map { terms.list(_a[terms.name("twin"), e, terms.name(it.name)]) }) }
+        }.toSeries()
     }
 
     val negators = _s["not", "never", "no", "n't"]
@@ -127,6 +145,9 @@ object StatedClauses {
     val saying = reporting + _s["contend", "testify", "maintain", "insist", "state", "explain", "note", "find", "conclude", "hold", "observe", "believe", "aver"]
     /** Relations that put an act before or after a thing. */
     val around = _s["obl:after", "obl:before", "obl:following", "obl:since", "obl:prior_to", "obl:until", "obl:upon"]
+    val ordinals = _s["first", "second", "third", "fourth"]
+    /** Verbs that take of what: convicted the defendant of theft, defrauded the bank of its money. A parser may hang it on the one it was done to. */
+    val ofWhat = _s["convict", "acquit", "accuse", "rob", "defraud", "cheat", "deprive", "strip", "divest", "dispossess", "relieve", "notify", "inform", "advise"]
     /** The words that make what they open a condition, and those that open a time or a reason and so take the thing for done. */
     val conditions = _s["if", "unless", "until", "whenever", "whether", "assuming", "provided", "lest"]
     val times = _s["when", "after", "before", "once", "while"]
@@ -157,8 +178,53 @@ object StatedClauses {
     /** The clauses [doc] states of [cause], named under [source]; [doc] is the text that stands [at] a place of its document. */
     fun read(doc: NlpDocument, source: String, cause: String, terms: LogicTerms, at: ClauseSource = ClauseSource(source), names: NounNames = NounNames(doc)): Series<StatedClause> {
         val out = SeriesBuffer<StatedClause>()
-        for (sentence in doc.sentences.view) for (clause in clauses(doc, sentence, source, cause, terms, at, names).view) out += clause
+        val elsewhere = elsewhere(doc)
+        for (sentence in doc.sentences.view) for (clause in clauses(doc, sentence, source, cause, terms, at, names, sentence.index in elsewhere).view) out += clause
         return out.drain()
+    }
+
+    /** No line of a printed page is longer. */
+    private const val PAGE_LINE = 200
+    /** Nor any one paragraph: a longer line is a text that has lost its paragraphs. */
+    private const val LONGEST_PARAGRAPH = 8000
+    /** The sentences such a text gives to another case, which is the median of those that have their paragraphs. */
+    private const val STORY = 5
+    /** What brings a text back to its own case: this case, the case at hand, the present case; and here. */
+    val ownCase = _s["this", "present", "instant", "our"]
+    /**
+     * The sentences of [doc] that tell of another case than its own. One opens with that case, by its name (In State v. Smith,), by
+     * the short name of one the text cites (In Smith,) or by that case; or has it for its subject; or speaks of what was so in it
+     * (the analysis in Smith). Those after an opening go on in it to the end of the paragraph, or for [STORY] sentences where the text
+     * has lost its paragraphs, or until it comes back to its own.
+     */
+    fun elsewhere(doc: NlpDocument): Set<Int> {
+        fun name(t: NlpToken) = t.tag.startsWith("NNP") && t.word[0].isUpperCase() && t.ner != "STATE_OR_PROVINCE" && t.ner != "DATE"
+        val cases = HashSet<String>()
+        for (s in doc.sentences.view) for (i in 1 until s.tokens.size - 1) if (s.tokens[i].word in versus) {
+            if (name(s.tokens[i - 1])) cases += s.tokens[i - 1].word
+            if (name(s.tokens[i + 1])) cases += s.tokens[i + 1].word
+        }
+        // A text of long lines has a paragraph to a line; one broken into lines of a page has a blank line between two.
+        val paragraph = if (doc.text.lineSequence().any { it.length > PAGE_LINE }) Regex("\\n") else Regex("\\n\\s*\\n")
+        val out = HashSet<Int>()
+        var within = false
+        var left = 0
+        var end = 0
+        fun line(at: Int): Int = (doc.text.indexOf('\n', at).takeIf { it >= 0 } ?: doc.text.length) - doc.text.lastIndexOf('\n', at)
+        for (s in doc.sentences.view) {
+            if (paragraph.containsMatchIn(doc.text.substring(end, s.begin))) within = false
+            end = s.end
+            val t = s.tokens
+            if (t.size == 0) continue
+            val opening = (0 until t.size).firstOrNull { it > 1 && t[it].word == "," } ?: 0
+            val named = t[0].word == "In" && (1 until opening).any { t[it].word in versus || it == 1 && t[it].word in cases } ||
+                (1 until minOf(8, t.size)).any { v -> t[v].word in versus && (0 until v).none { t[it].word == "(" || t[it].word.lowercase() in signals } && (v until t.size).any { t[it].tag in _s["VBD", "VBZ", "VBP"] } && t[0].tag.startsWith("NNP") }
+            val that = t[0].word == "In" && t.size > 2 && (1 until minOf(4, t.size)).any { t[it].lemma.lowercase() == "case" && t[it - 1].word.lowercase() in _s["that", "those", "another", "former", "latter"] }
+            val back = (1 until t.size).any { t[it].lemma.lowercase() == "case" && (t[it - 1].word.lowercase() in ownCase || it + 2 < t.size && t[it + 1].word == "at" && t[it + 2].word in _s["hand", "bar"]) } || t.view.any { it.word.lowercase() == "here" }
+            if (named || that) { within = true; left = if (line(s.begin) > LONGEST_PARAGRAPH) STORY else Int.MAX_VALUE } else if (back || --left <= 0) within = false
+            if (within || s.dependencies.view.any { edge -> edge.relation.lowercase() in _s["nmod:in", "obl:in"] && edge.dependent > 1 && t[edge.dependent - 1].let { it.word in cases && it.ner == "PERSON" } }) out += s.index
+        }
+        return out
     }
 
     /**
@@ -200,10 +266,22 @@ object StatedClauses {
         return out
     }
 
-    fun clauses(doc: NlpDocument, sentence: NlpSentence, source: String, cause: String, terms: LogicTerms, at: ClauseSource = ClauseSource(source), names: NounNames = NounNames(doc)): Series<StatedClause> {
+    fun clauses(doc: NlpDocument, sentence: NlpSentence, source: String, cause: String, terms: LogicTerms, at: ClauseSource = ClauseSource(source), names: NounNames = NounNames(doc),
+                thatCase: Boolean = sentence.index in elsewhere(doc)): Series<StatedClause> {
         val tokens = sentence.tokens.view.associateBy { it.index }
         val dates = dates(sentence)
-        val drawn = sentence.dependencies.view.toList().filter { it.governorCopy == 0 && it.dependentCopy == 0 }
+        val given = sentence.dependencies.view.toList().filter { it.governorCopy == 0 && it.dependentCopy == 0 }
+        // "First degree murder": the noun is murder, though a parser may hang it on the degree, and what qualifies the one qualifies the other.
+        val ofDegree = given.mapNotNull { edge -> val r = edge.relation.lowercase()
+            if (r == "compound" && tokens[edge.dependent]?.lemma == "degree") edge.dependent to edge.governor
+            else if (r in _s["dep", "nmod", "appos"] && tokens[edge.governor]?.lemma == "degree" && edge.dependent > edge.governor && tokens[edge.dependent]?.tag?.startsWith("NN") == true) edge.governor to edge.dependent
+            else null }.toMap()
+        val drawn = if (ofDegree.isEmpty()) given else given.map { edge ->
+            val noun = ofDegree[edge.governor]; val own = ofDegree[edge.dependent]
+            if (noun == edge.dependent) edge.copy(governor = noun, dependent = edge.governor, relation = "compound")
+            else if (noun != null && tokens[edge.dependent]?.lemma?.lowercase() !in ordinals) edge.copy(governor = noun)
+            else if (own != null && own != edge.governor) edge.copy(dependent = own) else edge
+        }
         /** The word before the day at [index]: its preposition, where it has one. */
         fun opener(index: Int): Int {
             var at = index
@@ -214,9 +292,12 @@ object StatedClauses {
         fun setOff(index: Int): Boolean = opener(index).let { tokens[it]?.tag == "IN" && tokens[it - 1]?.word == "," }
         val edges = drawn.map { edge ->
             val r = edge.relation.lowercase()
+            val whose = if (r == "nmod:of" && tokens[edge.governor]?.let { it.ner in entities && it.ner == tokens[edge.dependent]?.ner } != true)
+                drawn.firstOrNull { it.dependent == edge.governor && it.relation.lowercase() in _s["obj", "nsubj:pass"] && tokens[it.governor]?.lemma?.lowercase() in ofWhat } else null
             val above = if (edge.dependent in dates && r.startsWith("obl") && setOff(edge.dependent)) drawn.firstOrNull { it.dependent == edge.governor && it.relation.lowercase().startsWith("advcl") } else null
             val beside = if (edge.dependent in dates) (opener(edge.dependent) - 1).let { noun -> drawn.firstOrNull { it.dependent == noun && it.governor == edge.governor && it.relation.lowercase() in around } } else null
             when {
+                whose != null -> edge.copy(governor = whose.governor, relation = "obl:of")
                 // "to file it no later than July 2": the day bounds the filing, though the parser hangs it on the word later.
                 edge.dependent in dates && r == "obl:than" && tokens[edge.governor]?.word == "later" -> drawn.firstOrNull { it.dependent == edge.governor }?.let { edge.copy(governor = it.governor, relation = "obl:by") } ?: edge
                 // "twelve days after the meeting on June 28": the day is of the meeting it stands beside, and not of what came after.
@@ -432,18 +513,27 @@ object StatedClauses {
             if (index in dates || index in sums) { into += terms.list(_a[terms.name("ner"), p, terms.literal(if (index in dates) "DATE" else "MONEY")]); return }
             if (t.tag.startsWith("NN")) into += terms.list(_a[terms.name("noun"), p, terms.literal(t.lemma.lowercase())])
             if (t.ner in entities) into += terms.list(_a[terms.name("ner"), p, terms.literal(t.ner)])
+            else if (t.tag.startsWith("NNP")) into += terms.list(_a[terms.name("proper"), p])
             for (edge in under(index)) if (edge.dependent !in dates) when (val r = relation(edge)) {
                 "compound", "amod", "nmod:desc" -> into += terms.list(_a[terms.name(r), p, terms.literal(tokens.getValue(edge.dependent).lemma.lowercase())])
                 "nmod:of", "nmod:for", "nmod:poss" -> tokens[edge.dependent]?.let { phrase(it, false) }?.let(terms::name)?.takeIf { it != p }?.let { q ->
                     into += terms.list(_a[terms.name(r), p, q])
                     into += terms.list(_a[terms.name("noun"), q, terms.literal(lemma(edge.dependent)!!)])
                     tokens[edge.dependent]?.ner?.takeIf { it in entities }?.let { into += terms.list(_a[terms.name("ner"), q, terms.literal(it)]) }
-                    for (own in under(edge.dependent)) if (relation(own) in _s["compound", "amod"] && own.dependent !in dates)
-                        into += terms.list(_a[terms.name(relation(own)), q, terms.literal(lemma(own.dependent)!!)])
+                    for (own in under(edge.dependent)) if (own.dependent !in dates) when (val s = relation(own)) {
+                        "compound", "amod" -> into += terms.list(_a[terms.name(s), q, terms.literal(lemma(own.dependent)!!)])
+                        // The result of the defendant's negligence: whose it was.
+                        "nmod:poss", "nmod:of" -> tokens[own.dependent]?.let { phrase(it, false) }?.let { whose -> into += terms.list(_a[terms.name(s), q, terms.name(whose)])
+                            into += terms.list(_a[terms.name("noun"), terms.name(whose), terms.literal(lemma(own.dependent)!!)])
+                            tokens[own.dependent]?.ner?.takeIf { it in entities }?.let { into += terms.list(_a[terms.name("ner"), terms.name(whose), terms.literal(it)]) } }
+                    }
                 }
             }
         }
         fun name(head: Int) = "$source#${sentence.index}.$head"
+        /** Whether what the head at [index] tells was to be only if another thing was: to pay if the house was sold, upon its sale, provided that it was. */
+        fun conditional(index: Int): Boolean = under(index).any { relation(it) == "obl:upon" || relation(it).startsWith("advcl") && marks(it.dependent).any { by -> by in conditions } } ||
+            tokens.values.any { it.index > index && it.word.lowercase() == "provided" && tokens[it.index + 1]?.word?.lowercase() == "that" }
         fun date(e: TermCode, of: TermCode, index: Int, relation: String, date: Int, into: SeriesBuffer<TermCode>, kinds: SeriesBuffer<TermCode>) {
             into += terms.list(_a[terms.name("dated"), e, of, named(index) ?: return, terms.literal(relation), named(date)!!])
             kinds(index, kinds); kinds(date, kinds)
@@ -478,6 +568,8 @@ object StatedClauses {
             if (head in dates) kinds(head, kinds)
             if (words(head).any { tokens[it]?.word in versus }) into += terms.list(_a[terms.name("cites"), e])
             else if (tokens.values.any { it.index < head && it.word in versus }) into += terms.list(_a[terms.name("afterCase"), e])
+            if (thatCase) into += terms.list(_a[terms.name("elsewhere"), e])
+            if (conditional(head)) into += terms.list(_a[terms.name("conditional"), e])
             adjuncts[head]?.let { above -> under(above).firstOrNull { relation(it) == "nsubj" }?.dependent }?.let { by -> named(by)?.let { into += terms.list(_a[terms.name("nsubj"), e, it]); kinds(by, kinds) } }
             told[head]?.let { noun -> named(noun)?.let { into += terms.list(_a[terms.name("nsubj:pass"), e, it]); kinds(noun, kinds) } }
             for (edge in under(head)) {
@@ -487,8 +579,9 @@ object StatedClauses {
                 val purpose = relation == "advcl:to" && predicate(dependent) && under(head).any { relation(it) == "obl:until" && it.dependent in dates }
                 when {
                     relation in _s["case", "cop", "compound:prt"] -> into += terms.list(_a[terms.name(relation), e, terms.literal(dependent.lemma.lowercase())])
+                    relation == "advmod" && dependent.word.endsWith("ly", ignoreCase = true) -> into += terms.list(_a[terms.name(relation), e, terms.literal(dependent.lemma.lowercase())])
                     relation in closed || relation.startsWith("conj") || relation.startsWith("advcl") && !purpose || relation.startsWith("acl") -> Unit
-                    relation == "xcomp" && predicate(dependent) || purpose -> {
+                    relation == "xcomp" && (predicate(dependent) || dependent.tag.startsWith("JJ")) || purpose -> {
                         into += terms.list(_a[terms.name(relation), e, terms.name(name(dependent.index))])
                         atoms(dependent.index, seen, into, kinds)
                     }

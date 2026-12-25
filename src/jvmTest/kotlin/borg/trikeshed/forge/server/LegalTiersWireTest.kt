@@ -132,6 +132,10 @@ class LegalTiersWireTest {
     private fun LegalFindings.doctrines(statement: String): Set<String> =
         beliefs.view.toList().filter { law.terms.text(it.statement) == statement }.flatMap { belief -> belief.findings.view.toList().map { it.doctrine.id } }.toSet()
 
+    /** The doctrines that say [statement] is not so. */
+    private fun LegalFindings.denying(statement: String): Set<String> =
+        findings.view.toList().filter { law.terms.text(it.conclusion) == "(not $statement)" }.map { it.doctrine.id }.toSet()
+
     /** A suspect silent before an officer, a witness who says no, a party absent on the day of trial: none of them let a bill go unanswered. */
     @Test fun aSilenceIsADefaultOnlyOfOneWhoWasServed() {
         fun defaults(vararg sentences: Pair<String, String>) = findings(*sentences).let { held(it, "failsToAnswer") + held(it, "failsToAppear") }
@@ -241,10 +245,13 @@ class LegalTiersWireTest {
     @Test fun whatIsEmbezzledIsHeldOnTrustAndIsToBeRestored() {
         val found = findings(RecordSentences.EMBEZZLED)
         assertEquals(_s["pomeroy.1044", "t3.pomeroy.constructive-trust"], found.doctrines("(<holdsOnTrust> <Bentley> \"\$58,000\" <Haskel>)"))
-        assertEquals(_s["t5.digest.no-enrichment-12.6.14"], found.doctrines("(<burden> <Bentley> <Haskel> (that (<restore> <Bentley> <Haskel> \"\$58,000\")))"))
+        assertEquals(_s["t6.aristotle.corrective", "t6.pufendorf.restitution", "t5.digest.no-enrichment-12.6.14", "t5.digest.no-enrichment-50.17.206", "t5.grotius.restore-and-enrichment"], found.doctrines("(<burden> <Bentley> <Haskel> (that (<restore> <Bentley> <Haskel> \"\$58,000\")))"))
         assertEquals(_s["t6.cicero.no-gain-from-another"], found.doctrines("(<embargo> <Bentley> <Haskel> (that (<take> <Bentley> \"\$58,000\")))"))
         assertEquals(emptySet(), held(findings(RecordSentences.EMBEZZLED, RecordSentences.RETURNED_MONEY), "holdsOnTrust"), "he gave it back")
         assertEquals(1, held(findings(RecordSentences.EMBEZZLED, RecordSentences.RETURNED), "holdsOnTrust").size, "to come back to him is to give nothing back")
+        assertEquals(_s["Bentley Haskel"], held(found, "steal"))
+        assertEquals(emptySet(), found.denying("(<forgiven> <Bentley>)"), "whether he gave it back is not told")
+        assertEquals(_s["t5.sext.peccatum-non-dimittitur"], findings(RecordSentences.EMBEZZLED, RecordSentences.NEVER_RETURNED_STANZA).denying("(<forgiven> <Bentley>)"))
     }
 
     @Test fun aFindingIsTheRecordsWordAndATestimonyIsNot() {
@@ -256,7 +263,116 @@ class LegalTiersWireTest {
         assertEquals(_s["pomeroy.1053", "t3.pomeroy.constructive-trust"], findings(RecordSentences.BY_FRAUD).doctrines("(<holdsOnTrust> <Barnes> <deed> <Miller>)"))
         val mistaken = findings(RecordSentences.BY_MISTAKE)
         assertEquals(emptySet(), held(mistaken, "holdsOnTrust"), "section 1053 does not name mistake")
-        assertEquals(_s["t5.digest.no-enrichment-12.6.14"], mistaken.doctrines("(<burden> <Barnes> <Miller> (that (<restore> <Barnes> <Miller> <deed>)))"), "but it is his gain at the other's cost")
+        assertEquals(_s["t6.aristotle.corrective", "t5.digest.no-enrichment-12.6.14", "t5.grotius.restore-and-enrichment"],
+            mistaken.doctrines("(<burden> <Barnes> <Miller> (that (<restore> <Barnes> <Miller> <deed>)))"), "but it is his gain at the other's cost, and no wrong of his")
+    }
+
+    /** One killing told, and what each tier says of it: the measure of the Torah and the Talmud's money for it, the Digest's harm no one, the open courts of Tennessee. */
+    @Test fun aHarmToldComesToEveryTierThatSpeaksOfIt() {
+        val found = findings(RecordSentences.KILLED)
+        assertEquals(_s["defendant victim"], held(found, "harm"))
+        assertEquals(_s["defendant victim death"], held(found, "injures"))
+        assertEquals(_s["t7.torah.talion", "t7.talmud.talion-as-money", "t5.digest.tria-praecepta", "t4.tn.open-courts", "t1.case.marbury-ubi-jus"], found.findings.view.map { it.doctrine.id }.toSet())
+        assertEquals(_s["defendant victim (that (<harm> <defendant> <victim>))"], held(found, "breach"))
+        assertEquals(emptySet(), held(found, "murder"), "to kill is not yet to murder")
+        assertEquals(emptySet(), held(found, "fault"), "nor to be at fault")
+        assertEquals(_s["security guard Miller"], held(findings(RecordSentences.SHOT_BY), "harm"))
+        for (neglect in _l[RecordSentences.INJURED_BY_NEGLIGENCE to "Howell Baker", RecordSentences.DIED_OF_NEGLIGENCE to "defendant Baker"]) {
+            assertEquals(_s[neglect.second], held(findings(neglect.first), "harm"), neglect.first.first)
+            assertEquals(1, held(findings(neglect.first), "fault").size, neglect.first.first)
+        }
+        assertEquals(emptySet(), held(findings(RecordSentences.STATE_ALLEGED_KILLED), "harm"), "that is the State's word")
+    }
+
+    @Test fun aConvictionTellsTheCrimeAndNotAnAttemptAtIt() {
+        assertEquals(_s["defendant Donald Williams"], held(findings(RecordSentences.CONVICTED_OF_MURDER), "murder"))
+        assertEquals(_s["defendant God (that (<murder> <defendant> <Donald Williams>))"], held(findings(RecordSentences.CONVICTED_OF_MURDER), "breach").filter { "God" in it }.toSet())
+        assertEquals(_s["defendant unnamed"], held(findings(RecordSentences.CONVICTED_OF_COUNTS), "harm"), "whom, the record does not say")
+        assertEquals(emptySet(), held(findings(RecordSentences.CONVICTED_OF_COUNTS), "injuredBy"), "and no one unnamed has a claim")
+        assertEquals(_s["Baltrip unnamed"], held(findings(RecordSentences.PLED_GUILTY), "harm"))
+        assertEquals(emptySet(), held(findings(RecordSentences.CONVICTED_OF_ATTEMPT), "murder"))
+        assertEquals(_s["Howell Baker"], held(findings(RecordSentences.TESTIFIED_FALSELY), "falseWitness"))
+    }
+
+    /** "The State further alleged that ... killed John Neely": one parser made the State the killer. */
+    @Test fun whatOneParserAloneReadsChargesNoOne() {
+        fun read(vararg readings: Pair<String, String>) = LegalFindings(tiers, StatedClauses.read(readings.withIndex().map { (i, r) -> "reader$i" j parsed(r) }.toSeries(), "r", "cause", tiers.chase.terms), "cause")
+        val turned = RecordSentences.KILLED.let { (words, edges) -> words to edges.replace("3>2>nsubj", "3>5>nsubj").replace("3>5>obj", "3>2>obj") }
+        assertEquals(_s["defendant victim"], held(read(RecordSentences.KILLED, RecordSentences.KILLED), "harm"))
+        assertEquals(emptySet(), held(read(RecordSentences.KILLED, turned), "harm"))
+        assertEquals(_s["defendant Donald Williams"], held(read(RecordSentences.CONVICTED_OF_MURDER, RecordSentences.CONVICTED_OF_MURDER_STANZA), "murder"), "though they draw the sentence otherwise")
+        // The court's finding is one clause to both, and what it found is one reading apiece: the contract with Hurd Lock, or breached with him.
+        val hung = RecordSentences.BREACHED.let { (words, edges) -> words to edges.split(' ').joinToString(" ") { if (it.endsWith(">nmod:with")) it.replaceBefore('>', "8").replace("nmod", "obl") else it } }
+        assertNotEquals(RecordSentences.BREACHED, hung)
+        assertEquals(1, held(read(RecordSentences.BREACHED, hung), "breach").size)
+        // One of them finds whom Howell agreed to pay, the other no one.
+        val whom = RecordSentences.AGREED_TO_PAY_ALLIED
+        assertEquals(_s["county allied"], held(read(whom, whom.first to whom.second.replace("5>6>iobj", "5>6>dep")), "promises").map { it.substringBefore(" (that") }.toSet())
+    }
+
+    /** In Smith, ... The defendant was convicted of theft: so was Smith, until the text comes back to its own case or begins another paragraph. */
+    @Test fun anotherCaseIsNotThisOne() {
+        val theft = RecordSentences.CONVICTED_OF_THEFT
+        fun thefts(vararg sentences: Pair<String, String>, apart: String = " ") = held(LegalFindings(tiers, StatedClauses.read(parsed(*sentences, apart = apart), "r", "cause", tiers.chase.terms), "cause"), "steal")
+        assertEquals(_s["defendant unnamed"], thefts(theft))
+        assertEquals(emptySet(), thefts(RecordSentences.IN_STATE_V_SMITH, theft))
+        assertEquals(_s["defendant unnamed"], thefts(RecordSentences.IN_STATE_V_SMITH, theft, apart = "\n\n"), "a paragraph of its own")
+        assertEquals(_s["defendant unnamed"], thefts(RecordSentences.IN_STATE_V_SMITH, RecordSentences.IN_THIS_CASE))
+        assertEquals(emptySet(), thefts(RecordSentences.IN_STATE_V_SMITH, RecordSentences.IN_SMITH, apart = "\n\n"), "by its short name")
+        assertEquals(_s["defendant unnamed"], thefts(RecordSentences.IN_SMITH), "where no case of that name is cited")
+        fun harms(vararg sentences: Pair<String, String>, apart: String = " ") = held(LegalFindings(tiers, StatedClauses.read(parsed(*sentences, apart = apart), "r", "cause", tiers.chase.terms), "cause"), "harm")
+        assertEquals(emptySet(), harms(RecordSentences.IN_STATE_V_SMITH, RecordSentences.IN_THIS_CASE, RecordSentences.IN_SMITH, RecordSentences.KILLED), "the short name opens it again")
+        // A text that has lost its paragraphs: its one line is longer than any, and Smith's story is as long as such stories are.
+        val lost = " ".repeat(2000)
+        assertEquals(emptySet(), harms(RecordSentences.IN_STATE_V_SMITH, theft, theft, theft, RecordSentences.KILLED, apart = lost))
+        assertEquals(_s["defendant victim"], harms(RecordSentences.IN_STATE_V_SMITH, theft, theft, theft, theft, RecordSentences.KILLED, apart = lost))
+        assertEquals(emptySet(), harms(RecordSentences.IN_STATE_V_SMITH, theft, theft, theft, theft, RecordSentences.KILLED))
+    }
+
+    @Test fun aManIsToKeepHisWord() {
+        val broken = findings(RecordSentences.BREACHED)
+        assertEquals(_s["t6.pufendorf.pacts-kept", "t5.liber-extra.pacta-nuda", "t5.grotius.appetitus-societatis", "t5.grotius.promises"], broken.doctrines("(<burden> <precision> <Hurd Lock> (that (<performs> <precision> <contract>)))"))
+        assertEquals(_s["precision Hurd Lock (that (<performs> <precision> <contract>))"], held(broken, "breach"))
+        assertEquals(emptySet(), held(findings(RecordSentences.AGREED_TO_PAY), "breach"))
+        assertEquals(1, held(findings(RecordSentences.AGREED_TO_PAY, RecordSentences.NOT_PAID), "breach").size)
+        assertEquals(emptySet(), held(findings(RecordSentences.NOT_PAID), "breach"), "who promised nothing broke no promise")
+        for (open in _l[RecordSentences.AGREED_IF, RecordSentences.AGREED_UNLESS, RecordSentences.AGREED_PROVIDED, RecordSentences.AGREED_UPON])
+            assertEquals(emptySet(), held(findings(open), "promises"), open.first)
+        assertEquals(_s["county allied"], held(findings(RecordSentences.AGREED_TO_PAY_ALLIED), "promises").map { it.substringBefore(" (that") }.toSet(), "to the one it is to be paid")
+    }
+
+    @Test fun hireSaleAndTheRecordOfThem() {
+        assertEquals(_s["t7.torah.wages-same-day"], findings(RecordSentences.HIRED).doctrines("(<burden> <Dayco> <Howell> (that (<paySameDay> <Dayco> <Howell>)))"))
+        assertEquals(_s["Dayco Howell (that (<paySameDay> <Dayco> <Howell>))"], held(findings(RecordSentences.HIRED, RecordSentences.WAGES_NOT_PAID), "breach"))
+        assertEquals(emptySet(), held(findings(RecordSentences.HIRED, RecordSentences.WAGES_PAID), "breach"), "he was paid")
+        assertEquals(emptySet(), held(findings(RecordSentences.HIRED_ATTORNEY), "hires"), "a lawyer is no hired labourer")
+        assertEquals(_s["Howell Baker (that (<disclose> <Howell> <defect>))"], held(findings(RecordSentences.SOLD_HOUSE, RecordSentences.CONCEALED_DEFECT), "breach"))
+        assertEquals(emptySet(), held(findings(RecordSentences.CONCEALED_DEFECT), "breach"), "he sold nothing")
+    }
+
+    @Test fun equityTheConstitutionAndDueProcess() {
+        val barred = findings(RecordSentences.SOUGHT_INJUNCTION, RecordSentences.BARRED_BY_LACHES)
+        assertEquals(_s["t3.case.smith-v-clay-laches", "t3.pomeroy.maxim-vigilant"], barred.denying("(<relief> <plaintiff> <injunction>)"))
+        assertEquals(emptySet(), findings(RecordSentences.SOUGHT_INJUNCTION).denying("(<relief> <plaintiff> <injunction>)"))
+        val void = findings(RecordSentences.ORDINANCE_VIOLATES)
+        assertEquals(_s["t4.federalist.78", "t1.case.marbury-say-what-law-is"], void.doctrines("(<void> <ordinance>)"))
+        assertEquals(_s["t4.us.supremacy"], void.doctrines("(<overrides> <usConstitution> <ordinance>)"))
+        assertEquals(_s["t4.us.fourteenth"], findings(RecordSentences.DEPRIVED).doctrines("(<immunity> <Howell> <city> (that (<deprive> <city> <Howell> (<without> <dueProcessOfLaw>))))"))
+    }
+
+    /** The deontic root: what one owes, the other may claim; what one is permitted, the other has no right to stop. */
+    @Test fun whatIsOwedIsClaimed() {
+        val law = tiers.law()
+        for (told in _l["(<permit> <doe> <roe> (that (<enters> <doe>)))", "(<noright> <moe> <poe> (that (<passes> <poe>)))"]) law.tell(law.terms.read(told))
+        law.run()
+        assertTrue(law.holds(law.terms.read("(<noright> <roe> <doe> (that (<enters> <doe>)))")))
+        assertTrue(law.holds(law.terms.read("(<permit> <poe> <moe> (that (<passes> <poe>)))")))
+        assertTrue("Howell Dayco (that (<paySameDay> <Dayco> <Howell>))" in held(findings(RecordSentences.HIRED), "claim"))
+        // "If he summons to court, let him go."
+        val summoned = findings(RecordSentences.COMPLAINT_FILED, RecordSentences.SERVED)
+        assertEquals(_s["t6.xii.summons"], summoned.doctrines("(<burden> <defendant> <plaintiff> (that (<appear> <defendant>)))"))
+        assertEquals(_s["defendant plaintiff (that (<appear> <defendant>))"], held(summoned, "breach"))
+        assertEquals(emptySet(), held(findings(RecordSentences.COMPLAINT_FILED, RecordSentences.SERVED_MAY), "breach"), "whether he came is not told")
     }
 
     private class Fixture(val ctx: ModuleContext, val documents: InMemoryProjectCorpus, val english: DocumentEnglishWire, val legal: LegalTiersWire, val owner: CompletableJob)

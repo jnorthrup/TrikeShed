@@ -143,6 +143,40 @@ class LogicChaseTest {
         assertEquals(1, c.facts.n)
     }
 
+    /** What is said of everyone is read of whoever the record tells to have done it, or not to have; of the rest it says nothing here. */
+    @Test fun whatNoOneShallDoIsReadOfWhoeverDidIt() {
+        val law = "(forall (x y) (and (embargo x God (that (steal x y))) (embargo x God (that (murder x y)))))"
+        val c = chase("(steal doe roe) (not (murder doe roe)) (Party poe)", law).run()
+        fun embargoes(c: LogicChase) = c.relations[c.terms.name("embargo")]?.rows?.toIntArray()?.map { c.terms.text(c.facts[it]) }?.toSet() ?: emptySet<String>()
+        assertEquals(_s["(<embargo> <doe> <God> (that (<steal> <doe> <roe>)))", "(<embargo> <doe> <God> (that (<murder> <doe> <roe>)))"], embargoes(c))
+        assertEquals(0, c.unread.n)
+        assertEquals(_s[_s["(<steal> <doe> <roe>)"]], c.premises("(embargo doe God (that (steal doe roe)))"))
+        // A condition of the law's own is kept, and what neither it nor the act names leaves the sentence unread.
+        val state = chase("(State tennessee) (deprive tennessee doe) (deprive poe roe)", "(forall (s x) (if (State s) (immunity x s (that (deprive s x)))))").run()
+        assertTrue(state.holds("(immunity doe tennessee (that (deprive tennessee doe)))"))
+        assertFalse(state.holds("(immunity roe poe (that (deprive poe roe)))"))
+        assertEquals(1, chase("(steal doe)", "(forall (x y) (embargo x y (that (steal x))))").run().unread.n)
+        assertEquals(1, chase("$law (steal doe roe)").run().unread.toIntArray().toSet().size, "a text read as whole says it of everyone or not at all")
+    }
+
+    /** IKL: `(p)` says that the proposition p holds. */
+    @Test fun aPropositionHoldsWhenWhatItSaysDoes() {
+        val breach = "(forall (x y p) (if (and (embargo x y p) (p)) (breach x y p))) (forall (x y p) (if (and (burden x y p) (not (p))) (breach x y p)))"
+        val law = "(forall (x y) (embargo x y (that (harm x y)))) (forall (x y g) (if (owes x y g) (burden x y (that (pays x y g)))))"
+        val c = chase("(owes doe roe rent) (owes poe roe rent) (owes moe roe rent) (harm doe roe) (not (harm poe roe)) (not (pays poe roe rent)) (pays moe roe rent)", "$breach $law").run()
+        val breaches = c.relations[c.terms.name("breach")]!!.rows.toIntArray().map { c.terms.text(c.facts[it]) }.toSet()
+        assertEquals(_s["(<breach> <doe> <roe> (that (<harm> <doe> <roe>)))", "(<breach> <poe> <roe> (that (<pays> <poe> <roe> <rent>)))"], breaches, "doe's rent no one tells of")
+        assertEquals(_s[_s["(<burden> <poe> <roe> (that (<pays> <poe> <roe> <rent>)))", "(not (<pays> <poe> <roe> <rent>))"]], c.premises("(breach poe roe (that (pays poe roe rent)))"))
+        // Whichever rule comes first, the acts are all told before it is asked whether they were.
+        val late = chase("(robs doe roe)", "$breach $law (forall (x y) (if (robs x y) (hurts x y))) (forall (x y) (if (hurts x y) (harm x y)))").run()
+        assertTrue(late.holds("(breach doe roe (that (harm doe roe)))"))
+        assertEquals(1, late.ask(late.term("(exists (p) (and (embargo doe roe p) (p)))")).size)
+        // An act known only once it is settled that another was not done is told after the embargo, and the breach waits for it.
+        val settled = chase("(Landlord doe roe) (opens doe roe) (forall (x y) (if (and (opens x y) (not (bidden x y))) (enters x y)))",
+            "$breach (forall (x y) (if (Landlord x y) (embargo x y (that (enters x y)))))").run()
+        assertTrue(settled.holds("(breach doe roe (that (enters doe roe)))"))
+    }
+
     @Test fun aQuestionIsAskedInClifOrCgif() {
         val c = chase("""(inFamily d1 pacta) (inFamily d2 pacta) (inFamily d3 other) (doctrineTier d1 7) (doctrineTier d2 5) (doctrineTier d3 7)
             (forall (x y) (if (TierAbove x y) (Tier x))) (TierAbove 7 5)""").run()

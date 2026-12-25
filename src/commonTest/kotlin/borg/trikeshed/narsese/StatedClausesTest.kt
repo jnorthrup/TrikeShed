@@ -218,7 +218,7 @@ class StatedClausesTest {
     @Test fun whatACourtFindsIsPassedOnAndNotStated() {
         val (finds, found) = read(RecordSentences.FOUND_FRAUD)
         assertTrue("(<stated> <r#0.3>)" in texts(finds.atoms))
-        assertTrue(texts(found.atoms).containsAll(_l["(<said> <r#0.6> <r#0.3>)", "(<nsubj> <r#0.6> <Smith>)", "(<hangs> <r#0.6> <Jones> \"nmod:of\" \"\$20,000\")"]), texts(found.atoms).toString())
+        assertTrue(texts(found.atoms).containsAll(_l["(<said> <r#0.6> <r#0.3>)", "(<nsubj> <r#0.6> <Smith>)", "(<obl:of> <r#0.6> \"\$20,000\")"]), texts(found.atoms).toString())
         assertFalse("(<stated> <r#0.6>)" in texts(found.atoms))
         assertTrue("(<saidNot> <r#0.8> <r#0.3>)" in texts(read(RecordSentences.FOUND_NOT_RETURNED).last().atoms))
         assertTrue("(<cites> <r#0.8>)" in texts(read(RecordSentences.CITED_FRAUD).first().atoms))

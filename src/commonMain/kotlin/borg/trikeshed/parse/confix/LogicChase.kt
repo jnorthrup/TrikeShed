@@ -28,6 +28,9 @@ class LogicAnswer(val bound: IntArray, val premises: IntArray)
  * rule for each atom it concludes, and every rule fires on every binding until no fact is new. Each fact keeps every
  * derivation of it, so a conclusion's proof is read from [steps] down to the sentences told. An implication that concludes
  * no atom (an `exists`, an `or`, a comparison) concludes nothing here: it is one of the [checks] the facts are held to.
+ *
+ * What an open sentence says of everyone, that no one is to steal, is read of those the facts say it of: whoever stole, and
+ * whoever did not. And `(p)` says, as in IKL, that the proposition `p` holds.
  */
 class LogicChase(val terms: LogicTerms = LogicTerms()) {
     /** Terms by ordinal, in the order they were told or derived. */
@@ -44,6 +47,8 @@ class LogicChase(val terms: LogicTerms = LogicTerms()) {
     /** The rule and the premises of every derivation in [steps]. */
     val taken: HashSet<List<Int>> = HashSet()
     val less: TermCode = terms.name("<")
+    /** The relations of every [matter] read, stated: what `(p)` may come to. */
+    val matters: HashSet<Int> = HashSet()
 
     fun holds(fact: TermCode): Boolean = fact in ordinals
 
@@ -64,6 +69,14 @@ class LogicChase(val terms: LogicTerms = LogicTerms()) {
             terms.and, terms.or, terms.`if`, terms.iff, terms.forall, terms.exists, terms.equal, terms.that, less -> false
             else -> e[0] >= 0
         }
+    }
+
+    /** Whether [term] is `(p)`: that the proposition the variable p stands for holds. */
+    fun proposes(term: TermCode): Boolean = terms.elements(term).let { it != null && it.size == 1 && it[0] < 0 }
+
+    /** What [sentence] says is owed, forbidden or allowed, where it says so of an atom: `(steal x y)` of `(embargo x God (that (steal x y)))`. */
+    fun matter(sentence: TermCode): TermCode? = atom(sentence)?.toList()?.firstNotNullOfOrNull { part ->
+        terms.elements(part)?.takeIf { it[0] == terms.that && atomic(it[1]) }?.let { if (terms.head(it[1]) == terms.not) terms.elements(it[1])!![1] else it[1] }
     }
 
     /** File [fact]; false when it is held already. */
@@ -102,20 +115,22 @@ class LogicChase(val terms: LogicTerms = LogicTerms()) {
         val e = terms.elements(formula)
         return when {
             atomic(formula) && !(closed && e?.get(0) == terms.not) -> _s[relation(formula) j absent]
+            proposes(formula) -> matters.mapTo(HashSet()) { it j absent }
+            !closed && e?.get(0) == terms.not && proposes(e[1]) -> matters.mapTo(HashSet()) { (-1 - it) j absent }
             e == null || e[0] == terms.equal || e[0] == less -> emptySet()
             else -> (1 until e.size).filter { e[it] >= 0 && !(it == 1 && (e[0] == terms.forall || e[0] == terms.exists)) }
                 .flatMapTo(HashSet()) { reads(e[it], closed, absent || e[0] != terms.and && e[0] != terms.or && e[0] != terms.exists) }
         }
     }
 
-    /** Whether every atom of [formula] has a predicate that is a name. */
+    /** Whether every atom of [formula] has a predicate that is a name, or [proposes]. */
     fun firstOrder(formula: TermCode): Boolean {
         val e = terms.elements(formula) ?: return formula >= 0
         return when (e[0]) {
             terms.equal, less -> true
             terms.forall, terms.exists -> firstOrder(e[2])
             terms.and, terms.or, terms.not, terms.`if`, terms.iff -> (1 until e.size).all { firstOrder(e[it]) }
-            else -> atomic(formula)
+            else -> atomic(formula) || proposes(formula)
         }
     }
 
@@ -129,11 +144,16 @@ class LogicChase(val terms: LogicTerms = LogicTerms()) {
             terms.iff -> { read(e[2], source, closed, given + e[1], axiom); read(e[1], source, closed, given + e[2], axiom) }
             else -> {
                 val body = if (given.size == 1) given[0] else terms.list(_a[terms.and] + given)
+                val matter = if (atomic(sentence)) matter(sentence) else null
+                if (matter != null) matters += relation(matter)
+                fun bindsAll(more: IntArray = LogicTerms.NONE): Boolean = (binds(body, closed) + more.toSet()).containsAll(terms.free(sentence).toList())
                 when {
                     given.isEmpty() && atomic(sentence) && terms.ground(sentence) -> { tell(sentence); sources.getOrPut(sentence) { IntColumn(1) }.add(source) }
+                    !closed && matter != null && firstOrder(body) && !bindsAll() && bindsAll(terms.free(matter)) ->
+                        read(sentence, source, closed, given + terms.list(_a[terms.or, matter, terms.list(_a[terms.not, matter])]), axiom)
                     given.isEmpty() || !firstOrder(body) || !firstOrder(sentence) -> unread.add(axiom)
                     !atomic(sentence) -> checks += LogicRule(checks.size, source, axiom, body, sentence, closed)
-                    binds(body, closed).containsAll(terms.free(sentence).toList()) -> rules += LogicRule(rules.size, source, axiom, body, sentence, closed)
+                    bindsAll() -> rules += LogicRule(rules.size, source, axiom, body, sentence, closed)
                     else -> unread.add(axiom)
                 }
             }
@@ -287,9 +307,15 @@ class LogicSearch(val chase: LogicChase, width: Int, val closed: Boolean, val mo
 
     fun not(term: TermCode): TermCode = if (terms.head(term) == terms.not) terms.elements(term)!![1] else terms.list(_a[terms.not, term])
 
+    /** What `(p)` says as bound, or `(not (p))` denies: the atom p proposes. Null while p stands for none. */
+    fun proposed(term: TermCode): TermCode? = terms.elements(bound[-1 - terms.elements(term)!![0]].takeIf { it != UNBOUND } ?: return null)
+        ?.takeIf { it[0] == terms.that && chase.atomic(it[1]) && terms.ground(it[1]) }?.get(1)
+
     /** Every way [goal] holds; stops when [then] says so. */
     fun one(goal: TermCode, then: () -> Boolean): Boolean {
         val e = terms.elements(goal) ?: return meet(goal, then)
+        if (chase.proposes(goal)) return one(proposed(goal) ?: return false, then)
+        if (e[0] == terms.not && chase.proposes(e[1])) return one(not(proposed(e[1]) ?: return false), then)
         return when (e[0]) {
             terms.and -> all(e.copyOfRange(1, e.size), then)
             terms.exists -> one(e[2], then)

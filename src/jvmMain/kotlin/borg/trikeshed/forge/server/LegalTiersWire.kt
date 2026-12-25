@@ -148,7 +148,7 @@ class LegalTiersWire(
 
         /**
          * The modules under [corpus], filed by their path in it, in the order they import each other: the manifest, the tiers, then
-         * the printed scans and what they settle; the lexicon apart.
+         * the printed scans and what they settle; the lexicon and the deontic root apart.
          */
         suspend fun read(corpus: File): LegalTiers = withContext(Dispatchers.IO) {
             fun modules(files: List<File>): Series<LegalModule> {
@@ -157,8 +157,9 @@ class LegalTiersWire(
             }
             val tiers = File(corpus, "tiers/seven-tiers.clif")
             val lexicon = File(corpus, "tiers/lexicon.clif")
-            val scans = tiers.parentFile.listFiles().orEmpty().filter { it.extension == "clif" && it != tiers && it != lexicon }.sortedBy { it.name }
-            LegalTiers(modules(_l[File(corpus, "seed-manifest/manifest.clif"), tiers] + scans), modules(_l[lexicon]))
+            val root = File(corpus, "tiers/deontic-root.clif")
+            val scans = tiers.parentFile.listFiles().orEmpty().filter { it.extension == "clif" && it != tiers && it != lexicon && it != root }.sortedBy { it.name }
+            LegalTiers(modules(_l[File(corpus, "seed-manifest/manifest.clif"), tiers] + scans), modules(_l[lexicon]), modules(_l[root]))
         }
 
         /** The facts applied; a corpus with no doctrine applies none and retracts what an earlier read published. */

@@ -6,10 +6,10 @@ import borg.trikeshed.lib.*
  * A parse written out as CoreNLP draws it, so a test reads the parser's own answer without the parser: each sentence is its
  * `word/lemma/TAG` tokens (`word/lemma/TAG/NER` where the entity tag is not `O`) and its `governor>dependent>relation` edges.
  */
-fun parsed(vararg sentences: Pair<String, String>): NlpDocument {
+fun parsed(vararg sentences: Pair<String, String>, apart: String = " "): NlpDocument {
     val text = StringBuilder()
     val read = sentences.mapIndexed { index, (words, edges) ->
-        if (text.isNotEmpty()) text.append(' ')
+        if (text.isNotEmpty()) text.append(apart)
         val begin = text.length
         val tokens = words.split(' ').mapIndexed { i, token ->
             val parts = token.split('/')
@@ -302,4 +302,74 @@ object RecordSentences {
         "0>2>root 2>1>nsubj 4>3>det 2>4>obj 6>5>case 2>6>obl:on 6>7>nummod 6>8>punct 6>9>nummod 2>10>punct"
     val DAYCO_ANSWERED_SEPTEMBER = "Dayco/Dayco/NNP/ORGANIZATION answered/answer/VBD the/the/DT complaint/complaint/NN on/on/IN September/September/NNP/DATE 20/20/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ././." to
         "0>2>root 2>1>nsubj 4>3>det 2>4>obj 6>5>case 2>6>obl:on 6>7>nummod 6>8>punct 6>9>nummod 2>10>punct"
+    val KILLED = "The/the/DT defendant/defendant/NN killed/kill/VBD the/the/DT victim/victim/NN ././." to
+        "0>3>root 2>1>det 3>2>nsubj 5>4>det 3>5>obj 3>6>punct"
+    val SHOT_BY = "Miller/Miller/NNP/PERSON was/be/VBD shot/shoot/VBN by/by/IN the/the/DT security/security/NN/TITLE guard/guard/NN/TITLE ././." to
+        "0>3>root 3>1>nsubj:pass 3>2>aux:pass 7>4>case 7>5>det 7>6>compound 3>7>obl:agent 3>8>punct"
+    val INJURED_BY_NEGLIGENCE = "Baker/Baker/NNP/PERSON was/be/VBD injured/injure/VBN by/by/IN Howell/Howell/NNP/PERSON 's/'s/POS negligence/negligence/NN ././." to
+        "0>3>root 3>1>nsubj:pass 3>2>aux:pass 7>4>case 7>5>nmod:poss 5>6>case 3>7>obl:agent 3>8>punct"
+    val DIED_OF_NEGLIGENCE = "Baker/Baker/NNP/PERSON died/die/VBD as/as/IN a/a/DT result/result/NN of/of/IN the/the/DT defendant/defendant/NN 's/'s/POS negligence/negligence/NN ././." to
+        "0>2>root 2>1>nsubj 5>3>case 5>4>det 2>5>obl:as 10>6>case 8>7>det 10>8>nmod:poss 8>9>case 5>10>nmod:of 2>11>punct"
+    val CONVICTED_OF_MURDER = "The/the/DT jury/jury/NN convicted/convict/VBD the/the/DT defendant/defendant/NN of/of/IN the/the/DT first/first/JJ/ORDINAL degree/degree/NN premeditated/premeditated/JJ murder/murder/NN/CRIMINAL_CHARGE of/of/IN Donald/Donald/NNP/PERSON Williams/Williams/NNP/PERSON ././." to
+        "0>3>root 2>1>det 3>2>nsubj 5>4>det 3>5>obj 9>6>case 9>7>det 9>8>amod 5>9>nmod:of 11>10>amod 9>11>dep 14>12>case 14>13>compound 11>14>nmod:of 3>15>punct"
+    val CONVICTED_OF_COUNTS = "The/the/DT defendant/defendant/NN was/be/VBD convicted/convict/VBN of/of/IN two/two/CD/CRIMINAL_CHARGE counts/count/NNS/CRIMINAL_CHARGE of/of/IN/CRIMINAL_CHARGE aggravated/aggravated/JJ/CRIMINAL_CHARGE assault/assault/NN/CRIMINAL_CHARGE ././." to
+        "0>4>root 2>1>det 4>2>nsubj:pass 4>3>aux:pass 7>5>case 7>6>nummod 4>7>obl:of 10>8>case 10>9>amod 7>10>nmod:of 4>11>punct"
+    val CONVICTED_OF_ATTEMPT = "The/the/DT defendant/defendant/NN was/be/VBD convicted/convict/VBN of/of/IN attempted/attempt/VBN second/second/JJ/CRIMINAL_CHARGE degree/degree/NN/CRIMINAL_CHARGE murder/murder/NN/CRIMINAL_CHARGE ././." to
+        "0>4>root 2>1>det 4>2>nsubj:pass 4>3>aux:pass 9>5>case 8>6>amod 8>7>amod 9>8>compound 4>9>obl:of 4>10>punct"
+    val PLED_GUILTY = "Baltrip/Baltrip/NNP/PERSON pled/plead/VBD guilty/guilty/JJ to/to/IN assault/assault/NN/CRIMINAL_CHARGE ././." to
+        "0>2>root 2>1>nsubj 2>3>xcomp 5>4>case 3>5>obl:to 2>6>punct"
+    val BREACHED = "The/the/DT trial/trial/NN court/court/NN found/find/VBD that/that/IN Precision/Precision/NNP had/have/VBD breached/breach/VBN its/its/PRP\$ contract/contract/NN with/with/IN Hurd/Hurd/NNP/ORGANIZATION Lock/Lock/NNP/ORGANIZATION ././." to
+        "0>4>root 3>1>det 3>2>compound 4>3>nsubj 8>5>mark 8>6>nsubj 8>7>aux 4>8>ccomp 10>9>nmod:poss 8>10>obj 13>11>case 13>12>compound 10>13>nmod:with 4>14>punct"
+    val AGREED_TO_PAY = "Howell/Howell/NNP/PERSON agreed/agree/VBD to/to/TO pay/pay/VB the/the/DT commission/commission/NN ././." to
+        "0>2>root 2>1>nsubj 4>1>nsubj:xsubj 4>3>mark 2>4>xcomp 6>5>det 4>6>obj 2>7>punct"
+    val NOT_PAID = "Howell/Howell/NNP/PERSON did/do/VBD not/not/RB pay/pay/VB the/the/DT commission/commission/NN ././." to
+        "0>4>root 4>1>nsubj 4>2>aux 4>3>advmod 6>5>det 4>6>obj 4>7>punct"
+    val HIRED = "Dayco/Dayco/NNP/ORGANIZATION hired/hire/VBD Howell/Howell/NNP/PERSON ././." to
+        "0>2>root 2>1>nsubj 2>3>obj 2>4>punct"
+    val WAGES_NOT_PAID = "Dayco/Dayco/NNP/ORGANIZATION did/do/VBD not/not/RB pay/pay/VB Howell/Howell/NNP/PERSON his/he/PRP\$ wages/wages/NNS ././." to
+        "0>4>root 4>1>nsubj 4>2>aux 4>3>advmod 4>5>iobj 7>6>nmod:poss 4>7>obj 4>8>punct"
+    val HIRED_ATTORNEY = "Dayco/Dayco/NNP/ORGANIZATION hired/hire/VBD an/a/DT attorney/attorney/NN/TITLE ././." to
+        "0>2>root 2>1>nsubj 4>3>det 2>4>obj 2>5>punct"
+    val SOLD_HOUSE = "Howell/Howell/NNP/PERSON sold/sell/VBD the/the/DT house/house/NN to/to/IN Baker/Baker/NNP/PERSON ././." to
+        "0>2>root 2>1>nsubj 4>3>det 2>4>obj 6>5>case 2>6>obl:to 2>7>punct"
+    val CONCEALED_DEFECT = "Howell/Howell/NNP/PERSON concealed/conceal/VBD the/the/DT defect/defect/NN from/from/IN Baker/Baker/NNP/PERSON ././." to
+        "0>2>root 2>1>nsubj 4>3>det 2>4>obj 6>5>case 2>6>obl:from 2>7>punct"
+    val SOUGHT_INJUNCTION = "The/the/DT plaintiff/plaintiff/NN sought/seek/VBD an/a/DT injunction/injunction/NN ././." to
+        "0>3>root 2>1>det 3>2>nsubj 5>4>det 3>5>obj 3>6>punct"
+    val BARRED_BY_LACHES = "The/the/DT trial/trial/NN court/court/NN found/find/VBD that/that/IN the/the/DT plaintiff/plaintiff/NN 's/'s/POS claim/claim/NN was/be/VBD barred/bar/VBN by/by/IN laches/laches/NN ././." to
+        "0>4>root 3>1>det 3>2>compound 4>3>nsubj 11>5>mark 7>6>det 9>7>nmod:poss 7>8>case 11>9>nsubj:pass 11>10>aux:pass 4>11>ccomp 13>12>case 11>13>obl:agent 4>14>punct"
+    val ORDINANCE_VIOLATES = "The/the/DT ordinance/ordinance/NN violates/violate/VBZ the/the/DT Fourteenth/fourteenth/JJ/ORDINAL Amendment/amendment/NN to/to/IN the/the/DT United/United/NNP/COUNTRY States/States/NNP/COUNTRY Constitution/Constitution/NNP ././." to
+        "0>3>root 2>1>det 3>2>nsubj 6>4>det 6>5>amod 3>6>obj 11>7>case 11>8>det 10>9>compound 11>10>compound 6>11>nmod:to 3>12>punct"
+    val DEPRIVED = "The/the/DT city/city/NN deprived/deprive/VBN Howell/Howell/NNP/PERSON of/of/IN his/he/PRP\$ property/property/NN without/without/IN due/due/JJ process/process/NN ././." to
+        "0>3>root 2>1>det 3>2>nsubj 3>4>obj 7>5>case 7>6>nmod:poss 4>7>nmod:of 10>8>case 10>9>amod 3>10>obl:without 3>11>punct"
+    val TESTIFIED_FALSELY = "Howell/Howell/NNP/PERSON testified/testify/VBD falsely/falsely/RB against/against/IN Baker/Baker/NNP/PERSON ././." to
+        "0>2>root 2>1>nsubj 2>3>advmod 5>4>case 2>5>obl:against 2>6>punct"
+    val NEVER_RETURNED_STANZA = "Bentley/Bentley/NNP/PERSON never/never/RB returned/return/VBD the/the/DT \$/\$/\$/MONEY 58,000/58000/CD/MONEY ././." to
+        "3>1>nsubj 3>2>advmod 0>3>root 5>4>det 3>5>obj 5>6>nummod 3>7>punct"
+    val IN_STATE_V_SMITH = "In/in/IN State/state/NN v./v./IN Smith/Smith/NNP/PERSON ,/,/, the/the/DT defendant/defendant/NN was/be/VBD convicted/convict/VBN of/of/IN theft/theft/NN/CRIMINAL_CHARGE ././." to
+        "0>9>root 2>1>case 9>2>obl:in 4>3>case 2>4>nmod:v. 9>5>punct 7>6>det 9>7>nsubj:pass 9>8>aux:pass 11>10>case 9>11>obl:of 9>12>punct"
+    val IN_SMITH = "In/in/IN Smith/Smith/NNP/PERSON ,/,/, the/the/DT defendant/defendant/NN was/be/VBD convicted/convict/VBN of/of/IN theft/theft/NN/CRIMINAL_CHARGE ././." to
+        "0>7>root 2>1>case 7>2>obl:in 7>3>punct 5>4>det 7>5>nsubj:pass 7>6>aux:pass 9>8>case 7>9>obl:of 7>10>punct"
+    val IN_THIS_CASE = "In/in/IN this/this/DT case/case/NN ,/,/, the/the/DT defendant/defendant/NN was/be/VBD convicted/convict/VBN of/of/IN theft/theft/NN/CRIMINAL_CHARGE ././." to
+        "0>8>root 3>1>case 3>2>det 8>3>obl:in 8>4>punct 6>5>det 8>6>nsubj:pass 8>7>aux:pass 10>9>case 8>10>obl:of 8>11>punct"
+    val CONVICTED_OF_THEFT = "The/the/DT defendant/defendant/NN was/be/VBD convicted/convict/VBN of/of/IN theft/theft/NN/CRIMINAL_CHARGE ././." to
+        "0>4>root 2>1>det 4>2>nsubj:pass 4>3>aux:pass 6>5>case 4>6>obl:of 4>7>punct"
+    val STATE_ALLEGED_KILLED = "The/the/DT State/state/NN alleged/allege/VBD that/that/IN Howell/Howell/NNP/PERSON killed/kill/VBD Baker/Baker/NNP/PERSON ././." to
+        "0>3>root 2>1>det 3>2>nsubj 6>4>mark 6>5>nsubj 3>6>ccomp 6>7>obj 3>8>punct"
+    val AGREED_TO_PAY_ALLIED = "The/the/DT county/county/NN agreed/agree/VBD to/to/TO pay/pay/VB Allied/Allied/NNP a/a/DT commission/commission/NN ././." to
+        "0>3>root 2>1>det 3>2>nsubj 5>2>nsubj:xsubj 5>4>mark 3>5>xcomp 5>6>iobj 8>7>det 5>8>obj 3>9>punct"
+    val CONVICTED_OF_MURDER_STANZA = "The/the/DT jury/jury/NN convicted/convict/VBD the/the/DT defendant/defendant/NN of/of/IN the/the/DT first/first/JJ/ORDINAL degree/degree/NN premeditated/premeditate/VBN murder/murder/NN/CRIMINAL_CHARGE of/of/IN Donald/Donald/NNP/PERSON Williams/Williams/NNP/PERSON ././." to
+        "2>1>det 3>2>nsubj 0>3>root 5>4>det 3>5>obj 9>6>case 9>7>det 9>8>amod 5>9>nmod:of 11>10>amod 9>11>nmod 13>12>case 11>13>nmod:of 13>14>flat 3>15>punct"
+    val COMPLAINT_FILED = "The/the/DT plaintiff/plaintiff/NN filed/file/VBD a/a/DT complaint/complaint/NN on/on/IN May/May/NNP/DATE 1/1/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ././." to
+        "0>3>root 2>1>det 3>2>nsubj 5>4>det 3>5>obj 7>6>case 3>7>obl:on 7>8>nummod 7>9>punct 7>10>nummod 3>11>punct"
+    val WAGES_PAID = "Dayco/Dayco/NNP/ORGANIZATION paid/pay/VBD Howell/Howell/NNP/PERSON his/he/PRP\$ wages/wages/NNS ././." to
+        "0>2>root 2>1>nsubj 2>3>iobj 5>4>nmod:poss 2>5>obj 2>6>punct"
+    val AGREED_IF = "Howell/Howell/NNP/PERSON agreed/agree/VBD to/to/TO pay/pay/VB the/the/DT commission/commission/NN if/if/IN Baker/Baker/NNP/PERSON sold/sell/VBD the/the/DT house/house/NN ././." to
+        "0>2>root 2>1>nsubj 4>1>nsubj:xsubj 4>3>mark 2>4>xcomp 6>5>det 4>6>obj 9>7>mark 9>8>nsubj 4>9>advcl:if 11>10>det 9>11>obj 2>12>punct"
+    val AGREED_UNLESS = "Unless/unless/IN Baker/Baker/NNP/PERSON objected/object/VBD ,/,/, Howell/Howell/NNP/PERSON agreed/agree/VBD to/to/TO repair/repair/VB the/the/DT roof/roof/NN ././." to
+        "0>6>root 3>1>mark 3>2>nsubj 6>3>advcl:unless 6>4>punct 6>5>nsubj 8>5>nsubj:xsubj 8>7>mark 6>8>xcomp 10>9>det 8>10>obj 6>11>punct"
+    val AGREED_PROVIDED = "Howell/Howell/NNP/PERSON promised/promise/VBD to/to/TO repair/repair/VB the/the/DT roof/roof/NN provided/provide/VBD that/that/IN Baker/Baker/NNP/PERSON paid/pay/VBD him/he/PRP ././." to
+        "0>2>root 2>1>nsubj 4>1>nsubj:xsubj 4>3>mark 2>4>xcomp 6>5>det 4>6>obj 4>7>dep 10>8>mark 10>9>nsubj 7>10>ccomp 10>11>obj 2>12>punct"
+    val AGREED_UPON = "Howell/Howell/NNP/PERSON agreed/agree/VBD to/to/TO pay/pay/VB the/the/DT commission/commission/NN upon/upon/IN the/the/DT sale/sale/NN of/of/IN the/the/DT house/house/NN ././." to
+        "0>2>root 2>1>nsubj 4>1>nsubj:xsubj 4>3>mark 2>4>xcomp 6>5>det 4>6>obj 9>7>case 9>8>det 4>9>obl:upon 12>10>case 12>11>det 9>12>nmod:of 2>13>punct"
 }
