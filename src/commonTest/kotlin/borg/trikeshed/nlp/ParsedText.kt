@@ -422,4 +422,36 @@ object RecordSentences {
         "0>4>root 2>1>det 4>2>nsubj 6>2>nsubj 4>3>cop 6>5>cc 4>6>conj:and 4>7>punct"
     val DUTY_IS_DISCRETIONARY = "The/the/DT clerk/clerk/NN/TITLE 's/'s/POS duty/duty/NN to/to/TO issue/issue/VB the/the/DT summons/summons/NNS is/be/VBZ discretionary/discretionary/JJ ././." to
         "0>10>root 2>1>det 4>2>nmod:poss 2>3>case 6>4>nsubj 6>5>mark 10>6>csubj 8>7>det 6>8>obj 10>9>cop 10>11>punct"
+    val EMPLOYED_KING = "Pro-Man/Pro-Man/NNP employed/employ/VBD Plaintiff/Plaintiff/NNP ////HYPH Appellant/Appellant/NNP/PERSON Keith/Keith/NNP/PERSON King/King/NNP/PERSON and/and/CC assigned/assign/VBD him/he/PRP to/to/TO work/work/VB at/at/IN Dayco/Dayco/NNP/ORGANIZATION ././." to
+        "0>2>root 2>1>nsubj 9>1>nsubj 5>3>compound 5>4>punct 7>5>compound 7>6>compound 2>7>obj 9>8>cc 2>9>conj:and 9>10>obj 12>10>nsubj:xsubj 12>11>mark 9>12>xcomp 14>13>case 12>14>obl:at 2>15>punct"
+    val EMPLOYED_KING_STANZA = "Pro-Man/Pro-Man/NNP employed/employ/VBD Plaintiff/Plaintiff/NNP ////, Appellant/Appellant/NNP/PERSON Keith/Keith/NNP/PERSON King/King/NNP/PERSON and/and/CC assigned/assign/VBD him/he/PRP to/to/TO work/work/VB at/at/IN Dayco/Dayco/NNP/ORGANIZATION ././." to
+        "2>1>nsubj 9>1>nsubj 0>2>root 6>3>compound 5>4>cc 3>5>conj:/ 6>5>compound 2>6>obj 6>7>flat 9>8>cc 2>9>conj:and 9>10>obj 12>10>nsubj:xsubj 12>11>mark 9>12>xcomp 14>13>case 12>14>obl:at 2>15>punct"
+    val OPINION_CONVICTED = "OPINION/opinion/NN The/the/DT defendant/defendant/NN ,/,/, Ronald/Ronald/NNP/PERSON Prentice/Prentice/NNP/PERSON ,/,/, was/be/VBD convicted/convict/VBN of/of/IN two/two/CD/CRIMINAL_CHARGE counts/count/NNS/CRIMINAL_CHARGE of/of/IN/CRIMINAL_CHARGE aggravated/aggravated/JJ/CRIMINAL_CHARGE assault/assault/NN/CRIMINAL_CHARGE ././." to
+        "0>9>root 3>1>compound 3>2>det 9>3>nsubj:pass 3>4>punct 6>5>compound 3>6>appos 3>7>punct 9>8>aux:pass 12>10>case 12>11>nummod 9>12>obl:of 15>13>case 15>14>amod 12>15>nmod:of 9>16>punct"
+    val PARTIES_AGREED = "The/the/DT parties/party/NNS entered/enter/VBD into/into/IN an/a/DT agreement/agreement/NN ././." to
+        "0>3>root 2>1>det 3>2>nsubj 6>4>case 6>5>det 3>6>obl:into 3>7>punct"
+    val SIGNED_BY_TWO_STANZA = "The/the/DT contract/contract/NN was/be/VBD signed/sign/VBN by/by/IN Daniel/Daniel/NNP/PERSON and/and/CC by/by/IN Howell/Howell/NNP/PERSON ././." to
+        "2>1>det 4>2>nsubj:pass 4>3>aux:pass 0>4>root 6>5>case 4>6>obl:agent 9>7>cc 9>8>case 4>9>obl:agent 6>9>conj:and 4>10>punct"
+    val REACHED_SETTLEMENT = "Howell/Howell/NNP/PERSON and/and/CC Baker/Baker/NNP/PERSON reached/reach/VBD a/a/DT settlement/settlement/NN ././." to
+        "0>4>root 4>1>nsubj 3>2>cc 1>3>conj:and 4>3>nsubj 6>5>det 4>6>obj 4>7>punct"
+    val BREACHED_TERMS = "Howell/Howell/NNP/PERSON breached/breach/VBD the/the/DT terms/term/NNS of/of/IN the/the/DT contract/contract/NN ././." to
+        "0>2>root 2>1>nsubj 4>3>det 2>4>obj 7>5>case 7>6>det 4>7>nmod:of 2>8>punct"
+    val HIRED_TO_SURVEY = "Baker/Baker/NNP/PERSON hired/hire/VBD Howell/Howell/NNP/PERSON to/to/TO survey/survey/VB the/the/DT land/land/NN ././." to
+        "0>2>root 2>1>nsubj 2>3>obj 5>3>nsubj:xsubj 5>4>mark 2>5>xcomp 7>6>det 5>7>obj 2>8>punct"
+    val HIRED_TO_REPRESENT_STANZA = "Baker/Baker/NNP/PERSON hired/hire/VBD Howell/Howell/NNP/PERSON to/to/TO represent/represent/VB him/he/PRP ././." to
+        "2>1>nsubj 0>2>root 2>3>obj 5>4>mark 2>5>advcl:to 5>6>obj 2>7>punct"
+    val SOLD_CAR = "Howell/Howell/NNP/PERSON sold/sell/VBD the/the/DT car/car/NN ././." to
+        "0>2>root 2>1>nsubj 4>3>det 2>4>obj 2>5>punct"
+    val CONVEYED_MESSAGE = "Howell/Howell/NNP/PERSON conveyed/convey/VBD the/the/DT message/message/NN to/to/IN Baker/Baker/NNP/PERSON ././." to
+        "0>2>root 2>1>nsubj 4>3>det 2>4>obj 6>5>case 2>6>obl:to 2>7>punct"
+    val CONVEYED_LOT = "Howell/Howell/NNP/PERSON conveyed/convey/VBD the/the/DT lot/lot/NN to/to/IN Baker/Baker/NNP/PERSON ././." to
+        "0>2>root 2>1>nsubj 4>3>det 2>4>obj 6>5>case 2>6>obl:to 2>7>punct"
+    val KILLED_IN_ACCIDENT = "Baker/Baker/NNP/PERSON was/be/VBD killed/kill/VBN in/in/IN the/the/DT accident/accident/NN/CAUSE_OF_DEATH ././." to
+        "0>3>root 3>1>nsubj:pass 3>2>aux:pass 6>4>case 6>5>det 3>6>obl:in 3>7>punct"
+    val COMPLAINT_NAMED = "The/the/DT plaintiff/plaintiff/NN filed/file/VBD a/a/DT complaint/complaint/NN which/which/WDT named/name/VBD two/two/CD/NUMBER doctors/doctor/NNS as/as/IN employees/employee/NNS of/of/IN the/the/DT defendant/defendant/NN who/who/WP negligently/negligently/RB caused/cause/VBD the/the/DT death/death/NN of/of/IN a/a/DT patient/patient/NN ././." to
+        "0>3>root 2>1>det 3>2>nsubj 5>4>det 3>5>obj 7>5>nsubj 5>6>ref 5>7>acl:relcl 9>8>nummod 7>9>obj 11>10>case 7>11>obl:as 14>12>case 14>13>det 11>14>nmod:of 17>14>nsubj 14>15>ref 17>16>advmod 14>17>acl:relcl 19>18>det 17>19>obj 22>20>case 22>21>det 19>22>nmod:of 3>23>punct"
+    val CONTRACT_SIGNED_BY = "A/a/DT contract/contract/NN signed/sign/VBN by/by/IN Howell/Howell/NNP/PERSON governs/govern/VBZ the/the/DT sale/sale/NN ././." to
+        "0>3>root 2>1>det 3>2>nsubj 5>4>case 3>5>obl:by 3>6>dep 8>7>det 6>8>obj 3>9>punct"
+    val BACKGROUND_WOODROOF = "I./I./NNP Factual/factual/JJ and/and/CC Procedural/procedural/JJ Background/background/NN Brett/Brett/NNP/PERSON W./W./NNP/PERSON Woodroof/Woodroof/NNP/PERSON signed/sign/VBD the/the/DT agreement/agreement/NN ././." to
+        "0>9>root 5>1>compound 5>2>amod 4>3>cc 2>4>conj:and 5>4>amod 8>5>compound 8>6>compound 8>7>compound 9>8>nsubj 11>10>det 9>11>obj 9>12>punct"
 }

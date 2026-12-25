@@ -306,8 +306,22 @@ What one does to another. The lexicon reads who killed, hurt, robbed, defrauded 
 word for it, by a conviction or by whose neglect an injury came; who promised or agreed to what, and did not; who hired and did
 not pay; who sold and hid a defect; who asks for what equity gives, and is barred. "The defendant killed the victim" comes to the
 measure of Exodus and the Talmud's money for it (7), harm no one (5), the open courts of Tennessee (4) and *Marbury*'s right to a
-remedy (1). An attempt is not the crime, a promise on a condition is not read as owing, and what only one of the two parsers makes
-of a sentence charges no one: "the State alleged that ... killed John Neely" had come out as the State killing him.
+remedy (1). An attempt is not the crime, a promise on a condition is not read as owing, and a man
+hired for one task is no labourer. The two parsers must agree on who did it, or no one is charged: "the State alleged that ...
+killed John Neely" had come out as the State killing him. Of whom he did it to and what it was, what one of them finds is enough.
+
+How well, sealed (2026-12-25, commit 5e664f100, scored once): 288 sentences of 121 opinions nobody had read for this, the program's
+own mixed unmarked with 200 drawn at random from those with a word of the kind, labelled blind by two readers who agreed on 123
+acts, 87 percent of all that either named. The program named 101 acts: 80 right, 13 wrong, and 8 on which the readers split. Of the
+34 acts in the sentences drawn at random it found 6, 18 percent (6 to 28 by drawing the opinions again). So what it says was done
+mostly was, and most of what was done it did not hear. Nine of the thirteen were a man hired to defend a suit or to survey land.
+
+The misses were counted by the stage they were lost at and not read. A quarter were lost because the parsers called one phrase by
+two names (Appellant Keith King, plaintiff Appellant Keith King): a phrase that both read at one place now has one name. As many more
+were facts no rule made an act of: the parties entered into an agreement, a contract signed by Howell, a car sold to no one named. On
+the same sheet it now names 102, 87 of them right and 6 wrong, and finds 11 of the 34; the sheet having served once, that is a
+measure of the change and not a sealed one. Over the 150 texts a promise made or broken is found in 40, where it was 15. What is
+left is said in other ways, by a pronoun, by a noun, between A and B, and is not to be chased from a list of misses.
 
 What is forbidden to everyone, "do not steal", used to be no rule at all, for it names no one. It is now read of whoever the
 record tells to have done it, or not to have. `deontic-root.clif` is the root of the spec's Part 3, with Hohfeld's four pairs: what x owes y, y

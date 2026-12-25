@@ -15,21 +15,42 @@ import kotlinx.datetime.Month
 /** A place in a document: [begin] of the text named [text]. */
 data class ClauseSource(val text: String, val begin: Int = 0)
 
+/** Where a phrase stands in its sentence: the token at its [head], the [words] of its name, and whether it is a [proper] name. */
+class PhrasePlace(val head: Int, val words: Set<Int>, val proper: Boolean) {
+    /** Whether two parsers mean one phrase: the head of each is a word of the other. */
+    fun same(other: PhrasePlace): Boolean = head == other.head || head in other.words && other.head in words
+}
+
 /**
  * A main clause a text states, or states not to be so ([denied]). [name] is its head's token in its sentence, the term its
  * [atoms] are about; [quote] is the sentence, at `[begin, end)` of the document [text]. Its [kinds] are of its words, not of what
  * it states: they hold of a phrase wherever it stands, so they are no evidence from this clause. The [readers] are the parsers
- * that read it so, where more than one was asked.
+ * that read it so, where more than one was asked, and [places] is where in its sentence each phrase it names stands.
  */
 class StatedClause(val name: String, val denied: Boolean, val text: String, val begin: Int, val end: Int, val quote: String, val atoms: Series<TermCode>, val kinds: Series<TermCode>,
-                   val readers: Set<String> = emptySet()) {
+                   val readers: Set<String> = emptySet(), val places: Map<TermCode, PhrasePlace> = emptyMap()) {
     /** The one place in one document it is read from, whichever parser reads it and however often the place is inspected. */
     val sentence: ClauseSource get() = ClauseSource(text, begin)
-    fun by(readers: Set<String>, kinds: Series<TermCode> = this.kinds): StatedClause = StatedClause(name, denied, text, begin, end, quote, atoms, kinds, readers)
-    /** With each clause its atoms name put by the name it is [joined] under. */
-    fun told(joined: Map<TermCode, TermCode>, terms: LogicTerms): StatedClause = StatedClause(name, denied, text, begin, end, quote,
-        (atoms α { atom -> terms.elements(atom)!!.let { e -> if (e.none { it in joined }) atom else terms.list(IntArray(e.size) { joined[e[it]] ?: e[it] }) } }).toList().toSeries(), kinds, readers)
-    fun with(more: List<TermCode>): StatedClause = StatedClause(name, denied, text, begin, end, quote, (atoms.view + more).toList().toSeries(), kinds, readers)
+    fun by(readers: Set<String>, kinds: Series<TermCode> = this.kinds): StatedClause = StatedClause(name, denied, text, begin, end, quote, atoms, kinds, readers, places)
+    /** With each clause or phrase its atoms name put by the name it is [joined] under. */
+    fun told(joined: Map<TermCode, TermCode>, terms: LogicTerms): StatedClause = if (joined.isEmpty()) this else StatedClause(name, denied, text, begin, end, quote,
+        (atoms α { atom -> terms.elements(atom)!!.let { e -> if (e.none { it in joined }) atom else terms.list(IntArray(e.size) { joined[e[it]] ?: e[it] }) } }).toList().toSeries(), kinds, readers, places)
+    fun with(more: List<TermCode>): StatedClause = StatedClause(name, denied, text, begin, end, quote, (atoms.view + more).toList().toSeries(), kinds, readers, places)
+
+    /**
+     * The one name of each phrase that this and [other], another parser's reading of the same words, call by two: of a proper
+     * name the shorter, for a heading or a title run into it is no part of it; of a thing the longer, which tells it from others
+     * of its kind.
+     */
+    fun names(other: StatedClause, terms: LogicTerms): Map<TermCode, TermCode> {
+        val out = HashMap<TermCode, TermCode>()
+        for ((p, here) in places) for ((q, there) in other.places) if (p != q && p !in out && q !in out && here.same(there)) {
+            val (short, long) = if (terms.lexical(p).length <= terms.lexical(q).length) p to q else q to p
+            val one = if (here.proper || there.proper) short else long
+            out[p] = one; out[q] = one
+        }
+        return out
+    }
 }
 
 /**
@@ -76,6 +97,7 @@ class NounNames(docs: Series<NlpDocument>) {
  *    another thing was;
  *  - of a text that more than one parser read, `(alone e)`: one of them reads the clause so and no other; `(twin e f)`: `f` is what
  *    another makes of the same words; `(ours e)`: the text says it as we, and now: we hold that;
+ *    `(purposed e)`: it tells what for, hired him to survey the land;
  *  - `(xcomp e f)`: a clause the head governs, or what it makes of someone (found him guilty of theft), and `(acl e f)`: one that says what its object is or is to do (an order denying the
  *    motion, a motion to dismiss, the time for filing it), and `(advcl:to e f)`: what for, where the head has a day it runs to, each with atoms of its own but neither stated nor denied;
  *  - `(fronted f e)`: `f` is joined to the clause `e`, which a day was put before; `(wherein f e)`: `f` was done at the session that
@@ -104,8 +126,8 @@ object StatedClauses {
     /**
      * What the [readings] of one text state, each a parser's name and its parse over the same tokens. A clause two of them state
      * alike is one clause; what the second states otherwise, or alone, is its own clause named under that parser, so no clause
-     * is ever put together from the halves of two parses. A noun goes by the first parser's lemma in all of them: one party under
-     * two names would be two parties to the law.
+     * is ever put together from the halves of two parses. A noun goes by the first parser's lemma in all of them, and a phrase by
+     * one name in both ([StatedClause.names]): one party under two names would be two parties to the law.
      */
     fun read(readings: Series<Join<String, NlpDocument>>, source: String, cause: String, terms: LogicTerms, at: ClauseSource = ClauseSource(source),
              names: NounNames = NounNames(readings[0].b)): Series<StatedClause> {
@@ -121,11 +143,13 @@ object StatedClauses {
             val stated = read(doc, source, cause, terms, at, names)
             val apart = if (i == 0) stated else read(doc, "$source/$reader", cause, terms, at, names)
             for (k in 0 until stated.size) {
-                val met = out[stated[k].name]
-                val alike = met != null && met.denied == stated[k].denied && met.atoms.view.toSet() == stated[k].atoms.view.toSet()
+                val named = out[stated[k].name]?.names(stated[k], terms) ?: emptyMap()
+                val met = out[stated[k].name]?.told(named, terms)
+                if (met != null) out[met.name] = met
+                val alike = met != null && met.denied == stated[k].denied && met.atoms.view.toSet() == stated[k].told(named, terms).atoms.view.toSet()
                 if (met != null && alike) joined[terms.name(apart[k].name)] = terms.name(met.name)
                 if (met != null && alike) out[met.name] = met.by(met.readers + reader, (met.kinds.view + stated[k].kinds.view).toSet().toList().toSeries())
-                else out[apart[k].name] = apart[k].by(_s[reader])
+                else out[apart[k].name] = apart[k].told(named, terms).by(_s[reader])
             }
         }
         if (readings.size < 2) return out.values.toList().toSeries()
@@ -148,6 +172,9 @@ object StatedClauses {
     val ordinals = _s["first", "second", "third", "fourth"]
     /** What one has to do a thing. */
     val owed = _s["duty", "obligation", "responsibility", "right", "power", "authority"]
+    /** The words the headings of an opinion end with, and how far into a sentence one can run. */
+    val headings = _s["opinion", "background", "facts", "fact", "history", "analysis", "discussion", "conclusion", "introduction", "proceedings", "proceeding", "overview", "summary"]
+    private const val HEADING = 7
     /** Verbs that take of what: convicted the defendant of theft, defrauded the bank of its money. A parser may hang it on the one it was done to. */
     val ofWhat = _s["convict", "acquit", "accuse", "rob", "defraud", "cheat", "deprive", "strip", "divest", "dispossess", "relieve", "notify", "inform", "advise"]
     /** The words that make what they open a condition, and those that open a time or a reason and so take the thing for done. */
@@ -155,6 +182,8 @@ object StatedClauses {
     val times = _s["when", "after", "before", "once", "while"]
     /** Of the degree or the extent to which a thing was so, it is not told that it was. */
     val measures = _s["degree", "extent", "likelihood", "possibility", "chance", "risk"]
+    /** What a paper in which someone claims tells of a thing it names is its word: the complaint named two employees of the defendant who caused the death. */
+    val claims = _s["complaint", "petition", "counterclaim", "answer", "pleading", "indictment", "suit", "lawsuit", "brief", "affidavit", "motion"]
     /** What hangs under an allegation is its word. */
     val accounts = _s["allegation", "claim", "accusation", "contention", "assertion", "theory"]
     /** In no way, at no time: no such thing. */
@@ -502,6 +531,8 @@ object StatedClauses {
             while (climbed.add(at)) { at = edges.firstOrNull { it.dependent == at && it.governor != 0 && it.governor != telling }?.governor ?: return null; if (clausal(at)) return at }
             return null
         }
+        /** The clause [host] where a paper that claims is what it is about. */
+        fun claimed(host: Int?): Int? = host?.takeIf { at -> under(at).any { relation(it) == "nsubj" && lemma(it.dependent) in claims } }
         // What tells which thing is meant: the hearing held on April 29, a motion which the court granted.
         do {
             val before = seen.size
@@ -512,21 +543,35 @@ object StatedClauses {
                 val real = host != null && host in stated && host !in denied && host !in sayers && past(host)
                 val ofItsDay = under(edge.dependent).any { it.dependent in dates } && dated(edge.governor)
                 // Of a thing that another speaks of, what tells which one is his word too: a trial, he testified, scheduled for February 7.
-                if (definite(edge.governor) && (edge.dependent in told || host != null && past(host)) || real || ofItsDay) { granted += edge.dependent; tell(edge.dependent, if (definite(edge.governor)) null else host?.let { sayers[it] }, meant = definite(edge.governor)) }
+                if (definite(edge.governor) && (edge.dependent in told || host != null && past(host)) || real || ofItsDay) { granted += edge.dependent; tell(edge.dependent, claimed(host) ?: if (definite(edge.governor)) null else host?.let { sayers[it] }, meant = definite(edge.governor)) }
             }
         } while (seen.size != before)
 
         fun word(t: NlpToken): String = sums[t.index] ?: if (t.index in offices) "clerk and master" else names.of(t)
+        /** The last word of a heading that has run into the sentence: "OPINION", "I. Factual and Procedural Background". */
+        val heading = tokens.keys.filter { it <= HEADING && lemma(it) in headings && tokens[it]?.word?.get(0)?.isUpperCase() == true && tokens[it + 1]?.word?.let { next -> next[0].isUpperCase() || next[0].isDigit() } == true }.maxOrNull() ?: 0
+        /** What stands before the noun at [index] and is no part of its phrase: its article, and a heading. */
+        fun determiner(index: Int): Int? = (under(index).filter { relation(it) == "det" && it.dependent < index }.map { it.dependent } + heading).filter { it < index }.maxOrNull()
+        val places = HashMap<TermCode, PhrasePlace>()
+        val twice = HashSet<TermCode>()
+        /** Where [term], the name of the phrase at [index], stands; one that stands in two places of the sentence is not told apart. */
+        fun place(term: TermCode, index: Int) {
+            val held = places[term]
+            if (term in twice || held != null && held.head != index) { twice += term; places -= term; return }
+            if (held != null) return
+            val words = under(index).filter { relation(it) in _s["compound", "amod", "nmod:poss", "flat", "nmod:desc"] && it.dependent !in dates }.map { it.dependent } + index
+            places[term] = PhrasePlace(index, words.toSet(), tokens.getValue(index).let { it.ner in entities || it.tag.startsWith("NNP") })
+        }
         fun phrase(t: NlpToken, complement: Boolean = true): String? {
             val (of, `for`) = _l["of", "for"].map { by -> if (!complement) null else under(t.index).firstOrNull { relation(it) == "nmod:$by" && it.dependent !in dates }
                 ?.let { tokens[it.dependent] }?.let { phrase(it, false) }?.let { "$by $it" } }
             if (!t.tag.startsWith("NN")) return of?.removePrefix("of ")
             val before = under(t.index).filter { it.dependent < t.index && it.dependent !in dates && tokens[it.dependent]?.ner != "DATE" && relation(it) in _s["compound", "amod", "nmod:poss"] }.mapNotNull { tokens[it.dependent] }
-                .filter { !it.tag.startsWith("PRP") && it.lemma.lowercase() !in _s["such", "said", "same", "mr.", "mrs.", "ms.", "dr."] }.sortedBy { it.index }
+                .filter { !it.tag.startsWith("PRP") && it.lemma.lowercase() !in _s["such", "said", "same", "mr.", "mrs.", "ms.", "dr."] && it.index > (determiner(t.index) ?: 0) }.sortedBy { it.index }
             val name = under(t.index).filter { it.dependent > t.index && it.dependent !in dates && relation(it) == "flat" }.mapNotNull { tokens[it.dependent] }.sortedBy { it.index }
             return (before.map(::word) + word(t) + name.map(::word) + listOfNotNull(of, `for`)).joinToString(" ")
         }
-        fun named(index: Int): TermCode? = (dates[index]?.toString() ?: sums[index])?.let(terms::literal) ?: tokens[index]?.let { phrase(it) }?.let(terms::name)
+        fun named(index: Int): TermCode? = (dates[index]?.toString() ?: sums[index])?.let(terms::literal) ?: tokens[index]?.let { phrase(it) }?.let(terms::name)?.also { place(it, index) }
         fun kinds(index: Int, into: SeriesBuffer<TermCode>) {
             val t = tokens.getValue(index); val p = named(index) ?: return
             if (index in dates || index in sums) { into += terms.list(_a[terms.name("ner"), p, terms.literal(if (index in dates) "DATE" else "MONEY")]); return }
@@ -590,6 +635,7 @@ object StatedClauses {
             else if (tokens.values.any { it.index < head && it.word in versus }) into += terms.list(_a[terms.name("afterCase"), e])
             if (thatCase) into += terms.list(_a[terms.name("elsewhere"), e])
             if (conditional(head)) into += terms.list(_a[terms.name("conditional"), e])
+            if (under(head).any { relation(it) == "advcl:to" }) into += terms.list(_a[terms.name("purposed"), e])
             if (tense(head) == "VBP" && under(head).any { relation(it) == "nsubj" && lemma(it.dependent) == "we" }) into += terms.list(_a[terms.name("ours"), e])
             /** What something is, by a noun with words of its own: the ministerial duty of the clerk to issue it. */
             val nominal = tokens[head]?.tag?.startsWith("NN") == true && under(head).any { relation(it) == "cop" }
@@ -610,6 +656,7 @@ object StatedClauses {
                         into += terms.list(_a[terms.name(relation), e, terms.name(name(dependent.index))])
                         atoms(dependent.index, seen, into, kinds)
                     }
+                    relation.startsWith("nsubj") && dependent.index <= heading -> Unit
                     else -> named(dependent.index)?.let {
                         into += terms.list(_a[terms.name(relation), e, it])
                         kinds(dependent.index, kinds)
@@ -655,7 +702,7 @@ object StatedClauses {
             into += if (sayer == null) terms.list(_a[terms.name(if (planned(all[i])) "planned" else if (all[i] in denied) "denied" else "stated"), terms.name(name(all[i]))])
                 else terms.list(_a[terms.name(if (all[i] in denied) "saidNot" else "said"), terms.name(name(all[i])), terms.name(name(sayer))])
             atoms(all[i], HashSet(), into, kinds)
-            StatedClause(name(all[i]), all[i] in denied, at.text, at.begin + sentence.begin, at.begin + sentence.end, quote, into.drain(), kinds.drain())
+            StatedClause(name(all[i]), all[i] in denied, at.text, at.begin + sentence.begin, at.begin + sentence.end, quote, into.drain(), kinds.drain(), places = places)
         } }
     }
 

@@ -282,6 +282,10 @@ class LegalTiersWireTest {
             assertEquals(1, held(findings(neglect.first), "fault").size, neglect.first.first)
         }
         assertEquals(emptySet(), held(findings(RecordSentences.STATE_ALLEGED_KILLED), "harm"), "that is the State's word")
+        // Killed by whom is not told: he has his claim, and no one is in breach.
+        val killed = findings(RecordSentences.KILLED_IN_ACCIDENT)
+        assertEquals(_s["t4.tn.open-courts", "t1.case.marbury-ubi-jus"], killed.findings.view.map { it.doctrine.id }.toSet())
+        assertEquals(emptySet(), held(killed, "breach"))
     }
 
     @Test fun aConvictionTellsTheCrimeAndNotAnAttemptAtIt() {
@@ -308,6 +312,30 @@ class LegalTiersWireTest {
         // One of them finds whom Howell agreed to pay, the other no one.
         val whom = RecordSentences.AGREED_TO_PAY_ALLIED
         assertEquals(_s["county allied"], held(read(whom, whom.first to whom.second.replace("5>6>iobj", "5>6>dep")), "promises").map { it.substringBefore(" (that") }.toSet())
+    }
+
+    /** Appellant Keith King and plaintiff Appellant Keith King are one man, whom both parsers have Pro-Man employ. */
+    @Test fun whatTwoParsersCallByTwoNamesIsOne() {
+        val found = LegalFindings(tiers, StatedClauses.read(s_["corenlp" j parsed(RecordSentences.EMPLOYED_KING), "stanza" j parsed(RecordSentences.EMPLOYED_KING_STANZA)], "r", "cause", tiers.chase.terms), "cause")
+        assertEquals(_s["Pro-Man Appellant Keith King"], held(found, "hires"))
+        assertEquals(_s["defendant unnamed"], held(findings(RecordSentences.OPINION_CONVICTED), "harm"), "the heading is no part of his name")
+        assertEquals(_s["Brett W. Woodroof unnamed"], held(findings(RecordSentences.BACKGROUND_WOODROOF), "promises").map { it.substringBefore(" (that") }.toSet())
+    }
+
+    /** What the parsers must agree on is who did it; of the rest one is enough, and of two who suffered it neither is told. */
+    @Test fun agreementIsOnWhoDidIt() {
+        fun did(vararg told: String): Set<String> = tiers.law().let { law ->
+            for (fact in told) law.tell(law.terms.read(fact))
+            law.run()
+            law.facts.toIntArray().filter { law.terms.head(it) == law.terms.name("did") }.map { law.terms.elements(it)!!.drop(1).joinToString(" ", transform = law.terms::lexical) }.toSet()
+        }
+        val apart = arrayOf("(<alone> <e>)", "(<alone> <f>)", "(<twin> <e> <f>)", "(<twin> <f> <e>)")
+        assertEquals(emptySet(), did(*apart, "(<tells> <e> <doe> <roe> <killing>)"))
+        assertEquals(emptySet(), did(*apart, "(<tells> <e> <doe> <roe> <killing>)", "(<charged> <f> <poe>)"), "the other has another do it")
+        assertEquals(_s["doe roe killing"], did(*apart, "(<tells> <e> <doe> <roe> <killing>)", "(<charged> <f> <doe>)"))
+        assertEquals(_s["doe roe killing"], did(*apart, "(<tells> <e> <doe> <roe> <killing>)", "(<charged> <e> <doe>)", "(<tells> <f> <doe> <unnamed> <killing>)", "(<charged> <f> <doe>)"))
+        assertEquals(_s["doe unnamed killing"], did(*apart, "(<tells> <e> <doe> <roe> <killing>)", "(<charged> <e> <doe>)", "(<tells> <f> <doe> <poe> <killing>)", "(<charged> <f> <doe>)"))
+        assertEquals(_s["doe roe killing"], did("(<tells> <e> <doe> <roe> <killing>)"), "one parser asked")
     }
 
     /** In Smith, ... The defendant was convicted of theft: so was Smith, until the text comes back to its own case or begins another paragraph. */
@@ -341,7 +369,25 @@ class LegalTiersWireTest {
         assertEquals(_s["county allied"], held(findings(RecordSentences.AGREED_TO_PAY_ALLIED), "promises").map { it.substringBefore(" (that") }.toSet(), "to the one it is to be paid")
     }
 
+    @Test fun whoBindsHimselfAndToWhom() {
+        fun promises(sentence: Pair<String, String>) = held(findings(sentence), "promises").map { it.substringBefore(" (that") }.toSet()
+        assertEquals(_s["party unnamed"], promises(RecordSentences.PARTIES_AGREED))
+        assertEquals(_s["Howell Baker", "Baker Howell"], promises(RecordSentences.REACHED_SETTLEMENT))
+        assertEquals(_s["Daniel unnamed", "Howell unnamed"], promises(RecordSentences.SIGNED_BY_TWO_STANZA), "they may have signed on one side")
+        assertEquals(_s["Howell unnamed"], promises(RecordSentences.CONTRACT_SIGNED_BY), "though the parser has the contract sign")
+        assertEquals(_s["Howell unnamed (that (<performs> <Howell> <contract>))"], held(findings(RecordSentences.BREACHED_TERMS), "breach"), "its terms are the contract's")
+    }
+
+    /** The complaint that named the doctors is the plaintiff's word, and so is what it says of the defendant. */
+    @Test fun whatAComplaintNamesIsItsWord() {
+        assertEquals(emptySet(), held(findings(RecordSentences.COMPLAINT_NAMED), "harm"))
+    }
+
     @Test fun hireSaleAndTheRecordOfThem() {
+        for (task in _l[RecordSentences.HIRED_TO_SURVEY, RecordSentences.HIRED_TO_REPRESENT_STANZA]) assertEquals(emptySet(), held(findings(task), "hires"), task.first)
+        assertEquals(_s["Howell unnamed"], held(findings(RecordSentences.SOLD_CAR), "sells"))
+        assertEquals(_s["Howell Baker"], held(findings(RecordSentences.CONVEYED_LOT), "sells"))
+        assertEquals(emptySet(), held(findings(RecordSentences.CONVEYED_MESSAGE), "sells"))
         assertEquals(_s["t7.torah.wages-same-day"], findings(RecordSentences.HIRED).doctrines("(<burden> <Dayco> <Howell> (that (<paySameDay> <Dayco> <Howell>)))"))
         assertEquals(_s["Dayco Howell (that (<paySameDay> <Dayco> <Howell>))"], held(findings(RecordSentences.HIRED, RecordSentences.WAGES_NOT_PAID), "breach"))
         assertEquals(emptySet(), held(findings(RecordSentences.HIRED, RecordSentences.WAGES_PAID), "breach"), "he was paid")
@@ -355,7 +401,7 @@ class LegalTiersWireTest {
         val law = tiers.law()
         val terms = law.terms
         val apart = _s["tiers/lexicon.clif", "tiers/deontic-root.clif"].map(terms::name)
-        val given = _s["Cause", "clause", "stated", "denied", "planned", "said", "saidNot", "head", "case", "cop", "dated", "hangs", "cites", "afterCase", "elsewhere", "conditional", "ours", "alone", "twin", "fronted", "wherein",
+        val given = _s["Cause", "clause", "stated", "denied", "planned", "said", "saidNot", "head", "case", "cop", "dated", "hangs", "cites", "afterCase", "elsewhere", "conditional", "purposed", "ours", "alone", "twin", "fronted", "wherein",
             "mentioned", "under", "noun", "ner", "proper", "amod", "compound", "advmod", "nsubj", "obj", "iobj", "obl", "nmod", "acl", "advcl", "xcomp", "periodEnds", "periodStarts"]
         val concluded = law.rules.view.toList().map { law.relation(it.head) }.toSet() + law.relations.keys
         val matters = law.matters + law.matters.map { -1 - it }
