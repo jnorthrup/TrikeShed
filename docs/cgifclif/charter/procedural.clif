@@ -1,0 +1,563 @@
+(cl-module "https://trikeshed.local/legal-seven-tiers-procedural/v1")
+(cl-imports "https://trikeshed.local/legal-seven-tiers/v1")
+
+(cl-comment 'The bank charter of 1816 and the enactments of today that meet it: the Federal Reserve, the tax collector, the public debt and STRIPS, the Securities and Exchange Commission and EDGAR, and Pub. L. 119-21. A projection of borg.trikeshed.procedural.Terms, held equal to it by ProceduralCorpusTest: change the table, not this file. The gloss is the printed words. It stays out of tiers/, where LegalTiersWire applies every module to papers as law in force: the charter expired in 1836.')
+
+(hasRole "bank-charter-1816" primary) (title "bank-charter-1816" 'An Act to incorporate the subscribers to the Bank of the United States, 3 Stat. 266') (workDate "bank-charter-1816" '1816')
+
+(hasRole "us-enactments-2026" primary) (title "us-enactments-2026" 'Enactments of the United States and of the States, as read December 24, 2026') (workDate "us-enactments-2026" '2026')
+
+(Doctrine "bank-charter-1816.s1.shares") (fromWork "bank-charter-1816.s1.shares" "bank-charter-1816") (doctrineTier "bank-charter-1816.s1.shares" 4) (locator "bank-charter-1816.s1.shares" 'Bank of the United States Act 1816, s. 1')
+(gloss "bank-charter-1816.s1.shares" 'part of the capital of the said bank, shall be subscribed and paid for by the United States')
+(asserts "bank-charter-1816.s1.shares" (that (forall (x y) (if (and (Sovereign x) (Company y)) (burden x y (that (shares x y)))))))
+(printedTruth "bank-charter-1816.s1.shares" 0.85 0.6) (provenance "bank-charter-1816.s1.shares" printed)
+
+(Doctrine "bank-charter-1816.s1.shares-2") (fromWork "bank-charter-1816.s1.shares-2" "bank-charter-1816") (doctrineTier "bank-charter-1816.s1.shares-2" 4) (locator "bank-charter-1816.s1.shares-2" 'Bank of the United States Act 1816, s. 1')
+(gloss "bank-charter-1816.s1.shares-2" 'shall be subscribed and paid for by individuals, companies, or corporations')
+(asserts "bank-charter-1816.s1.shares-2" (that (forall (x y) (if (and (Subscriber x) (Company y)) (burden x y (that (shares x y)))))))
+(printedTruth "bank-charter-1816.s1.shares-2" 0.85 0.6) (provenance "bank-charter-1816.s1.shares-2" printed)
+
+(Doctrine "bank-charter-1816.s2.service") (fromWork "bank-charter-1816.s2.service" "bank-charter-1816") (doctrineTier "bank-charter-1816.s2.service" 4) (locator "bank-charter-1816.s2.service" 'Bank of the United States Act 1816, s. 2')
+(gloss "bank-charter-1816.s2.service" 'for the term of twenty days, exclusive of Sundays')
+(asserts "bank-charter-1816.s2.service" (that (forall (x y) (if (and (Commissioner x) (Subscriber y)) (burden x y (that (service x y)))))))
+(printedTruth "bank-charter-1816.s2.service" 0.85 0.6) (provenance "bank-charter-1816.s2.service" printed)
+
+(Doctrine "bank-charter-1816.s2.statement") (fromWork "bank-charter-1816.s2.statement" "bank-charter-1816") (doctrineTier "bank-charter-1816.s2.statement" 4) (locator "bank-charter-1816.s2.statement" 'Bank of the United States Act 1816, s. 2')
+(gloss "bank-charter-1816.s2.statement" 'one of which they shall send to the Secretary of the Treasury')
+(asserts "bank-charter-1816.s2.statement" (that (forall (x y) (if (and (Commissioner x) (Secretary y)) (burden x y (that (statement x y)))))))
+(printedTruth "bank-charter-1816.s2.statement" 0.85 0.6) (provenance "bank-charter-1816.s2.statement" printed)
+
+(Doctrine "bank-charter-1816.s2.limit") (fromWork "bank-charter-1816.s2.limit" "bank-charter-1816") (doctrineTier "bank-charter-1816.s2.limit" 4) (locator "bank-charter-1816.s2.limit" 'Bank of the United States Act 1816, s. 2')
+(gloss "bank-charter-1816.s2.limit" 'shall deduct the amount of such excess from the largest subscriptions')
+(asserts "bank-charter-1816.s2.limit" (that (forall (x y) (if (and (Commissioner x) (Subscriber y) (oversubscription x y)) (burden x y (that (limit x y)))))))
+(printedTruth "bank-charter-1816.s2.limit" 0.85 0.6) (provenance "bank-charter-1816.s2.limit" printed)
+
+(Doctrine "bank-charter-1816.s2.account") (fromWork "bank-charter-1816.s2.account" "bank-charter-1816") (doctrineTier "bank-charter-1816.s2.account" 4) (locator "bank-charter-1816.s2.account" 'Bank of the United States Act 1816, s. 2')
+(gloss "bank-charter-1816.s2.account" 'that the subscribers may thereby ascertain the number of shares to them respectively apportioned as aforesaid')
+(asserts "bank-charter-1816.s2.account" (that (forall (x y) (if (and (Commissioner x) (Subscriber y) (oversubscription x y)) (burden x y (that (account x y)))))))
+(printedTruth "bank-charter-1816.s2.account" 0.85 0.6) (provenance "bank-charter-1816.s2.account" printed)
+
+(Doctrine "bank-charter-1816.s3.limit") (fromWork "bank-charter-1816.s3.limit" "bank-charter-1816") (doctrineTier "bank-charter-1816.s3.limit" 4) (locator "bank-charter-1816.s3.limit" 'Bank of the United States Act 1816, s. 3')
+(gloss "bank-charter-1816.s3.limit" 'not exceeding three thousand shares')
+(asserts "bank-charter-1816.s3.limit" (that (forall (x y) (if (and (Subscriber x) (Company y)) (embargo x y (that (limit x y)))))))
+(printedTruth "bank-charter-1816.s3.limit" 0.85 0.6) (provenance "bank-charter-1816.s3.limit" printed)
+
+(Doctrine "bank-charter-1816.s3.medium") (fromWork "bank-charter-1816.s3.medium" "bank-charter-1816") (doctrineTier "bank-charter-1816.s3.medium" 4) (locator "bank-charter-1816.s3.medium" 'Bank of the United States Act 1816, s. 3')
+(gloss "bank-charter-1816.s3.medium" 'in like gold or silver coin, or in the funded debt of the United States contracted at the time of the subscriptions respectively')
+(asserts "bank-charter-1816.s3.medium" (that (forall (x y) (if (and (Subscriber x) (Company y)) (burden x y (that (medium x y)))))))
+(printedTruth "bank-charter-1816.s3.medium" 0.85 0.6) (provenance "bank-charter-1816.s3.medium" printed)
+
+(Doctrine "bank-charter-1816.s3.shares") (fromWork "bank-charter-1816.s3.shares" "bank-charter-1816") (doctrineTier "bank-charter-1816.s3.shares" 4) (locator "bank-charter-1816.s3.shares" 'Bank of the United States Act 1816, s. 3')
+(gloss "bank-charter-1816.s3.shares" 'the payments of the said subscriptions shall be made and completed by the subscribers, respectively, at the times and in the manner following')
+(asserts "bank-charter-1816.s3.shares" (that (forall (x y) (if (and (Subscriber x) (Company y)) (burden x y (that (shares x y)))))))
+(printedTruth "bank-charter-1816.s3.shares" 0.85 0.6) (provenance "bank-charter-1816.s3.shares" printed)
+
+(Doctrine "bank-charter-1816.s4.service") (fromWork "bank-charter-1816.s4.service" "bank-charter-1816") (doctrineTier "bank-charter-1816.s4.service" 4) (locator "bank-charter-1816.s4.service" 'Bank of the United States Act 1816, s. 4')
+(gloss "bank-charter-1816.s4.service" 'together with a power of attorney, authorizing the said commissioners')
+(asserts "bank-charter-1816.s4.service" (that (forall (x y) (if (and (Subscriber x) (Commissioner y)) (burden x y (that (service x y)))))))
+(printedTruth "bank-charter-1816.s4.service" 0.85 0.6) (provenance "bank-charter-1816.s4.service" printed)
+
+(Doctrine "bank-charter-1816.s4.restitution") (fromWork "bank-charter-1816.s4.restitution" "bank-charter-1816") (doctrineTier "bank-charter-1816.s4.restitution" 4) (locator "bank-charter-1816.s4.restitution" 'Bank of the United States Act 1816, s. 4')
+(gloss "bank-charter-1816.s4.restitution" 'return the surplus thereof, on application for the same, to the subscribers lawfully entitled thereto')
+(asserts "bank-charter-1816.s4.restitution" (that (forall (x y) (if (and (Commissioner x) (Subscriber y) (overpayment x y)) (burden x y (that (restitution x y)))))))
+(printedTruth "bank-charter-1816.s4.restitution" 0.85 0.6) (provenance "bank-charter-1816.s4.restitution" printed)
+
+(Doctrine "bank-charter-1816.s4.custody") (fromWork "bank-charter-1816.s4.custody" "bank-charter-1816") (doctrineTier "bank-charter-1816.s4.custody" 4) (locator "bank-charter-1816.s4.custody" 'Bank of the United States Act 1816, s. 4')
+(gloss "bank-charter-1816.s4.custody" 'in some place of secure and safe keeping')
+(asserts "bank-charter-1816.s4.custody" (that (forall (x y) (if (and (Commissioner x) (Company y)) (burden x y (that (custody x y)))))))
+(printedTruth "bank-charter-1816.s4.custody" 0.85 0.6) (provenance "bank-charter-1816.s4.custody" printed)
+
+(Doctrine "bank-charter-1816.s4.compensation") (fromWork "bank-charter-1816.s4.compensation" "bank-charter-1816") (doctrineTier "bank-charter-1816.s4.compensation" 4) (locator "bank-charter-1816.s4.compensation" 'Bank of the United States Act 1816, s. 4')
+(gloss "bank-charter-1816.s4.compensation" 'shall receive a reasonable compensation for their services respectively')
+(asserts "bank-charter-1816.s4.compensation" (that (forall (x y) (if (and (Company x) (Commissioner y) (work x y)) (burden x y (that (compensation x y)))))))
+(printedTruth "bank-charter-1816.s4.compensation" 0.85 0.6) (provenance "bank-charter-1816.s4.compensation" printed)
+
+(Doctrine "bank-charter-1816.s5.principal") (fromWork "bank-charter-1816.s5.principal" "bank-charter-1816") (doctrineTier "bank-charter-1816.s5.principal" 4) (locator "bank-charter-1816.s5.principal" 'Bank of the United States Act 1816, s. 5')
+(gloss "bank-charter-1816.s5.principal" 'it shall be lawful for the United States to pay and redeem the funded debt subscribed to the capital of the said bank at the rates aforesaid')
+(asserts "bank-charter-1816.s5.principal" (that (forall (x y) (if (and (PublicDebtor x) (PublicCreditor y)) (permit x y (that (principal x y)))))))
+(printedTruth "bank-charter-1816.s5.principal" 0.85 0.6) (provenance "bank-charter-1816.s5.principal" printed)
+
+(Doctrine "bank-charter-1816.s5.business") (fromWork "bank-charter-1816.s5.business" "bank-charter-1816") (doctrineTier "bank-charter-1816.s5.business" 4) (locator "bank-charter-1816.s5.business" 'Bank of the United States Act 1816, s. 5')
+(gloss "bank-charter-1816.s5.business" 'they shall not sell more thereof than the sum of two millions of dollars in any one year')
+(asserts "bank-charter-1816.s5.business" (that (forall (x y) (if (and (Bank x) (Sovereign y) (debtSale x y)) (embargo x y (that (business x y)))))))
+(printedTruth "bank-charter-1816.s5.business" 0.85 0.6) (provenance "bank-charter-1816.s5.business" printed)
+
+(Doctrine "bank-charter-1816.s5.statement") (fromWork "bank-charter-1816.s5.statement" "bank-charter-1816") (doctrineTier "bank-charter-1816.s5.statement" 4) (locator "bank-charter-1816.s5.statement" 'Bank of the United States Act 1816, s. 5')
+(gloss "bank-charter-1816.s5.statement" 'offering the same to the United States for the period of fifteen days, at least, at the current price')
+(asserts "bank-charter-1816.s5.statement" (that (forall (x y) (if (and (Bank x) (Secretary y) (debtSale x y)) (burden x y (that (statement x y)))))))
+(printedTruth "bank-charter-1816.s5.statement" 0.85 0.6) (provenance "bank-charter-1816.s5.statement" printed)
+
+(Doctrine "bank-charter-1816.s6.shares") (fromWork "bank-charter-1816.s6.shares" "bank-charter-1816") (doctrineTier "bank-charter-1816.s6.shares" 4) (locator "bank-charter-1816.s6.shares" 'Bank of the United States Act 1816, s. 6')
+(gloss "bank-charter-1816.s6.shares" 'the Secretary of the Treasury shall subscribe, or cause to be subscribed, on behalf of the United States')
+(asserts "bank-charter-1816.s6.shares" (that (forall (x y) (if (and (Secretary x) (Company y)) (burden x y (that (shares x y)))))))
+(printedTruth "bank-charter-1816.s6.shares" 0.85 0.6) (provenance "bank-charter-1816.s6.shares" printed)
+
+(Doctrine "bank-charter-1816.s6.interest") (fromWork "bank-charter-1816.s6.interest" "bank-charter-1816") (doctrineTier "bank-charter-1816.s6.interest" 4) (locator "bank-charter-1816.s6.interest" 'Bank of the United States Act 1816, s. 6')
+(gloss "bank-charter-1816.s6.interest" 'the said interest shall be payable quarterly')
+(asserts "bank-charter-1816.s6.interest" (that (forall (x y) (if (and (PublicDebtor x) (PublicCreditor y)) (burden x y (that (interest x y)))))))
+(printedTruth "bank-charter-1816.s6.interest" 0.85 0.6) (provenance "bank-charter-1816.s6.interest" printed)
+
+(Doctrine "bank-charter-1816.s7.term") (fromWork "bank-charter-1816.s7.term" "bank-charter-1816") (doctrineTier "bank-charter-1816.s7.term" 4) (locator "bank-charter-1816.s7.term" 'Bank of the United States Act 1816, s. 7')
+(gloss "bank-charter-1816.s7.term" 'shall so continue until the third day of March, in the year one thousand eight hundred and thirty-six')
+(asserts "bank-charter-1816.s7.term" (that (forall (x y) (if (and (Sovereign x) (Grantee y)) (burden x y (that (term x y)))))))
+(printedTruth "bank-charter-1816.s7.term" 0.85 0.6) (provenance "bank-charter-1816.s7.term" printed)
+
+(Doctrine "bank-charter-1816.s7.capacity") (fromWork "bank-charter-1816.s7.capacity" "bank-charter-1816") (doctrineTier "bank-charter-1816.s7.capacity" 4) (locator "bank-charter-1816.s7.capacity" 'Bank of the United States Act 1816, s. 7')
+(gloss "bank-charter-1816.s7.capacity" 'to sue and be sued, plead and be impleaded, answer and be answered, defend and be defended')
+(asserts "bank-charter-1816.s7.capacity" (that (forall (x y) (if (and (Grantee x) (Party y)) (permit x y (that (capacity x y)))))))
+(printedTruth "bank-charter-1816.s7.capacity" 0.85 0.6) (provenance "bank-charter-1816.s7.capacity" printed)
+
+(Doctrine "bank-charter-1816.s7.limit") (fromWork "bank-charter-1816.s7.limit" "bank-charter-1816") (doctrineTier "bank-charter-1816.s7.limit" 4) (locator "bank-charter-1816.s7.limit" 'Bank of the United States Act 1816, s. 7')
+(gloss "bank-charter-1816.s7.limit" 'not exceeding, in the whole, fifty-five millions of dollars')
+(asserts "bank-charter-1816.s7.limit" (that (forall (x y) (if (and (Grantee x) (Sovereign y)) (embargo x y (that (limit x y)))))))
+(printedTruth "bank-charter-1816.s7.limit" 0.85 0.6) (provenance "bank-charter-1816.s7.limit" printed)
+
+(Doctrine "bank-charter-1816.s7.governance") (fromWork "bank-charter-1816.s7.governance" "bank-charter-1816") (doctrineTier "bank-charter-1816.s7.governance" 4) (locator "bank-charter-1816.s7.governance" 'Bank of the United States Act 1816, s. 7')
+(gloss "bank-charter-1816.s7.governance" 'not being contrary to the Constitution thereof, or to the laws of the United States')
+(asserts "bank-charter-1816.s7.governance" (that (forall (x y) (if (and (Grantee x) (Sovereign y)) (embargo x y (that (governance x y)))))))
+(printedTruth "bank-charter-1816.s7.governance" 0.85 0.6) (provenance "bank-charter-1816.s7.governance" printed)
+
+(Doctrine "bank-charter-1816.s8.election") (fromWork "bank-charter-1816.s8.election" "bank-charter-1816") (doctrineTier "bank-charter-1816.s8.election" 4) (locator "bank-charter-1816.s8.election" 'Bank of the United States Act 1816, s. 8')
+(gloss "bank-charter-1816.s8.election" 'five of whom, being stockholders, shall be annually appointed by the President of the United States')
+(asserts "bank-charter-1816.s8.election" (that (forall (x y) (if (and (Sovereign x) (Company y)) (permit x y (that (election x y)))))))
+(printedTruth "bank-charter-1816.s8.election" 0.85 0.6) (provenance "bank-charter-1816.s8.election" printed)
+
+(Doctrine "bank-charter-1816.s8.election-2") (fromWork "bank-charter-1816.s8.election-2" "bank-charter-1816") (doctrineTier "bank-charter-1816.s8.election-2" 4) (locator "bank-charter-1816.s8.election-2" 'Bank of the United States Act 1816, s. 8')
+(gloss "bank-charter-1816.s8.election-2" 'twenty of whom shall be annually elected at the banking house in the city of Philadelphia')
+(asserts "bank-charter-1816.s8.election-2" (that (forall (x y) (if (and (Stockholder x) (Company y)) (permit x y (that (election x y)))))))
+(printedTruth "bank-charter-1816.s8.election-2" 0.85 0.6) (provenance "bank-charter-1816.s8.election-2" printed)
+
+(Doctrine "bank-charter-1816.s8.office") (fromWork "bank-charter-1816.s8.office" "bank-charter-1816") (doctrineTier "bank-charter-1816.s8.office" 4) (locator "bank-charter-1816.s8.office" 'Bank of the United States Act 1816, s. 8')
+(gloss "bank-charter-1816.s8.office" 'being a director in the bank of the United States, or any of its branches, shall be a director of any other bank')
+(asserts "bank-charter-1816.s8.office" (that (forall (x y) (if (and (Director x) (Company y)) (embargo x y (that (office x y)))))))
+(printedTruth "bank-charter-1816.s8.office" 0.85 0.6) (provenance "bank-charter-1816.s8.office" printed)
+
+(Doctrine "bank-charter-1816.s8.election-3") (fromWork "bank-charter-1816.s8.election-3" "bank-charter-1816") (doctrineTier "bank-charter-1816.s8.election-3" 4) (locator "bank-charter-1816.s8.election-3" 'Bank of the United States Act 1816, s. 8')
+(gloss "bank-charter-1816.s8.election-3" 'shall proceed to elect one of the directors to be president of the corporation')
+(asserts "bank-charter-1816.s8.election-3" (that (forall (x y) (if (and (Director x) (Company y)) (burden x y (that (election x y)))))))
+(printedTruth "bank-charter-1816.s8.election-3" 0.85 0.6) (provenance "bank-charter-1816.s8.election-3" printed)
+
+(Doctrine "bank-charter-1816.s8.office-2") (fromWork "bank-charter-1816.s8.office-2" "bank-charter-1816") (doctrineTier "bank-charter-1816.s8.office-2" 4) (locator "bank-charter-1816.s8.office-2" 'Bank of the United States Act 1816, s. 8')
+(gloss "bank-charter-1816.s8.office-2" 'the President of the United States alone shall have power to remove any of the directors appointed by him as aforesaid')
+(asserts "bank-charter-1816.s8.office-2" (that (forall (x y) (if (and (Sovereign x) (Director y)) (permit x y (that (office x y)))))))
+(printedTruth "bank-charter-1816.s8.office-2" 0.85 0.6) (provenance "bank-charter-1816.s8.office-2" printed)
+
+(Doctrine "bank-charter-1816.s9.meeting") (fromWork "bank-charter-1816.s9.meeting" "bank-charter-1816") (doctrineTier "bank-charter-1816.s9.meeting" 4) (locator "bank-charter-1816.s9.meeting" 'Bank of the United States Act 1816, s. 9')
+(gloss "bank-charter-1816.s9.meeting" 'at the distance of at least thirty days from the time of such notification')
+(asserts "bank-charter-1816.s9.meeting" (that (forall (x y) (if (and (Commissioner x) (Subscriber y)) (burden x y (that (meeting x y)))))))
+(printedTruth "bank-charter-1816.s9.meeting" 0.85 0.6) (provenance "bank-charter-1816.s9.meeting" printed)
+
+(Doctrine "bank-charter-1816.s10.office") (fromWork "bank-charter-1816.s10.office" "bank-charter-1816") (doctrineTier "bank-charter-1816.s10.office" 4) (locator "bank-charter-1816.s10.office" 'Bank of the United States Act 1816, s. 10')
+(gloss "bank-charter-1816.s10.office" 'shall have power to appoint such officers, clerks, and servants, under them as shall be necessary')
+(asserts "bank-charter-1816.s10.office" (that (forall (x y) (if (and (Director x) (Company y)) (permit x y (that (office x y)))))))
+(printedTruth "bank-charter-1816.s10.office" 0.85 0.6) (provenance "bank-charter-1816.s10.office" printed)
+
+(Doctrine "bank-charter-1816.s10.compensation") (fromWork "bank-charter-1816.s10.compensation" "bank-charter-1816") (doctrineTier "bank-charter-1816.s10.compensation" 4) (locator "bank-charter-1816.s10.compensation" 'Bank of the United States Act 1816, s. 10')
+(gloss "bank-charter-1816.s10.compensation" 'to allow them such compensation for their services, respectively, as shall be reasonable')
+(asserts "bank-charter-1816.s10.compensation" (that (forall (x y) (if (and (Company x) (Officer y) (work x y)) (burden x y (that (compensation x y)))))))
+(printedTruth "bank-charter-1816.s10.compensation" 0.85 0.6) (provenance "bank-charter-1816.s10.compensation" printed)
+
+(Doctrine "bank-charter-1816.s11-1.election") (fromWork "bank-charter-1816.s11-1.election" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-1.election" 4) (locator "bank-charter-1816.s11-1.election" 'Bank of the United States Act 1816, s. 11 art. 1')
+(gloss "bank-charter-1816.s11-1.election" 'shall be entitled to a greater number than thirty votes')
+(asserts "bank-charter-1816.s11-1.election" (that (forall (x y) (if (and (Stockholder x) (Company y)) (embargo x y (that (election x y)))))))
+(printedTruth "bank-charter-1816.s11-1.election" 0.85 0.6) (provenance "bank-charter-1816.s11-1.election" printed)
+
+(Doctrine "bank-charter-1816.s11-2.office") (fromWork "bank-charter-1816.s11-2.office" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-2.office" 4) (locator "bank-charter-1816.s11-2.office" 'Bank of the United States Act 1816, s. 11 art. 2')
+(gloss "bank-charter-1816.s11-2.office" 'no director shall hold his office more than three years out of four in succession')
+(asserts "bank-charter-1816.s11-2.office" (that (forall (x y) (if (and (Director x) (Company y)) (embargo x y (that (office x y)))))))
+(printedTruth "bank-charter-1816.s11-2.office" 0.85 0.6) (provenance "bank-charter-1816.s11-2.office" printed)
+
+(Doctrine "bank-charter-1816.s11-3.compensation") (fromWork "bank-charter-1816.s11-3.compensation" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-3.compensation" 4) (locator "bank-charter-1816.s11-3.compensation" 'Bank of the United States Act 1816, s. 11 art. 3')
+(gloss "bank-charter-1816.s11-3.compensation" 'nor shall a director be entitled to any emoluments')
+(asserts "bank-charter-1816.s11-3.compensation" (that (forall (x y) (if (and (Director x) (Company y)) (embargo x y (that (compensation x y)))))))
+(printedTruth "bank-charter-1816.s11-3.compensation" 0.85 0.6) (provenance "bank-charter-1816.s11-3.compensation" printed)
+
+(Doctrine "bank-charter-1816.s11-4.meeting") (fromWork "bank-charter-1816.s11-4.meeting" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-4.meeting" 4) (locator "bank-charter-1816.s11-4.meeting" 'Bank of the United States Act 1816, s. 11 art. 4')
+(gloss "bank-charter-1816.s11-4.meeting" 'Not less than seven directors shall constitute a board for the transaction of business')
+(asserts "bank-charter-1816.s11-4.meeting" (that (forall (x y) (if (and (Director x) (Company y)) (embargo x y (that (meeting x y)))))))
+(printedTruth "bank-charter-1816.s11-4.meeting" 0.85 0.6) (provenance "bank-charter-1816.s11-4.meeting" printed)
+
+(Doctrine "bank-charter-1816.s11-5.meeting") (fromWork "bank-charter-1816.s11-5.meeting" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-5.meeting" 4) (locator "bank-charter-1816.s11-5.meeting" 'Bank of the United States Act 1816, s. 11 art. 5')
+(gloss "bank-charter-1816.s11-5.meeting" 'shall have power at any time to call a general meeting of the stockholders')
+(asserts "bank-charter-1816.s11-5.meeting" (that (forall (x y) (if (and (Stockholder x) (Director y)) (permit x y (that (meeting x y)))))))
+(printedTruth "bank-charter-1816.s11-5.meeting" 0.85 0.6) (provenance "bank-charter-1816.s11-5.meeting" printed)
+
+(Doctrine "bank-charter-1816.s11-6.bond") (fromWork "bank-charter-1816.s11-6.bond" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-6.bond" 4) (locator "bank-charter-1816.s11-6.bond" 'Bank of the United States Act 1816, s. 11 art. 6')
+(gloss "bank-charter-1816.s11-6.bond" 'in a sum not less than fifty thousand dollars')
+(asserts "bank-charter-1816.s11-6.bond" (that (forall (x y) (if (and (Cashier x) (Company y)) (burden x y (that (bond x y)))))))
+(printedTruth "bank-charter-1816.s11-6.bond" 0.85 0.6) (provenance "bank-charter-1816.s11-6.bond" printed)
+
+(Doctrine "bank-charter-1816.s11-6.loyalty") (fromWork "bank-charter-1816.s11-6.loyalty" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-6.loyalty" 4) (locator "bank-charter-1816.s11-6.loyalty" 'Bank of the United States Act 1816, s. 11 art. 6')
+(gloss "bank-charter-1816.s11-6.loyalty" 'the faithful performance of his duties to the corporation')
+(asserts "bank-charter-1816.s11-6.loyalty" (that (forall (x y) (if (and (Cashier x) (Company y)) (burden x y (that (loyalty x y)))))))
+(printedTruth "bank-charter-1816.s11-6.loyalty" 0.85 0.6) (provenance "bank-charter-1816.s11-6.loyalty" printed)
+
+(Doctrine "bank-charter-1816.s11-7.business") (fromWork "bank-charter-1816.s11-7.business" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-7.business" 4) (locator "bank-charter-1816.s11-7.business" 'Bank of the United States Act 1816, s. 11 art. 7')
+(gloss "bank-charter-1816.s11-7.business" 'shall be only such as shall be requisite for its immediate accommodation')
+(asserts "bank-charter-1816.s11-7.business" (that (forall (x y) (if (and (Bank x) (Sovereign y)) (embargo x y (that (business x y)))))))
+(printedTruth "bank-charter-1816.s11-7.business" 0.85 0.6) (provenance "bank-charter-1816.s11-7.business" printed)
+
+(Doctrine "bank-charter-1816.s11-8.debt-limit") (fromWork "bank-charter-1816.s11-8.debt-limit" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-8.debt-limit" 4) (locator "bank-charter-1816.s11-8.debt-limit" 'Bank of the United States Act 1816, s. 11 art. 8')
+(gloss "bank-charter-1816.s11-8.debt-limit" 'shall not exceed the sum of thirty-five millions of dollars')
+(asserts "bank-charter-1816.s11-8.debt-limit" (that (forall (x y) (if (and (Bank x) (Creditor y)) (embargo x y (that (debtLimit x y)))))))
+(printedTruth "bank-charter-1816.s11-8.debt-limit" 0.85 0.6) (provenance "bank-charter-1816.s11-8.debt-limit" printed)
+
+(Doctrine "bank-charter-1816.s11-8.penalty") (fromWork "bank-charter-1816.s11-8.penalty" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-8.penalty" 4) (locator "bank-charter-1816.s11-8.penalty" 'Bank of the United States Act 1816, s. 11 art. 8')
+(gloss "bank-charter-1816.s11-8.penalty" 'shall be liable for the same in their natural and private capacities')
+(asserts "bank-charter-1816.s11-8.penalty" (that (forall (x y) (if (and (Director x) (Creditor y) (excessDebt x y)) (burden x y (that (penalty x y)))))))
+(printedTruth "bank-charter-1816.s11-8.penalty" 0.85 0.6) (provenance "bank-charter-1816.s11-8.penalty" printed)
+
+(Doctrine "bank-charter-1816.s11-8.payment") (fromWork "bank-charter-1816.s11-8.payment" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-8.payment" 4) (locator "bank-charter-1816.s11-8.payment" 'Bank of the United States Act 1816, s. 11 art. 8')
+(gloss "bank-charter-1816.s11-8.payment" 'this provision shall not be construed to exempt the said corporation')
+(asserts "bank-charter-1816.s11-8.payment" (that (forall (x y) (if (and (Bank x) (Creditor y) (excessDebt x y)) (burden x y (that (payment x y)))))))
+(printedTruth "bank-charter-1816.s11-8.payment" 0.85 0.6) (provenance "bank-charter-1816.s11-8.payment" printed)
+
+(Doctrine "bank-charter-1816.s11-8.account") (fromWork "bank-charter-1816.s11-8.account" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-8.account" 4) (locator "bank-charter-1816.s11-8.account" 'Bank of the United States Act 1816, s. 11 art. 8')
+(gloss "bank-charter-1816.s11-8.account" 'by forthwith giving notice of the fact, and of their absence or dissent')
+(asserts "bank-charter-1816.s11-8.account" (that (forall (x y) (if (and (Director x) (Stockholder y) (excessDebt x y)) (permit x y (that (account x y)))))))
+(printedTruth "bank-charter-1816.s11-8.account" 0.85 0.6) (provenance "bank-charter-1816.s11-8.account" printed)
+
+(Doctrine "bank-charter-1816.s11-9.business") (fromWork "bank-charter-1816.s11-9.business" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-9.business" 4) (locator "bank-charter-1816.s11-9.business" 'Bank of the United States Act 1816, s. 11 art. 9')
+(gloss "bank-charter-1816.s11-9.business" 'deal or trade in any thing except bills of exchange, gold or silver bullion')
+(asserts "bank-charter-1816.s11-9.business" (that (forall (x y) (if (and (Bank x) (Sovereign y)) (embargo x y (that (business x y)))))))
+(printedTruth "bank-charter-1816.s11-9.business" 0.85 0.6) (provenance "bank-charter-1816.s11-9.business" printed)
+
+(Doctrine "bank-charter-1816.s11-9.business-2") (fromWork "bank-charter-1816.s11-9.business-2" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-9.business-2" 4) (locator "bank-charter-1816.s11-9.business-2" 'Bank of the United States Act 1816, s. 11 art. 9')
+(gloss "bank-charter-1816.s11-9.business-2" 'It shall not be at liberty to purchase any public debt whatsoever')
+(asserts "bank-charter-1816.s11-9.business-2" (that (forall (x y) (if (and (Bank x) (Sovereign y)) (embargo x y (that (business x y)))))))
+(printedTruth "bank-charter-1816.s11-9.business-2" 0.85 0.6) (provenance "bank-charter-1816.s11-9.business-2" printed)
+
+(Doctrine "bank-charter-1816.s11-9.rate") (fromWork "bank-charter-1816.s11-9.rate" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-9.rate" 4) (locator "bank-charter-1816.s11-9.rate" 'Bank of the United States Act 1816, s. 11 art. 9')
+(gloss "bank-charter-1816.s11-9.rate" 'nor shall it take more than at the rate of six per centum per annum for or upon its loans or discounts')
+(asserts "bank-charter-1816.s11-9.rate" (that (forall (x y) (if (and (Lender x) (Borrower y)) (embargo x y (that (rate x y)))))))
+(printedTruth "bank-charter-1816.s11-9.rate" 0.85 0.6) (provenance "bank-charter-1816.s11-9.rate" printed)
+
+(Doctrine "bank-charter-1816.s11-10.lending-limit") (fromWork "bank-charter-1816.s11-10.lending-limit" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-10.lending-limit" 4) (locator "bank-charter-1816.s11-10.lending-limit" 'Bank of the United States Act 1816, s. 11 art. 10')
+(gloss "bank-charter-1816.s11-10.lending-limit" 'to an amount exceeding five hundred thousand dollars')
+(asserts "bank-charter-1816.s11-10.lending-limit" (that (forall (x y) (if (and (Bank x) (Sovereign y)) (embargo x y (that (lendingLimit x y)))))))
+(printedTruth "bank-charter-1816.s11-10.lending-limit" 0.85 0.6) (provenance "bank-charter-1816.s11-10.lending-limit" printed)
+
+(Doctrine "bank-charter-1816.s11-11.transfer") (fromWork "bank-charter-1816.s11-11.transfer" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-11.transfer" 4) (locator "bank-charter-1816.s11-11.transfer" 'Bank of the United States Act 1816, s. 11 art. 11')
+(gloss "bank-charter-1816.s11-11.transfer" 'The stock of the said corporation shall be assignable and transferable')
+(asserts "bank-charter-1816.s11-11.transfer" (that (forall (x y) (if (and (Stockholder x) (Company y)) (permit x y (that (transfer x y)))))))
+(printedTruth "bank-charter-1816.s11-11.transfer" 0.85 0.6) (provenance "bank-charter-1816.s11-11.transfer" printed)
+
+(Doctrine "bank-charter-1816.s11-12.payment") (fromWork "bank-charter-1816.s11-12.payment" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-12.payment" 4) (locator "bank-charter-1816.s11-12.payment" 'Bank of the United States Act 1816, s. 11 art. 12')
+(gloss "bank-charter-1816.s11-12.payment" 'shall be binding and obligatory upon the same, in like manner, and with like force and effect, as upon any private person or persons')
+(asserts "bank-charter-1816.s11-12.payment" (that (forall (x y) (if (and (Maker x) (Holder y)) (burden x y (that (payment x y)))))))
+(printedTruth "bank-charter-1816.s11-12.payment" 0.85 0.6) (provenance "bank-charter-1816.s11-12.payment" printed)
+
+(Doctrine "bank-charter-1816.s11-12.transfer") (fromWork "bank-charter-1816.s11-12.transfer" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-12.transfer" 4) (locator "bank-charter-1816.s11-12.transfer" 'Bank of the United States Act 1816, s. 11 art. 12')
+(gloss "bank-charter-1816.s11-12.transfer" 'those which are payable to bearer shall be assignable and negotiable by delivery only')
+(asserts "bank-charter-1816.s11-12.transfer" (that (forall (x y) (if (and (Maker x) (Holder y)) (burden x y (that (transfer x y)))))))
+(printedTruth "bank-charter-1816.s11-12.transfer" 0.85 0.6) (provenance "bank-charter-1816.s11-12.transfer" printed)
+
+(Doctrine "bank-charter-1816.s11-12.remedy") (fromWork "bank-charter-1816.s11-12.remedy" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-12.remedy" 4) (locator "bank-charter-1816.s11-12.remedy" 'Bank of the United States Act 1816, s. 11 art. 12')
+(gloss "bank-charter-1816.s11-12.remedy" 'to maintain an action thereupon in his, her, or their own name or names')
+(asserts "bank-charter-1816.s11-12.remedy" (that (forall (x y) (if (and (Holder x) (Maker y)) (permit x y (that (remedy x y)))))))
+(printedTruth "bank-charter-1816.s11-12.remedy" 0.85 0.6) (provenance "bank-charter-1816.s11-12.remedy" printed)
+
+(Doctrine "bank-charter-1816.s11-12.note-issue") (fromWork "bank-charter-1816.s11-12.note-issue" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-12.note-issue" 4) (locator "bank-charter-1816.s11-12.note-issue" 'Bank of the United States Act 1816, s. 11 art. 12')
+(gloss "bank-charter-1816.s11-12.note-issue" 'shall be made payable on demand')
+(asserts "bank-charter-1816.s11-12.note-issue" (that (forall (x y) (if (and (Maker x) (Holder y)) (burden x y (that (noteIssue x y)))))))
+(printedTruth "bank-charter-1816.s11-12.note-issue" 0.85 0.6) (provenance "bank-charter-1816.s11-12.note-issue" printed)
+
+(Doctrine "bank-charter-1816.s11-13.distribution") (fromWork "bank-charter-1816.s11-13.distribution" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-13.distribution" 4) (locator "bank-charter-1816.s11-13.distribution" 'Bank of the United States Act 1816, s. 11 art. 13')
+(gloss "bank-charter-1816.s11-13.distribution" 'Half yearly dividends shall be made of so much of the profits of the bank as shall appear to the directors advisable')
+(asserts "bank-charter-1816.s11-13.distribution" (that (forall (x y) (if (and (Director x) (Stockholder y)) (burden x y (that (distribution x y)))))))
+(printedTruth "bank-charter-1816.s11-13.distribution" 0.85 0.6) (provenance "bank-charter-1816.s11-13.distribution" printed)
+
+(Doctrine "bank-charter-1816.s11-13.statement") (fromWork "bank-charter-1816.s11-13.statement" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-13.statement" 4) (locator "bank-charter-1816.s11-13.statement" 'Bank of the United States Act 1816, s. 11 art. 13')
+(gloss "bank-charter-1816.s11-13.statement" 'an exact and particular statement of the debts which shall have remained unpaid')
+(asserts "bank-charter-1816.s11-13.statement" (that (forall (x y) (if (and (Director x) (Stockholder y)) (burden x y (that (statement x y)))))))
+(printedTruth "bank-charter-1816.s11-13.statement" 0.85 0.6) (provenance "bank-charter-1816.s11-13.statement" printed)
+
+(Doctrine "bank-charter-1816.s11-13.penalty") (fromWork "bank-charter-1816.s11-13.penalty" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-13.penalty" 4) (locator "bank-charter-1816.s11-13.penalty" 'Bank of the United States Act 1816, s. 11 art. 13')
+(gloss "bank-charter-1816.s11-13.penalty" 'the party failing shall lose the benefit of any dividend')
+(asserts "bank-charter-1816.s11-13.penalty" (that (forall (x y) (if (and (Subscriber x) (Company y) (default x y)) (burden x y (that (penalty x y)))))))
+(printedTruth "bank-charter-1816.s11-13.penalty" 0.85 0.6) (provenance "bank-charter-1816.s11-13.penalty" printed)
+
+(Doctrine "bank-charter-1816.s11-14.service") (fromWork "bank-charter-1816.s11-14.service" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-14.service" 4) (locator "bank-charter-1816.s11-14.service" 'Bank of the United States Act 1816, s. 11 art. 14')
+(gloss "bank-charter-1816.s11-14.service" 'shall establish a competent office of discount and deposit in the District of Columbia')
+(asserts "bank-charter-1816.s11-14.service" (that (forall (x y) (if (and (Director x) (Sovereign y)) (burden x y (that (service x y)))))))
+(printedTruth "bank-charter-1816.s11-14.service" 0.85 0.6) (provenance "bank-charter-1816.s11-14.service" printed)
+
+(Doctrine "bank-charter-1816.s11-15.statement") (fromWork "bank-charter-1816.s11-15.statement" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-15.statement" 4) (locator "bank-charter-1816.s11-15.statement" 'Bank of the United States Act 1816, s. 11 art. 15')
+(gloss "bank-charter-1816.s11-15.statement" 'with statements of the amount of the capital stock of the said corporation and of the debts due to the same')
+(asserts "bank-charter-1816.s11-15.statement" (that (forall (x y) (if (and (Bank x) (Secretary y)) (burden x y (that (statement x y)))))))
+(printedTruth "bank-charter-1816.s11-15.statement" 0.85 0.6) (provenance "bank-charter-1816.s11-15.statement" printed)
+
+(Doctrine "bank-charter-1816.s11-15.privacy") (fromWork "bank-charter-1816.s11-15.privacy" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-15.privacy" 4) (locator "bank-charter-1816.s11-15.privacy" 'Bank of the United States Act 1816, s. 11 art. 15')
+(gloss "bank-charter-1816.s11-15.privacy" 'this shall not be construed to imply a right of inspecting the account of any private individual or individuals with the bank')
+(asserts "bank-charter-1816.s11-15.privacy" (that (forall (x y) (if (and (Secretary x) (Depositor y)) (embargo x y (that (privacy x y)))))))
+(printedTruth "bank-charter-1816.s11-15.privacy" 0.85 0.6) (provenance "bank-charter-1816.s11-15.privacy" printed)
+
+(Doctrine "bank-charter-1816.s11-16.election") (fromWork "bank-charter-1816.s11-16.election" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-16.election" 4) (locator "bank-charter-1816.s11-16.election" 'Bank of the United States Act 1816, s. 11 art. 16')
+(gloss "bank-charter-1816.s11-16.election" 'No stockholder, unless he be a citizen of the United States, shall vote in the choice of directors')
+(asserts "bank-charter-1816.s11-16.election" (that (forall (x y) (if (and (Stockholder x) (Company y)) (embargo x y (that (election x y)))))))
+(printedTruth "bank-charter-1816.s11-16.election" 0.85 0.6) (provenance "bank-charter-1816.s11-16.election" printed)
+
+(Doctrine "bank-charter-1816.s11-17.note-issue") (fromWork "bank-charter-1816.s11-17.note-issue" "bank-charter-1816") (doctrineTier "bank-charter-1816.s11-17.note-issue" 4) (locator "bank-charter-1816.s11-17.note-issue" 'Bank of the United States Act 1816, s. 11 art. 17')
+(gloss "bank-charter-1816.s11-17.note-issue" 'No note shall be issued of less amount than five dollars')
+(asserts "bank-charter-1816.s11-17.note-issue" (that (forall (x y) (if (and (Maker x) (Holder y)) (embargo x y (that (noteIssue x y)))))))
+(printedTruth "bank-charter-1816.s11-17.note-issue" 0.85 0.6) (provenance "bank-charter-1816.s11-17.note-issue" printed)
+
+(Doctrine "bank-charter-1816.s12.penalty") (fromWork "bank-charter-1816.s12.penalty" "bank-charter-1816") (doctrineTier "bank-charter-1816.s12.penalty" 4) (locator "bank-charter-1816.s12.penalty" 'Bank of the United States Act 1816, s. 12')
+(gloss "bank-charter-1816.s12.penalty" 'shall forfeit and lose treble the value of the goods')
+(asserts "bank-charter-1816.s12.penalty" (that (forall (x y) (if (and (Officer x) (Sovereign y) (forbiddenTrade x y)) (burden x y (that (penalty x y)))))))
+(printedTruth "bank-charter-1816.s12.penalty" 0.85 0.6) (provenance "bank-charter-1816.s12.penalty" printed)
+
+(Doctrine "bank-charter-1816.s13.penalty") (fromWork "bank-charter-1816.s13.penalty" "bank-charter-1816") (doctrineTier "bank-charter-1816.s13.penalty" 4) (locator "bank-charter-1816.s13.penalty" 'Bank of the United States Act 1816, s. 13')
+(gloss "bank-charter-1816.s13.penalty" 'treble the value or amount of the sum or sums which have been so unlawfully advanced or lent')
+(asserts "bank-charter-1816.s13.penalty" (that (forall (x y) (if (and (Officer x) (Sovereign y) (forbiddenLoan x y)) (burden x y (that (penalty x y)))))))
+(printedTruth "bank-charter-1816.s13.penalty" 0.85 0.6) (provenance "bank-charter-1816.s13.penalty" printed)
+
+(Doctrine "bank-charter-1816.s14.medium") (fromWork "bank-charter-1816.s14.medium" "bank-charter-1816") (doctrineTier "bank-charter-1816.s14.medium" 4) (locator "bank-charter-1816.s14.medium" 'Bank of the United States Act 1816, s. 14')
+(gloss "bank-charter-1816.s14.medium" 'shall be receivable in all payments to the United States')
+(asserts "bank-charter-1816.s14.medium" (that (forall (x y) (if (and (TaxCollector x) (Holder y)) (burden x y (that (medium x y)))))))
+(printedTruth "bank-charter-1816.s14.medium" 0.85 0.6) (provenance "bank-charter-1816.s14.medium" printed)
+
+(Doctrine "bank-charter-1816.s15.service") (fromWork "bank-charter-1816.s15.service" "bank-charter-1816") (doctrineTier "bank-charter-1816.s15.service" 4) (locator "bank-charter-1816.s15.service" 'Bank of the United States Act 1816, s. 15')
+(gloss "bank-charter-1816.s15.service" 'without charging commissions or claiming allowance on account of difference of exchange')
+(asserts "bank-charter-1816.s15.service" (that (forall (x y) (if (and (Bank x) (Sovereign y)) (burden x y (that (service x y)))))))
+(printedTruth "bank-charter-1816.s15.service" 0.85 0.6) (provenance "bank-charter-1816.s15.service" printed)
+
+(Doctrine "bank-charter-1816.s16.service") (fromWork "bank-charter-1816.s16.service" "bank-charter-1816") (doctrineTier "bank-charter-1816.s16.service" 4) (locator "bank-charter-1816.s16.service" 'Bank of the United States Act 1816, s. 16')
+(gloss "bank-charter-1816.s16.service" 'shall be made in said bank or branches thereof, unless the Secretary of the Treasury shall at any time otherwise order and direct')
+(asserts "bank-charter-1816.s16.service" (that (forall (x y) (if (and (Secretary x) (Bank y)) (burden x y (that (service x y)))))))
+(printedTruth "bank-charter-1816.s16.service" 0.85 0.6) (provenance "bank-charter-1816.s16.service" printed)
+
+(Doctrine "bank-charter-1816.s16.statement") (fromWork "bank-charter-1816.s16.statement" "bank-charter-1816") (doctrineTier "bank-charter-1816.s16.statement" 4) (locator "bank-charter-1816.s16.statement" 'Bank of the United States Act 1816, s. 16')
+(gloss "bank-charter-1816.s16.statement" 'the reasons of such order or direction')
+(asserts "bank-charter-1816.s16.statement" (that (forall (x y) (if (and (Secretary x) (Legislature y)) (burden x y (that (statement x y)))))))
+(printedTruth "bank-charter-1816.s16.statement" 0.85 0.6) (provenance "bank-charter-1816.s16.statement" printed)
+
+(Doctrine "bank-charter-1816.s17.demand") (fromWork "bank-charter-1816.s17.demand" "bank-charter-1816") (doctrineTier "bank-charter-1816.s17.demand" 4) (locator "bank-charter-1816.s17.demand" 'Bank of the United States Act 1816, s. 17')
+(gloss "bank-charter-1816.s17.demand" 'refuse to pay on demand any moneys received in said bank, or in any of its offices aforesaid, on deposit, to the person or persons entitled to receive the same')
+(asserts "bank-charter-1816.s17.demand" (that (forall (x y) (if (and (Depositary x) (Depositor y)) (burden x y (that (demand x y)))))))
+(printedTruth "bank-charter-1816.s17.demand" 0.85 0.6) (provenance "bank-charter-1816.s17.demand" printed)
+
+(Doctrine "bank-charter-1816.s17.demand-2") (fromWork "bank-charter-1816.s17.demand-2" "bank-charter-1816") (doctrineTier "bank-charter-1816.s17.demand-2" 4) (locator "bank-charter-1816.s17.demand-2" 'Bank of the United States Act 1816, s. 17')
+(gloss "bank-charter-1816.s17.demand-2" 'refuse or neglect to pay on demand any bill, note or obligation issued by the corporation, according to the contract, promise or undertaking therein expressed')
+(asserts "bank-charter-1816.s17.demand-2" (that (forall (x y) (if (and (Maker x) (Holder y)) (burden x y (that (demand x y)))))))
+(printedTruth "bank-charter-1816.s17.demand-2" 0.85 0.6) (provenance "bank-charter-1816.s17.demand-2" printed)
+
+(Doctrine "bank-charter-1816.s17.medium") (fromWork "bank-charter-1816.s17.medium" "bank-charter-1816") (doctrineTier "bank-charter-1816.s17.medium" 4) (locator "bank-charter-1816.s17.medium" 'Bank of the United States Act 1816, s. 17')
+(gloss "bank-charter-1816.s17.medium" 'shall not at any time suspend or refuse payment in gold and silver, of any of its notes, bills or obligations')
+(asserts "bank-charter-1816.s17.medium" (that (forall (x y) (if (and (Bank x) (Creditor y)) (burden x y (that (medium x y)))))))
+(printedTruth "bank-charter-1816.s17.medium" 0.85 0.6) (provenance "bank-charter-1816.s17.medium" printed)
+
+(Doctrine "bank-charter-1816.s17.penalty") (fromWork "bank-charter-1816.s17.penalty" "bank-charter-1816") (doctrineTier "bank-charter-1816.s17.penalty" 4) (locator "bank-charter-1816.s17.penalty" 'Bank of the United States Act 1816, s. 17')
+(gloss "bank-charter-1816.s17.penalty" 'at the rate of twelve per centum per annum from the time of such demand as aforesaid')
+(asserts "bank-charter-1816.s17.penalty" (that (forall (x y) (if (and (Bank x) (Creditor y) (refusal x y)) (burden x y (that (penalty x y)))))))
+(printedTruth "bank-charter-1816.s17.penalty" 0.85 0.6) (provenance "bank-charter-1816.s17.penalty" printed)
+
+(Doctrine "bank-charter-1816.s17.remedy") (fromWork "bank-charter-1816.s17.remedy" "bank-charter-1816") (doctrineTier "bank-charter-1816.s17.remedy" 4) (locator "bank-charter-1816.s17.remedy" 'Bank of the United States Act 1816, s. 17')
+(gloss "bank-charter-1816.s17.remedy" 'vesting jurisdiction for that purpose in any courts, either of law or equity')
+(asserts "bank-charter-1816.s17.remedy" (that (forall (x y) (if (and (Legislature x) (Creditor y)) (permit x y (that (remedy x y)))))))
+(printedTruth "bank-charter-1816.s17.remedy" 0.85 0.6) (provenance "bank-charter-1816.s17.remedy" printed)
+
+(Doctrine "bank-charter-1816.s18.forgery") (fromWork "bank-charter-1816.s18.forgery" "bank-charter-1816") (doctrineTier "bank-charter-1816.s18.forgery" 4) (locator "bank-charter-1816.s18.forgery" 'Bank of the United States Act 1816, s. 18')
+(gloss "bank-charter-1816.s18.forgery" 'shall be deemed and adjudged guilty of felony')
+(asserts "bank-charter-1816.s18.forgery" (that (forall (x y) (if (and (Party x) (Maker y)) (embargo x y (that (forgery x y)))))))
+(printedTruth "bank-charter-1816.s18.forgery" 0.85 0.6) (provenance "bank-charter-1816.s18.forgery" printed)
+
+(Doctrine "bank-charter-1816.s19.forgery") (fromWork "bank-charter-1816.s19.forgery" "bank-charter-1816") (doctrineTier "bank-charter-1816.s19.forgery" 4) (locator "bank-charter-1816.s19.forgery" 'Bank of the United States Act 1816, s. 19')
+(gloss "bank-charter-1816.s19.forgery" 'with intent to use such plate')
+(asserts "bank-charter-1816.s19.forgery" (that (forall (x y) (if (and (Party x) (Maker y)) (embargo x y (that (forgery x y)))))))
+(printedTruth "bank-charter-1816.s19.forgery" 0.85 0.6) (provenance "bank-charter-1816.s19.forgery" printed)
+
+(Doctrine "bank-charter-1816.s20.bonus") (fromWork "bank-charter-1816.s20.bonus" "bank-charter-1816") (doctrineTier "bank-charter-1816.s20.bonus" 4) (locator "bank-charter-1816.s20.bonus" 'Bank of the United States Act 1816, s. 20')
+(gloss "bank-charter-1816.s20.bonus" 'the sum of one million and five hundred thousand dollars, in three equal payments')
+(asserts "bank-charter-1816.s20.bonus" (that (forall (x y) (if (and (Bank x) (Sovereign y)) (burden x y (that (bonus x y)))))))
+(printedTruth "bank-charter-1816.s20.bonus" 0.85 0.6) (provenance "bank-charter-1816.s20.bonus" printed)
+
+(Doctrine "bank-charter-1816.s21.exclusivity") (fromWork "bank-charter-1816.s21.exclusivity" "bank-charter-1816") (doctrineTier "bank-charter-1816.s21.exclusivity" 4) (locator "bank-charter-1816.s21.exclusivity" 'Bank of the United States Act 1816, s. 21')
+(gloss "bank-charter-1816.s21.exclusivity" 'no other bank shall be established by any future law of the United States during the continuance of the corporation hereby created')
+(asserts "bank-charter-1816.s21.exclusivity" (that (forall (x y) (if (and (Sovereign x) (Grantee y)) (embargo x y (that (exclusivity x y)))))))
+(printedTruth "bank-charter-1816.s21.exclusivity" 0.85 0.6) (provenance "bank-charter-1816.s21.exclusivity" printed)
+
+(Doctrine "bank-charter-1816.s21.capacity") (fromWork "bank-charter-1816.s21.capacity" "bank-charter-1816") (doctrineTier "bank-charter-1816.s21.capacity" 4) (locator "bank-charter-1816.s21.capacity" 'Bank of the United States Act 1816, s. 21')
+(gloss "bank-charter-1816.s21.capacity" 'for the final settlement and liquidation of the affairs and accounts of the corporation')
+(asserts "bank-charter-1816.s21.capacity" (that (forall (x y) (if (and (Grantee x) (Creditor y)) (permit x y (that (capacity x y)))))))
+(printedTruth "bank-charter-1816.s21.capacity" 0.85 0.6) (provenance "bank-charter-1816.s21.capacity" printed)
+
+(Doctrine "bank-charter-1816.s22.forfeiture") (fromWork "bank-charter-1816.s22.forfeiture" "bank-charter-1816") (doctrineTier "bank-charter-1816.s22.forfeiture" 4) (locator "bank-charter-1816.s22.forfeiture" 'Bank of the United States Act 1816, s. 22')
+(gloss "bank-charter-1816.s22.forfeiture" 'declare, by law, this act null and void')
+(asserts "bank-charter-1816.s22.forfeiture" (that (forall (x y) (if (and (Legislature x) (Grantee y) (notOpened x y)) (permit x y (that (forfeiture x y)))))))
+(printedTruth "bank-charter-1816.s22.forfeiture" 0.85 0.6) (provenance "bank-charter-1816.s22.forfeiture" printed)
+
+(Doctrine "bank-charter-1816.s23.inspection") (fromWork "bank-charter-1816.s23.inspection" "bank-charter-1816") (doctrineTier "bank-charter-1816.s23.inspection" 4) (locator "bank-charter-1816.s23.inspection" 'Bank of the United States Act 1816, s. 23')
+(gloss "bank-charter-1816.s23.inspection" 'to inspect the books, and to examine into the proceedings of the corporation hereby created')
+(asserts "bank-charter-1816.s23.inspection" (that (forall (x y) (if (and (Grantee x) (Sovereign y)) (burden x y (that (inspection x y)))))))
+(printedTruth "bank-charter-1816.s23.inspection" 0.85 0.6) (provenance "bank-charter-1816.s23.inspection" printed)
+
+(Doctrine "bank-charter-1816.s23.forfeiture") (fromWork "bank-charter-1816.s23.forfeiture" "bank-charter-1816") (doctrineTier "bank-charter-1816.s23.forfeiture" 4) (locator "bank-charter-1816.s23.forfeiture" 'Bank of the United States Act 1816, s. 23')
+(gloss "bank-charter-1816.s23.forfeiture" 'to pronounce and adjudge that the said charter is forfeited and annulled')
+(asserts "bank-charter-1816.s23.forfeiture" (that (forall (x y) (if (and (Sovereign x) (Grantee y) (charterViolation x y)) (permit x y (that (forfeiture x y)))))))
+(printedTruth "bank-charter-1816.s23.forfeiture" 0.85 0.6) (provenance "bank-charter-1816.s23.forfeiture" printed)
+
+(Doctrine "bank-charter-1816.s23.hearing") (fromWork "bank-charter-1816.s23.hearing" "bank-charter-1816") (doctrineTier "bank-charter-1816.s23.hearing" 4) (locator "bank-charter-1816.s23.hearing" 'Bank of the United States Act 1816, s. 23')
+(gloss "bank-charter-1816.s23.hearing" 'Every issue of fact which may be joined between the United States and the corporation aforesaid, shall be tried by a jury')
+(asserts "bank-charter-1816.s23.hearing" (that (forall (x y) (if (and (Sovereign x) (Grantee y) (charterViolation x y)) (burden x y (that (hearing x y)))))))
+(printedTruth "bank-charter-1816.s23.hearing" 0.85 0.6) (provenance "bank-charter-1816.s23.hearing" printed)
+
+(Doctrine "us-organic-corpus.u-s-const-amend-xiv.payment") (fromWork "us-organic-corpus.u-s-const-amend-xiv.payment" "us-organic-corpus") (doctrineTier "us-organic-corpus.u-s-const-amend-xiv.payment" 4) (locator "us-organic-corpus.u-s-const-amend-xiv.payment" 'U.S. Const. amend. XIV, s. 4')
+(gloss "us-organic-corpus.u-s-const-amend-xiv.payment" 'The validity of the public debt of the United States, authorized by law')
+(asserts "us-organic-corpus.u-s-const-amend-xiv.payment" (that (forall (x y) (if (and (Party x) (PublicCreditor y)) (embargo x y (that (payment x y)))))))
+(printedTruth "us-organic-corpus.u-s-const-amend-xiv.payment" 0.85 0.6) (provenance "us-organic-corpus.u-s-const-amend-xiv.payment" printed)
+
+(Doctrine "us-enactments-2026.31-u-s-c-3123-a.payment") (fromWork "us-enactments-2026.31-u-s-c-3123-a.payment" "us-enactments-2026") (doctrineTier "us-enactments-2026.31-u-s-c-3123-a.payment" 1) (locator "us-enactments-2026.31-u-s-c-3123-a.payment" '31 U.S.C. 3123(a)')
+(gloss "us-enactments-2026.31-u-s-c-3123-a.payment" 'The faith of the United States Government is pledged to pay, in legal tender, principal and interest on the obligations of the Government')
+(asserts "us-enactments-2026.31-u-s-c-3123-a.payment" (that (forall (x y) (if (and (PublicDebtor x) (PublicCreditor y)) (burden x y (that (payment x y)))))))
+(printedTruth "us-enactments-2026.31-u-s-c-3123-a.payment" 0.85 0.6) (provenance "us-enactments-2026.31-u-s-c-3123-a.payment" printed)
+
+(Doctrine "us-enactments-2026.31-u-s-c-3101-b.debt-limit") (fromWork "us-enactments-2026.31-u-s-c-3101-b.debt-limit" "us-enactments-2026") (doctrineTier "us-enactments-2026.31-u-s-c-3101-b.debt-limit" 1) (locator "us-enactments-2026.31-u-s-c-3101-b.debt-limit" '31 U.S.C. 3101(b), raised by OBBBA s. 72001')
+(gloss "us-enactments-2026.31-u-s-c-3101-b.debt-limit" 'is increased by $5,000,000,000,000')
+(asserts "us-enactments-2026.31-u-s-c-3101-b.debt-limit" (that (forall (x y) (if (and (Treasury x) (PublicCreditor y)) (embargo x y (that (debtLimit x y)))))))
+(printedTruth "us-enactments-2026.31-u-s-c-3101-b.debt-limit" 0.85 0.6) (provenance "us-enactments-2026.31-u-s-c-3101-b.debt-limit" printed)
+
+(Doctrine "us-enactments-2026.31-c-f-r-356-31-a.transfer") (fromWork "us-enactments-2026.31-c-f-r-356-31-a.transfer" "us-enactments-2026") (doctrineTier "us-enactments-2026.31-c-f-r-356-31-a.transfer" 1) (locator "us-enactments-2026.31-c-f-r-356-31-a.transfer" '31 C.F.R. 356.31(a), STRIPS')
+(gloss "us-enactments-2026.31-c-f-r-356-31-a.transfer" 'Stripping is done at the option of the holder, and may occur at any time from issuance until maturity.')
+(asserts "us-enactments-2026.31-c-f-r-356-31-a.transfer" (that (forall (x y) (if (and (PublicCreditor x) (PublicDebtor y)) (permit x y (that (transfer x y)))))))
+(printedTruth "us-enactments-2026.31-c-f-r-356-31-a.transfer" 0.85 0.6) (provenance "us-enactments-2026.31-c-f-r-356-31-a.transfer" printed)
+
+(Doctrine "us-enactments-2026.31-c-f-r-356-31-b.note-issue") (fromWork "us-enactments-2026.31-c-f-r-356-31-b.note-issue" "us-enactments-2026") (doctrineTier "us-enactments-2026.31-c-f-r-356-31-b.note-issue" 1) (locator "us-enactments-2026.31-c-f-r-356-31-b.note-issue" '31 C.F.R. 356.31(b), STRIPS')
+(gloss "us-enactments-2026.31-c-f-r-356-31-b.note-issue" 'They have a CUSIP number that is different from the CUSIP number of the fully constituted (unstripped) security.')
+(asserts "us-enactments-2026.31-c-f-r-356-31-b.note-issue" (that (forall (x y) (if (and (PublicDebtor x) (PublicCreditor y)) (burden x y (that (noteIssue x y)))))))
+(printedTruth "us-enactments-2026.31-c-f-r-356-31-b.note-issue" 0.85 0.6) (provenance "us-enactments-2026.31-c-f-r-356-31-b.note-issue" printed)
+
+(Doctrine "us-enactments-2026.31-c-f-r-356-31-d.transfer") (fromWork "us-enactments-2026.31-c-f-r-356-31-d.transfer" "us-enactments-2026") (doctrineTier "us-enactments-2026.31-c-f-r-356-31-d.transfer" 1) (locator "us-enactments-2026.31-c-f-r-356-31-d.transfer" '31 C.F.R. 356.31(d), STRIPS')
+(gloss "us-enactments-2026.31-c-f-r-356-31-d.transfer" 'Stripped interest and principal components may be reconstituted, that is, put back together into their fully constituted form.')
+(asserts "us-enactments-2026.31-c-f-r-356-31-d.transfer" (that (forall (x y) (if (and (PublicCreditor x) (PublicDebtor y)) (permit x y (that (transfer x y)))))))
+(printedTruth "us-enactments-2026.31-c-f-r-356-31-d.transfer" 0.85 0.6) (provenance "us-enactments-2026.31-c-f-r-356-31-d.transfer" printed)
+
+(Doctrine "us-enactments-2026.31-u-s-c-5103.medium") (fromWork "us-enactments-2026.31-u-s-c-5103.medium" "us-enactments-2026") (doctrineTier "us-enactments-2026.31-u-s-c-5103.medium" 1) (locator "us-enactments-2026.31-u-s-c-5103.medium" '31 U.S.C. 5103')
+(gloss "us-enactments-2026.31-u-s-c-5103.medium" 'are legal tender for all debts, public charges, taxes, and dues')
+(asserts "us-enactments-2026.31-u-s-c-5103.medium" (that (forall (x y) (if (and (Creditor x) (Debtor y)) (burden x y (that (medium x y)))))))
+(printedTruth "us-enactments-2026.31-u-s-c-5103.medium" 0.85 0.6) (provenance "us-enactments-2026.31-u-s-c-5103.medium" printed)
+
+(Doctrine "us-enactments-2026.12-u-s-c-411.payment") (fromWork "us-enactments-2026.12-u-s-c-411.payment" "us-enactments-2026") (doctrineTier "us-enactments-2026.12-u-s-c-411.payment" 1) (locator "us-enactments-2026.12-u-s-c-411.payment" '12 U.S.C. 411')
+(gloss "us-enactments-2026.12-u-s-c-411.payment" 'The said notes shall be obligations of the United States')
+(asserts "us-enactments-2026.12-u-s-c-411.payment" (that (forall (x y) (if (and (PublicDebtor x) (Holder y)) (burden x y (that (payment x y)))))))
+(printedTruth "us-enactments-2026.12-u-s-c-411.payment" 0.85 0.6) (provenance "us-enactments-2026.12-u-s-c-411.payment" printed)
+
+(Doctrine "us-enactments-2026.12-u-s-c-411.medium") (fromWork "us-enactments-2026.12-u-s-c-411.medium" "us-enactments-2026") (doctrineTier "us-enactments-2026.12-u-s-c-411.medium" 1) (locator "us-enactments-2026.12-u-s-c-411.medium" '12 U.S.C. 411')
+(gloss "us-enactments-2026.12-u-s-c-411.medium" 'They shall be redeemed in lawful money on demand')
+(asserts "us-enactments-2026.12-u-s-c-411.medium" (that (forall (x y) (if (and (ReserveBank x) (Holder y)) (burden x y (that (medium x y)))))))
+(printedTruth "us-enactments-2026.12-u-s-c-411.medium" 0.85 0.6) (provenance "us-enactments-2026.12-u-s-c-411.medium" printed)
+
+(Doctrine "us-enactments-2026.12-u-s-c-1821-a-1-e.insurance") (fromWork "us-enactments-2026.12-u-s-c-1821-a-1-e.insurance" "us-enactments-2026") (doctrineTier "us-enactments-2026.12-u-s-c-1821-a-1-e.insurance" 1) (locator "us-enactments-2026.12-u-s-c-1821-a-1-e.insurance" '12 U.S.C. 1821(a)(1)(E)')
+(gloss "us-enactments-2026.12-u-s-c-1821-a-1-e.insurance" 'the term "standard maximum deposit insurance amount" means $250,000')
+(asserts "us-enactments-2026.12-u-s-c-1821-a-1-e.insurance" (that (forall (x y) (if (and (Insurer x) (Depositor y)) (burden x y (that (insurance x y)))))))
+(printedTruth "us-enactments-2026.12-u-s-c-1821-a-1-e.insurance" 0.85 0.6) (provenance "us-enactments-2026.12-u-s-c-1821-a-1-e.insurance" printed)
+
+(Doctrine "us-enactments-2026.12-c-f-r-204-4.reserve") (fromWork "us-enactments-2026.12-c-f-r-204-4.reserve" "us-enactments-2026") (doctrineTier "us-enactments-2026.12-c-f-r-204-4.reserve" 1) (locator "us-enactments-2026.12-c-f-r-204-4.reserve" '12 C.F.R. 204.4')
+(gloss "us-enactments-2026.12-c-f-r-204-4.reserve" 'Nonpersonal time deposits | 0 percent.')
+(asserts "us-enactments-2026.12-c-f-r-204-4.reserve" (that (forall (x y) (if (and (MemberBank x) (ReserveBank y)) (permit x y (that (reserve x y)))))))
+(printedTruth "us-enactments-2026.12-c-f-r-204-4.reserve" 0.85 0.6) (provenance "us-enactments-2026.12-c-f-r-204-4.reserve" printed)
+
+(Doctrine "us-enactments-2026.12-u-s-c-3402.privacy") (fromWork "us-enactments-2026.12-u-s-c-3402.privacy" "us-enactments-2026") (doctrineTier "us-enactments-2026.12-u-s-c-3402.privacy" 1) (locator "us-enactments-2026.12-u-s-c-3402.privacy" '12 U.S.C. 3402')
+(gloss "us-enactments-2026.12-u-s-c-3402.privacy" 'may have access to or obtain copies of, or the information contained in the')
+(asserts "us-enactments-2026.12-u-s-c-3402.privacy" (that (forall (x y) (if (and (Sovereign x) (Depositor y)) (embargo x y (that (privacy x y)))))))
+(printedTruth "us-enactments-2026.12-u-s-c-3402.privacy" 0.85 0.6) (provenance "us-enactments-2026.12-u-s-c-3402.privacy" printed)
+
+(Doctrine "us-enactments-2026.12-u-s-c-391.service") (fromWork "us-enactments-2026.12-u-s-c-391.service" "us-enactments-2026") (doctrineTier "us-enactments-2026.12-u-s-c-391.service" 1) (locator "us-enactments-2026.12-u-s-c-391.service" '12 U.S.C. 391')
+(gloss "us-enactments-2026.12-u-s-c-391.service" 'shall act as fiscal agents of the United States')
+(asserts "us-enactments-2026.12-u-s-c-391.service" (that (forall (x y) (if (and (ReserveBank x) (Treasury y)) (burden x y (that (service x y)))))))
+(printedTruth "us-enactments-2026.12-u-s-c-391.service" 0.85 0.6) (provenance "us-enactments-2026.12-u-s-c-391.service" printed)
+
+(Doctrine "us-enactments-2026.12-u-s-c-24-seventh.business") (fromWork "us-enactments-2026.12-u-s-c-24-seventh.business" "us-enactments-2026") (doctrineTier "us-enactments-2026.12-u-s-c-24-seventh.business" 1) (locator "us-enactments-2026.12-u-s-c-24-seventh.business" '12 U.S.C. 24 (Seventh)')
+(gloss "us-enactments-2026.12-u-s-c-24-seventh.business" 'all such incidental powers as shall be necessary to carry on the business of banking')
+(asserts "us-enactments-2026.12-u-s-c-24-seventh.business" (that (forall (x y) (if (and (Bank x) (Sovereign y)) (permit x y (that (business x y)))))))
+(printedTruth "us-enactments-2026.12-u-s-c-24-seventh.business" 0.85 0.6) (provenance "us-enactments-2026.12-u-s-c-24-seventh.business" printed)
+
+(Doctrine "us-enactments-2026.12-u-s-c-85.rate") (fromWork "us-enactments-2026.12-u-s-c-85.rate" "us-enactments-2026") (doctrineTier "us-enactments-2026.12-u-s-c-85.rate" 1) (locator "us-enactments-2026.12-u-s-c-85.rate" '12 U.S.C. 85')
+(gloss "us-enactments-2026.12-u-s-c-85.rate" 'interest at the rate allowed by the laws of the State, Territory, or District where the bank is located')
+(asserts "us-enactments-2026.12-u-s-c-85.rate" (that (forall (x y) (if (and (Lender x) (Borrower y)) (permit x y (that (rate x y)))))))
+(printedTruth "us-enactments-2026.12-u-s-c-85.rate" 0.85 0.6) (provenance "us-enactments-2026.12-u-s-c-85.rate" printed)
+
+(Doctrine "us-enactments-2026.26-u-s-c-6321.tax") (fromWork "us-enactments-2026.26-u-s-c-6321.tax" "us-enactments-2026") (doctrineTier "us-enactments-2026.26-u-s-c-6321.tax" 1) (locator "us-enactments-2026.26-u-s-c-6321.tax" '26 U.S.C. 6321')
+(gloss "us-enactments-2026.26-u-s-c-6321.tax" 'shall be a lien in favor of the United States upon all property and rights to property')
+(asserts "us-enactments-2026.26-u-s-c-6321.tax" (that (forall (x y) (if (and (Taxpayer x) (TaxCollector y) (default x y)) (burden x y (that (tax x y)))))))
+(printedTruth "us-enactments-2026.26-u-s-c-6321.tax" 0.85 0.6) (provenance "us-enactments-2026.26-u-s-c-6321.tax" printed)
+
+(Doctrine "us-enactments-2026.26-u-s-c-6332-c.tax") (fromWork "us-enactments-2026.26-u-s-c-6332-c.tax" "us-enactments-2026") (doctrineTier "us-enactments-2026.26-u-s-c-6332-c.tax" 1) (locator "us-enactments-2026.26-u-s-c-6332-c.tax" '26 U.S.C. 6332(c)')
+(gloss "us-enactments-2026.26-u-s-c-6332-c.tax" 'any deposits (including interest thereon) in such bank only after 21 days after service of')
+(asserts "us-enactments-2026.26-u-s-c-6332-c.tax" (that (forall (x y) (if (and (Bank x) (TaxCollector y)) (burden x y (that (tax x y)))))))
+(printedTruth "us-enactments-2026.26-u-s-c-6332-c.tax" 0.85 0.6) (provenance "us-enactments-2026.26-u-s-c-6332-c.tax" printed)
+
+(Doctrine "us-enactments-2026.obbba-s-70604.tax") (fromWork "us-enactments-2026.obbba-s-70604.tax" "us-enactments-2026") (doctrineTier "us-enactments-2026.obbba-s-70604.tax" 1) (locator "us-enactments-2026.obbba-s-70604.tax" 'OBBBA s. 70604, 26 U.S.C. 4475')
+(gloss "us-enactments-2026.obbba-s-70604.tax" 'shall collect the amount of the tax imposed under subsection (a) with respect to such transfer from the sender')
+(asserts "us-enactments-2026.obbba-s-70604.tax" (that (forall (x y) (if (and (Bank x) (TaxCollector y)) (burden x y (that (tax x y)))))))
+(printedTruth "us-enactments-2026.obbba-s-70604.tax" 0.85 0.6) (provenance "us-enactments-2026.obbba-s-70604.tax" printed)
+
+(Doctrine "us-enactments-2026.obbba-s-70435.tax") (fromWork "us-enactments-2026.obbba-s-70435.tax" "us-enactments-2026") (doctrineTier "us-enactments-2026.obbba-s-70435.tax" 1) (locator "us-enactments-2026.obbba-s-70435.tax" 'OBBBA s. 70435, 26 U.S.C. 139L')
+(gloss "us-enactments-2026.obbba-s-70435.tax" 'Gross income shall not include 25 percent of the interest received by a qualified lender on any qualified real estate loan.')
+(asserts "us-enactments-2026.obbba-s-70435.tax" (that (forall (x y) (if (and (Lender x) (TaxCollector y)) (permit x y (that (tax x y)))))))
+(printedTruth "us-enactments-2026.obbba-s-70435.tax" 0.85 0.6) (provenance "us-enactments-2026.obbba-s-70435.tax" printed)
+
+(Doctrine "us-enactments-2026.obbba-s-70203.statement") (fromWork "us-enactments-2026.obbba-s-70203.statement" "us-enactments-2026") (doctrineTier "us-enactments-2026.obbba-s-70203.statement" 1) (locator "us-enactments-2026.obbba-s-70203.statement" 'OBBBA s. 70203, 26 U.S.C. 6050AA')
+(gloss "us-enactments-2026.obbba-s-70203.statement" 'receives from any individual interest aggregating $600 or more for any calendar year on a specified passenger vehicle loan')
+(asserts "us-enactments-2026.obbba-s-70203.statement" (that (forall (x y) (if (and (Lender x) (TaxCollector y)) (burden x y (that (statement x y)))))))
+(printedTruth "us-enactments-2026.obbba-s-70203.statement" 0.85 0.6) (provenance "us-enactments-2026.obbba-s-70203.statement" printed)
+
+(Doctrine "us-enactments-2026.obbba-s-70433.statement") (fromWork "us-enactments-2026.obbba-s-70433.statement" "us-enactments-2026") (doctrineTier "us-enactments-2026.obbba-s-70433.statement" 1) (locator "us-enactments-2026.obbba-s-70433.statement" 'OBBBA s. 70433, 26 U.S.C. 6041(a)')
+(gloss "us-enactments-2026.obbba-s-70433.statement" 'Section 6041(a) is amended by striking ``$600\'\' and inserting ``$2,000\'\'.')
+(asserts "us-enactments-2026.obbba-s-70433.statement" (that (forall (x y) (if (and (Party x) (TaxCollector y)) (burden x y (that (statement x y)))))))
+(printedTruth "us-enactments-2026.obbba-s-70433.statement" 0.85 0.6) (provenance "us-enactments-2026.obbba-s-70433.statement" printed)
+
+(Doctrine "us-enactments-2026.obbba-s-70204.statement") (fromWork "us-enactments-2026.obbba-s-70204.statement" "us-enactments-2026") (doctrineTier "us-enactments-2026.obbba-s-70204.statement" 1) (locator "us-enactments-2026.obbba-s-70204.statement" 'OBBBA s. 70204, 26 U.S.C. 530A')
+(gloss "us-enactments-2026.obbba-s-70204.statement" 'The trustee of a Trump account shall make such reports regarding such account to the Secretary and to the beneficiary of the account')
+(asserts "us-enactments-2026.obbba-s-70204.statement" (that (forall (x y) (if (and (Trustee x) (Beneficiary y)) (burden x y (that (statement x y)))))))
+(printedTruth "us-enactments-2026.obbba-s-70204.statement" 0.85 0.6) (provenance "us-enactments-2026.obbba-s-70204.statement" printed)
+
+(Doctrine "us-enactments-2026.15-u-s-c-78m-a.statement") (fromWork "us-enactments-2026.15-u-s-c-78m-a.statement" "us-enactments-2026") (doctrineTier "us-enactments-2026.15-u-s-c-78m-a.statement" 1) (locator "us-enactments-2026.15-u-s-c-78m-a.statement" '15 U.S.C. 78m(a)')
+(gloss "us-enactments-2026.15-u-s-c-78m-a.statement" 'Every issuer of a security registered pursuant to section 78l of this title shall file with the Commission')
+(asserts "us-enactments-2026.15-u-s-c-78m-a.statement" (that (forall (x y) (if (and (Registrant x) (Regulator y)) (burden x y (that (statement x y)))))))
+(printedTruth "us-enactments-2026.15-u-s-c-78m-a.statement" 0.85 0.6) (provenance "us-enactments-2026.15-u-s-c-78m-a.statement" printed)
+
+(Doctrine "us-enactments-2026.17-c-f-r-240-13a-1.statement") (fromWork "us-enactments-2026.17-c-f-r-240-13a-1.statement" "us-enactments-2026") (doctrineTier "us-enactments-2026.17-c-f-r-240-13a-1.statement" 1) (locator "us-enactments-2026.17-c-f-r-240-13a-1.statement" '17 C.F.R. 240.13a-1')
+(gloss "us-enactments-2026.17-c-f-r-240-13a-1.statement" 'shall file an annual report on the appropriate form authorized or prescribed therefor')
+(asserts "us-enactments-2026.17-c-f-r-240-13a-1.statement" (that (forall (x y) (if (and (Registrant x) (Regulator y)) (burden x y (that (statement x y)))))))
+(printedTruth "us-enactments-2026.17-c-f-r-240-13a-1.statement" 0.85 0.6) (provenance "us-enactments-2026.17-c-f-r-240-13a-1.statement" printed)
+
+(Doctrine "us-enactments-2026.17-c-f-r-240-13a-13.statement") (fromWork "us-enactments-2026.17-c-f-r-240-13a-13.statement" "us-enactments-2026") (doctrineTier "us-enactments-2026.17-c-f-r-240-13a-13.statement" 1) (locator "us-enactments-2026.17-c-f-r-240-13a-13.statement" '17 C.F.R. 240.13a-13')
+(gloss "us-enactments-2026.17-c-f-r-240-13a-13.statement" 'shall file a quarterly report on Form 10-Q')
+(asserts "us-enactments-2026.17-c-f-r-240-13a-13.statement" (that (forall (x y) (if (and (Registrant x) (Regulator y)) (burden x y (that (statement x y)))))))
+(printedTruth "us-enactments-2026.17-c-f-r-240-13a-13.statement" 0.85 0.6) (provenance "us-enactments-2026.17-c-f-r-240-13a-13.statement" printed)
+
+(Doctrine "us-enactments-2026.17-c-f-r-232-101-a-1.statement") (fromWork "us-enactments-2026.17-c-f-r-232-101-a-1.statement" "us-enactments-2026") (doctrineTier "us-enactments-2026.17-c-f-r-232-101-a-1.statement" 1) (locator "us-enactments-2026.17-c-f-r-232-101-a-1.statement" '17 C.F.R. 232.101(a)(1)')
+(gloss "us-enactments-2026.17-c-f-r-232-101-a-1.statement" 'The following filings, including any related correspondence and supplemental information, except as otherwise provided, shall be submitted in')
+(asserts "us-enactments-2026.17-c-f-r-232-101-a-1.statement" (that (forall (x y) (if (and (Registrant x) (Regulator y)) (burden x y (that (statement x y)))))))
+(printedTruth "us-enactments-2026.17-c-f-r-232-101-a-1.statement" 0.85 0.6) (provenance "us-enactments-2026.17-c-f-r-232-101-a-1.statement" printed)
+
+(Doctrine "us-enactments-2026.obbba-s-30003.distribution") (fromWork "us-enactments-2026.obbba-s-30003.distribution" "us-enactments-2026") (doctrineTier "us-enactments-2026.obbba-s-30003.distribution" 1) (locator "us-enactments-2026.obbba-s-30003.distribution" 'OBBBA s. 30003, 15 U.S.C. 78d')
+(gloss "us-enactments-2026.obbba-s-30003.distribution" 'shall be transferred to the general fund of the Treasury')
+(asserts "us-enactments-2026.obbba-s-30003.distribution" (that (forall (x y) (if (and (Regulator x) (Treasury y)) (burden x y (that (distribution x y)))))))
+(printedTruth "us-enactments-2026.obbba-s-30003.distribution" 0.85 0.6) (provenance "us-enactments-2026.obbba-s-30003.distribution" printed)
+
+(Doctrine "us-enactments-2026.obbba-s-30001.limit") (fromWork "us-enactments-2026.obbba-s-30001.limit" "us-enactments-2026") (doctrineTier "us-enactments-2026.obbba-s-30001.limit" 1) (locator "us-enactments-2026.obbba-s-30001.limit" 'OBBBA s. 30001, 12 U.S.C. 5497(a)')
+(gloss "us-enactments-2026.obbba-s-30001.limit" 'is amended by striking ``12\'\' and inserting ``6.5\'\'.')
+(asserts "us-enactments-2026.obbba-s-30001.limit" (that (forall (x y) (if (and (Regulator x) (ReserveBank y)) (embargo x y (that (limit x y)))))))
+(printedTruth "us-enactments-2026.obbba-s-30001.limit" 0.85 0.6) (provenance "us-enactments-2026.obbba-s-30001.limit" printed)
+
+(Doctrine "us-enactments-2026.u-c-c-2-719-3.recovery") (fromWork "us-enactments-2026.u-c-c-2-719-3.recovery" "us-enactments-2026") (doctrineTier "us-enactments-2026.u-c-c-2-719-3.recovery" 1) (locator "us-enactments-2026.u-c-c-2-719-3.recovery" 'U.C.C. 2-719(3)')
+(gloss "us-enactments-2026.u-c-c-2-719-3.recovery" 'Consequential damages may be limited or excluded unless the limitation or exclusion is unconscionable.')
+(asserts "us-enactments-2026.u-c-c-2-719-3.recovery" (that (forall (x y) (if (and (Drafter x) (Adherent y)) (embargo x y (that (recovery x y)))))))
+(printedTruth "us-enactments-2026.u-c-c-2-719-3.recovery" 0.85 0.6) (provenance "us-enactments-2026.u-c-c-2-719-3.recovery" printed)
+
+(Doctrine "us-enactments-2026.10-del-c-s-341.forum") (fromWork "us-enactments-2026.10-del-c-s-341.forum" "us-enactments-2026") (doctrineTier "us-enactments-2026.10-del-c-s-341.forum" 1) (locator "us-enactments-2026.10-del-c-s-341.forum" '10 Del. C. s. 341')
+(gloss "us-enactments-2026.10-del-c-s-341.forum" 'The Court of Chancery shall have jurisdiction to hear and determine all matters and causes in equity.')
+(asserts "us-enactments-2026.10-del-c-s-341.forum" (that (forall (x y) (if (and (Court x) (Suitor y)) (burden x y (that (forum x y)))))))
+(printedTruth "us-enactments-2026.10-del-c-s-341.forum" 0.85 0.6) (provenance "us-enactments-2026.10-del-c-s-341.forum" printed)
+
+(Doctrine "us-enactments-2026.10-del-c-s-342.forum") (fromWork "us-enactments-2026.10-del-c-s-342.forum" "us-enactments-2026") (doctrineTier "us-enactments-2026.10-del-c-s-342.forum" 1) (locator "us-enactments-2026.10-del-c-s-342.forum" '10 Del. C. s. 342')
+(gloss "us-enactments-2026.10-del-c-s-342.forum" 'shall not have jurisdiction to determine any matter wherein sufficient remedy may be had by common law, or statute, before any other court')
+(asserts "us-enactments-2026.10-del-c-s-342.forum" (that (forall (x y) (if (and (Court x) (Suitor y)) (embargo x y (that (forum x y)))))))
+(printedTruth "us-enactments-2026.10-del-c-s-342.forum" 0.85 0.6) (provenance "us-enactments-2026.10-del-c-s-342.forum" printed)
+
+(Doctrine "us-enactments-2026.n-y-c-p-l-r-103-a.forum") (fromWork "us-enactments-2026.n-y-c-p-l-r-103-a.forum" "us-enactments-2026") (doctrineTier "us-enactments-2026.n-y-c-p-l-r-103-a.forum" 1) (locator "us-enactments-2026.n-y-c-p-l-r-103-a.forum" 'N.Y. C.P.L.R. 103(a)')
+(gloss "us-enactments-2026.n-y-c-p-l-r-103-a.forum" 'There is only one form of civil action.')
+(asserts "us-enactments-2026.n-y-c-p-l-r-103-a.forum" (that (forall (x y) (if (and (Court x) (Suitor y)) (burden x y (that (forum x y)))))))
+(printedTruth "us-enactments-2026.n-y-c-p-l-r-103-a.forum" 0.85 0.6) (provenance "us-enactments-2026.n-y-c-p-l-r-103-a.forum" printed)
