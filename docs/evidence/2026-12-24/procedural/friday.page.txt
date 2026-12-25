@@ -1,0 +1,53 @@
+##### ADHESION #####
+Datacorp wrote the terms and Wilkins had to take them. Shown by: a standard form; no realistic chance to bargain.
+Still to be shown: terms offered take it or leave it; no other way to get the thing.
+The benefit of the doubt goes to Wilkins [21][22]. A court may refuse to enforce what is unfair [132][133][134]. A form is not unfair just for being a form: name the term that is, and say why.
+####################
+
+Wilkins v. Datacorp (fictional matter)
+Opposition to summary judgment, due Friday 5:00 pm Central, by e-filing. Section 7.2 bars consequential damages; our claim is for direct damages. Wilkins signed a non-negotiable form. The page limit is 25; the draft runs 27 pages. The draft quotes two opinions (pages 14 and 19); one cited case was reversed in part. Exhibits A to F are indexed; B and D lack page stamps and F is not attached. No certificate of service yet; opposing counsel has a new address.
+
+WHO IS WHO
+- the agreement: Wilkins (adherent); Datacorp (drafter)
+- the suit: Wilkins (complainant); Datacorp (defendant); the court (court)
+- the engagement: Wilkins (client); lead counsel (counsel); the seat that reads for Datacorp (opposing counsel); the cite checker (cite checker); the filing paralegal (filing paralegal); the exhibits paralegal (exhibits paralegal); the service paralegal (service paralegal); the managing partner (managing partner)
+
+1. WHAT CAUSED THIS OUTCOME?
+The record does not connect a breach to a loss. Say what was done, what it led to, and what is still to be proved.
+[6] The law looks to the near cause of a loss, not to a remote one. (Black's Law Dictionary (6th ed. 1990), causa proxima)
+[7] A loss that follows from the breach itself, in the usual course of things, is a direct loss. (Hadley v. Baxendale, 9 Ex. 341 (1854))
+[8] A loss that follows only from a later result of the breach is a consequential loss. (Black's Law Dictionary (6th ed. 1990), damages)
+[9] A standard form offered take it or leave it, with no realistic chance to bargain and no other way to get the thing, is a contract of adhesion. (Buraczynski v. Eyring, 919 S.W.2d 314 (Tenn. 1996))
+
+2. WHAT IS THE RULE, DUTY, OR RIGHT?
+[23] Each solicitor must act with the utmost good faith (toward Wilkins). (Gibson, Suits in Chancery s. 1176 (2d ed. 1907))
+[217] Wilkins must not recover consequential damages (toward Datacorp). (Agreement, s. 7.2)
+[131] Datacorp must not shut out consequential damages in a sale of goods where that would be unconscionable (toward Wilkins). (U.C.C. 2-719(3))
+[21] Datacorp must have doubtful words of the contract read in favor of the other side (toward Wilkins). (2 Blackstone, Commentaries 380 (1766))
+[22] Datacorp must not claim the benefit of the doubt when the form is ambiguous (toward Wilkins). (Mastrobuono v. Shearson Lehman Hutton, 514 U.S. 52 (1995))
+[156] Lead counsel must set the order of the argument (toward Wilkins). (Friday filings program)
+[157] The seat that reads for Datacorp must read the draft the way the other side will (toward lead counsel). (Friday filings program)
+[158] The cite checker must compare every quotation and citation with its source (toward lead counsel). (Friday filings program)
+[159] The filing paralegal must check the deadline, the page limit and the e-filing (toward lead counsel). (Friday filings program)
+[160] The exhibits paralegal must check every exhibit against the index (toward lead counsel). (Friday filings program)
+[161] The service paralegal must check the service list and the certificate of service (toward lead counsel). (Friday filings program)
+[162] The managing partner must not let anything be filed or sent until a person signs it off (toward Wilkins). (Friday filings program)
+
+3. WHAT IS FAIR IN THIS SPECIFIC CASE?
+[141] Each fiduciary must not keep what came by way of the trust (toward Wilkins). Relief: it is held in trust for the other. (Keech v. Sandford (1726))
+[142] Each fiduciary must manage the trust property for the beneficiary alone, and answer for every breach (toward Wilkins). Relief: an account must be given. (Gibson, Suits in Chancery s. 57 (2d ed. 1907))
+[143] Each fiduciary must say accurately what was done with the fund (toward Wilkins). Relief: an account must be given. (Walker v. Symonds, 3 Swans. 1 (1818), Eldon)
+[132] After a contract of adhesion, Datacorp must not use the form to oppress the weaker side or to limit its own liability (toward Wilkins). Relief: the court will not enforce the term. (Buraczynski v. Eyring, 919 S.W.2d 314 (Tenn. 1996)) Acts on [217].
+[133] Datacorp must not hold the other to a bargain that no one in his senses would make and no honest man would accept (toward Wilkins). Relief: the bargain is undone. (Earl of Chesterfield v. Janssen (1751), in Hume v. United States, 132 U.S. 406 (1889)) Acts on [217].
+[134] Datacorp must have the terms of the form tested for fundamental fairness (toward Wilkins). Relief: the court will not enforce the term. (Carnival Cruise Lines v. Shute, 499 U.S. 585 (1991)) Acts on [217].
+[145] Wilkins must do equity in the same matter before asking for it (toward Datacorp). Relief: the one who asks is refused. (Pomeroy, Equity Jurisprudence s. 385 (1905))
+[146] Wilkins must come with clean hands in the matter sued on (toward Datacorp). Relief: the one who asks is refused. (Pomeroy, Equity Jurisprudence s. 397 (1905))
+[147] The court must look to what was meant rather than to the form (toward Wilkins and Datacorp). (Pomeroy, Equity Jurisprudence s. 378 (1905))
+[151] The court must give the benefit of the doubt where an act can be read kindly (toward Wilkins and Datacorp). (Gibson, Suits in Chancery s. 44 (2d ed. 1907))
+[150] The court must hear a party before deciding against that party (toward Wilkins and Datacorp). Relief: nothing is decided until the party is heard. (Gibson, Suits in Chancery s. 60 (2d ed. 1907))
+[148] The court must treat as done what ought to have been done (toward Wilkins and Datacorp). Relief: the promise is performed as made. (Pomeroy, Equity Jurisprudence s. 364 (1905))
+[149] The court must not leave a wrong without a remedy (toward Wilkins and Datacorp). Relief: the act is forbidden. (Pomeroy, Equity Jurisprudence s. 423 (1905))
+[153] The court must hear a matter of equity in the Court of Chancery, if in Delaware (toward Wilkins and Datacorp). (10 Del. C. s. 341)
+[154] The court must not hear it in the Delaware Court of Chancery when a court of law can give a sufficient remedy (toward Wilkins and Datacorp). (10 Del. C. s. 342)
+[155] The court must hear law and equity in one civil action, if in New York (toward Wilkins and Datacorp). (N.Y. C.P.L.R. 103(a))
+[152] The court must not set aside a statute or the constitution in the name of equity (toward Wilkins and Datacorp). (Hedges v. Dixon County, 150 U.S. 182 (1893))

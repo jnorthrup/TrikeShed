@@ -1,0 +1,113 @@
+{
+ "name": "Wilkins v. Datacorp (fictional matter)",
+ "text": "Opposition to summary judgment, due Friday 5:00 pm Central, by e-filing. Section 7.2 bars consequential damages; our claim is for direct damages. Wilkins signed a non-negotiable form. The page limit is 25; the draft runs 27 pages. The draft quotes two opinions (pages 14 and 19); one cited case was reversed in part. Exhibits A to F are indexed; B and D lack page stamps and F is not attached. No certificate of service yet; opposing counsel has a new address.",
+ "relations": [
+  {
+   "instrument": "the agreement",
+   "parties": [
+    {
+     "name": "Wilkins",
+     "roles": [
+      "adherent"
+     ]
+    },
+    {
+     "name": "Datacorp",
+     "roles": [
+      "drafter"
+     ]
+    }
+   ],
+   "events": [
+    "breach"
+   ],
+   "facts": "Wilkins signed Datacorp's non-negotiable form. Section 7.2 of the form bars consequential damages. Wilkins claims only direct damages."
+  },
+  {
+   "instrument": "the suit",
+   "parties": [
+    {
+     "name": "Wilkins",
+     "roles": [
+      "complainant"
+     ]
+    },
+    {
+     "name": "Datacorp",
+     "roles": [
+      "defendant"
+     ]
+    },
+    {
+     "name": "the court",
+     "roles": [
+      "court"
+     ]
+    }
+   ]
+  },
+  {
+   "instrument": "the engagement",
+   "parties": [
+    {
+     "name": "Wilkins",
+     "roles": [
+      "client"
+     ]
+    },
+    {
+     "name": "lead counsel",
+     "roles": [
+      "counsel"
+     ]
+    },
+    {
+     "name": "the seat that reads for Datacorp",
+     "roles": [
+      "opposing counsel"
+     ]
+    },
+    {
+     "name": "the cite checker",
+     "roles": [
+      "cite checker"
+     ]
+    },
+    {
+     "name": "the filing paralegal",
+     "roles": [
+      "filing paralegal"
+     ]
+    },
+    {
+     "name": "the exhibits paralegal",
+     "roles": [
+      "exhibits paralegal"
+     ]
+    },
+    {
+     "name": "the service paralegal",
+     "roles": [
+      "service paralegal"
+     ]
+    },
+    {
+     "name": "the managing partner",
+     "roles": [
+      "managing partner"
+     ]
+    }
+   ]
+  }
+ ],
+ "terms": [
+  {
+   "cite": "Agreement, s. 7.2",
+   "force": "must not",
+   "from": "adherent",
+   "to": "drafter",
+   "subject": "recovery",
+   "text": "recover consequential damages"
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "name": "Lewis v. Lewis, No. E2014-00105-COA-R3-CV (Tenn. Ct. App. Apr. 27, 2015)",
+ "text": "On April 7, 2011, Sam Lewis drove his father to three financial institutions, and the names on his father's accounts were changed to add Sam Lewis and Dorothy Lewis. On April 26, 2011, Roscoe and Dorothy Lewis each gave Sam Lewis a power of attorney for financial matters. On March 9, 2012, while Roscoe Lewis was still alive, Sam Lewis withdrew the funds, over $600,000, and deposited them in accounts in his name and the name of his wife. The trial court found a confidential relationship.",
+ "relations": [
+  {"instrument": "the bank accounts", "parties": [{"name": "BB&T", "roles": ["bank"]}, {"name": "Roscoe Lewis", "roles": ["depositor"]}], "events": ["deposit"]},
+  {"instrument": "the care of Roscoe and Dorothy Lewis", "parties": [{"name": "Sam Lewis", "roles": ["dominant party", "fiduciary"]}, {"name": "Roscoe Lewis", "roles": ["weaker party", "beneficiary"]}, {"name": "Dorothy Lewis", "roles": ["weaker party", "beneficiary"]}], "events": ["trust accepted", "benefit"]},
+  {"instrument": "the suit", "parties": [{"name": "Dorothy Lewis", "roles": ["complainant"]}, {"name": "Sam Lewis", "roles": ["defendant"]}, {"name": "the court", "roles": ["court"]}]}
+ ],
+ "links": [["Sam Lewis withdrew the funds", "Dorothy Lewis no longer had access to the funds"]],
+ "breach": "Sam Lewis withdrew the funds",
+ "loss": "Dorothy Lewis no longer had access to the funds"
+}

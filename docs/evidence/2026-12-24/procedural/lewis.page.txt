@@ -1,0 +1,47 @@
+Lewis v. Lewis, No. E2014-00105-COA-R3-CV (Tenn. Ct. App. Apr. 27, 2015)
+On April 7, 2011, Sam Lewis drove his father to three financial institutions, and the names on his father's accounts were changed to add Sam Lewis and Dorothy Lewis. On April 26, 2011, Roscoe and Dorothy Lewis each gave Sam Lewis a power of attorney for financial matters. On March 9, 2012, while Roscoe Lewis was still alive, Sam Lewis withdrew the funds, over $600,000, and deposited them in accounts in his name and the name of his wife. The trial court found a confidential relationship.
+
+WHO IS WHO
+- the bank accounts: BB&T (bank); Roscoe Lewis (depositor)
+- the care of Roscoe and Dorothy Lewis: Sam Lewis (dominant party, fiduciary); Roscoe Lewis (weaker party, beneficiary); Dorothy Lewis (weaker party, beneficiary)
+- the suit: Dorothy Lewis (complainant); Sam Lewis (defendant); the court (court)
+
+1. WHAT CAUSED THIS OUTCOME?
+The record puts one step between "Sam Lewis withdrew the funds" and "Dorothy Lewis no longer had access to the funds", so it is a direct loss.
+[1] When money is deposited it becomes the bank's, and the bank becomes the depositor's debtor for that sum. (Thompson v. Riggs, 72 U.S. 663 (1866))
+[5] When someone takes on a trust, the property is only theirs to manage, for the one it is meant to benefit. (Gibson, Suits in Chancery s. 57 (2d ed. 1907))
+[171] Goldsmiths first kept gold for safety and gave receipts, and people found it easier to pay with the receipts than with the gold. (Modern Money Mechanics (1994), p. 3)
+[6] The law looks to the near cause of a loss, not to a remote one. (Black's Law Dictionary (6th ed. 1990), causa proxima)
+[10] When a confidential relationship is followed by a dealing that benefits the dominant party, undue influence is presumed. (Matlock v. Simpson, 902 S.W.2d 384 (Tenn. 1995), in Lewis v. Lewis, No. E2014-00105-COA-R3-CV (Tenn. Ct. App. 2015))
+
+2. WHAT IS THE RULE, DUTY, OR RIGHT?
+[11] BB&T must pay the sum promised, as it was promised (toward Roscoe Lewis). (3 Blackstone, Commentaries 154 (1768))
+[12] BB&T must keep its promise to pay, because an account is nothing more than that promise (toward Roscoe Lewis). (Citizens Bank of Maryland v. Strumpf, 516 U.S. 16 (1995))
+[89] BB&T must pay the money deposited whenever it is asked for (toward Roscoe Lewis). (Bank of the United States Act 1816, s. 17; EXPIRED 1836, but the duty stands in [11][12])
+[91] BB&T must pay in gold and silver (toward Roscoe Lewis). (Bank of the United States Act 1816, s. 17; EXPIRED 1836; today see [109])
+[109] Roscoe Lewis must take United States coins and notes in payment (toward BB&T). (31 U.S.C. 5103)
+[43] BB&T may sue and be sued, and hold and sell property, in its own name. (Bank of the United States Act 1816, s. 7; EXPIRED 1836)
+[98] BB&T may use its name for two years after the term, only to settle its affairs (toward Roscoe Lewis). (Bank of the United States Act 1816, s. 21; EXPIRED 1836)
+[62] BB&T must not owe more than thirty-five million dollars beyond its deposits (toward Roscoe Lewis). (Bank of the United States Act 1816, s. 11 art. 8; EXPIRED 1836)
+[94] Roscoe Lewis must not forge its notes or checks, or knowingly pass a forged one (toward BB&T). (Bank of the United States Act 1816, s. 18; EXPIRED 1836)
+[95] Roscoe Lewis must not keep a plate or paper meant for forging its notes (toward BB&T). (Bank of the United States Act 1816, s. 19; EXPIRED 1836)
+
+3. WHAT IS FAIR IN THIS SPECIFIC CASE?
+[135] BB&T must hold its capital stock in trust to pay its debts (toward Roscoe Lewis). Relief: the fund is followed into the hands that took it. (Wood v. Dummer, 30 F. Cas. 435 (1824), Story)
+[141] Sam Lewis must not keep what came by way of the trust (toward Roscoe Lewis and Dorothy Lewis). Relief: it is held in trust for the other. (Keech v. Sandford (1726))
+[142] Sam Lewis must manage the trust property for the beneficiary alone, and answer for every breach (toward Roscoe Lewis and Dorothy Lewis). Relief: an account must be given. (Gibson, Suits in Chancery s. 57 (2d ed. 1907))
+[143] Sam Lewis must say accurately what was done with the fund (toward Roscoe Lewis and Dorothy Lewis). Relief: an account must be given. (Walker v. Symonds, 3 Swans. 1 (1818), Eldon)
+[138] After a dealing that benefits the dominant party, Sam Lewis must prove by clear and convincing evidence that the dealing was fair (toward Roscoe Lewis and Dorothy Lewis). (Lewis v. Lewis, No. E2014-00105-COA-R3-CV (Tenn. Ct. App. 2015))
+[139] After a dealing that benefits the dominant party, Sam Lewis must not hold the other to a dealing that undue influence brought about (toward Roscoe Lewis and Dorothy Lewis). Relief: the bargain is undone. (Pomeroy, Equity Jurisprudence s. 955 (1905))
+[140] After a dealing that benefits the dominant party, Sam Lewis must not keep what undue influence brought (toward Roscoe Lewis and Dorothy Lewis). Relief: it is held in trust for the other. (Pomeroy, Equity Jurisprudence s. 1053 (1905))
+[145] Dorothy Lewis must do equity in the same matter before asking for it (toward Sam Lewis). Relief: the one who asks is refused. (Pomeroy, Equity Jurisprudence s. 385 (1905))
+[146] Dorothy Lewis must come with clean hands in the matter sued on (toward Sam Lewis). Relief: the one who asks is refused. (Pomeroy, Equity Jurisprudence s. 397 (1905))
+[147] The court must look to what was meant rather than to the form (toward Dorothy Lewis and Sam Lewis). (Pomeroy, Equity Jurisprudence s. 378 (1905))
+[151] The court must give the benefit of the doubt where an act can be read kindly (toward Dorothy Lewis and Sam Lewis). (Gibson, Suits in Chancery s. 44 (2d ed. 1907))
+[150] The court must hear a party before deciding against that party (toward Dorothy Lewis and Sam Lewis). Relief: nothing is decided until the party is heard. (Gibson, Suits in Chancery s. 60 (2d ed. 1907))
+[148] The court must treat as done what ought to have been done (toward Dorothy Lewis and Sam Lewis). Relief: the promise is performed as made. (Pomeroy, Equity Jurisprudence s. 364 (1905))
+[149] The court must not leave a wrong without a remedy (toward Dorothy Lewis and Sam Lewis). Relief: the act is forbidden. (Pomeroy, Equity Jurisprudence s. 423 (1905))
+[153] The court must hear a matter of equity in the Court of Chancery, if in Delaware (toward Dorothy Lewis and Sam Lewis). (10 Del. C. s. 341)
+[154] The court must not hear it in the Delaware Court of Chancery when a court of law can give a sufficient remedy (toward Dorothy Lewis and Sam Lewis). (10 Del. C. s. 342)
+[155] The court must hear law and equity in one civil action, if in New York (toward Dorothy Lewis and Sam Lewis). (N.Y. C.P.L.R. 103(a))
+[152] The court must not set aside a statute or the constitution in the name of equity (toward Dorothy Lewis and Sam Lewis). (Hedges v. Dixon County, 150 U.S. 182 (1893))
