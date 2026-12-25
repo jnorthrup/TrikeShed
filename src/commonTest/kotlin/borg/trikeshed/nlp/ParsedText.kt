@@ -288,4 +288,18 @@ object RecordSentences {
         "2>1>det 4>2>nsubj 4>3>advmod 0>4>root 7>5>case 7>6>det 4>7>obl:with 16>8>case 16>9>compound 9>10>flat 16>11>compound 13>12>case 11>13>nmod:of 11>14>punct 16>15>amod 7>16>nmod:in 16>17>acl 19>18>nmod:unmarked 17>19>xcomp 19>20>punct 19>21>nmod:unmarked 4>22>punct"
     val RELYING_ON_A_CASE_STANZA = "The/the/DT trial/trial/NN court/court/NN ,/,/, relying/rely/VBG on/on/IN Burrell/Burrell/NNP/PERSON v./v./NNP City/City/NNP of/of/IN Memphis/Memphis/NNP/CITY ,/,/, dismissed/dismiss/VBD the/the/DT complaint/complaint/NN filed/file/VBN on/on/IN August/August/NNP/DATE 16/16/CD/DATE ,/,/,/DATE 1989/1989/CD/DATE ././." to
         "3>1>det 3>2>compound 13>3>nsubj 5>4>punct 3>5>acl 9>6>case 9>7>compound 7>8>flat 5>9>obl:on 11>10>case 9>11>nmod:of 3>12>punct 0>13>root 15>14>det 13>15>obj 15>16>acl 19>17>case 19>18>compound 16>19>obl:on 19>20>punct 19>21>nmod:unmarked 13>22>punct"
+    val ANSWERED_JULY = "The/the/DT defendant/defendant/NN answered/answer/VBD the/the/DT complaint/complaint/NN on/on/IN July/July/NNP/DATE 20/20/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ././." to
+        "0>3>root 2>1>det 3>2>nsubj 5>4>det 3>5>obj 7>6>case 5>7>nmod:on 7>8>nummod 7>9>punct 7>10>nummod 3>11>punct"
+    val MOVED_TO_DISMISS = "The/the/DT defendant/defendant/NN filed/file/VBD a/a/DT motion/motion/NN to/to/TO dismiss/dismiss/VB on/on/IN May/May/NNP/DATE 20/20/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ././." to
+        "0>3>root 2>1>det 3>2>nsubj 5>4>det 3>5>obj 7>5>nsubj:xsubj 7>6>mark 3>7>xcomp 9>8>case 7>9>obl:on 9>10>nummod 9>11>punct 9>12>nummod 3>13>punct"
+    val DISMISSAL_DENIED = "The/the/DT trial/trial/NN court/court/NN denied/deny/VBD the/the/DT motion/motion/NN to/to/TO dismiss/dismiss/VB on/on/IN July/July/NNP/DATE 8/8/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ././." to
+        "0>4>root 3>1>det 3>2>compound 4>3>nsubj 6>5>det 4>6>obj 8>6>nsubj:xsubj 8>7>mark 4>8>xcomp 10>9>case 8>10>obl:on 10>11>nummod 10>12>punct 10>13>nummod 4>14>punct"
+    val AMENDED_COMPLAINT_JULY = "The/the/DT plaintiff/plaintiff/NN filed/file/VBD an/a/DT amended/amend/VBN complaint/complaint/NN on/on/IN July/July/NNP/DATE 10/10/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ././." to
+        "0>3>root 2>1>det 3>2>nsubj 6>4>det 6>5>amod 3>6>obj 8>7>case 3>8>obl:on 8>9>nummod 8>10>punct 8>11>nummod 3>12>punct"
+    val DAYCO_DENIED_JULY = "The/the/DT trial/trial/NN court/court/NN denied/deny/VBD Dayco/Dayco/NNP/ORGANIZATION 's/'s/POS motion/motion/NN to/to/TO dismiss/dismiss/VB on/on/IN July/July/NNP/DATE 8/8/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ././." to
+        "0>4>root 3>1>det 3>2>compound 4>3>nsubj 7>5>nmod:poss 5>6>case 4>7>obj 9>7>nsubj:xsubj 9>8>mark 4>9>xcomp 11>10>case 9>11>obl:on 11>12>nummod 11>13>punct 11>14>nummod 4>15>punct"
+    val HOWELL_ANSWERED = "Howell/Howell/NNP/PERSON answered/answer/VBD the/the/DT complaint/complaint/NN on/on/IN September/September/NNP/DATE 20/20/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ././." to
+        "0>2>root 2>1>nsubj 4>3>det 2>4>obj 6>5>case 2>6>obl:on 6>7>nummod 6>8>punct 6>9>nummod 2>10>punct"
+    val DAYCO_ANSWERED_SEPTEMBER = "Dayco/Dayco/NNP/ORGANIZATION answered/answer/VBD the/the/DT complaint/complaint/NN on/on/IN September/September/NNP/DATE 20/20/CD/DATE ,/,/,/DATE 2022/2022/CD/DATE ././." to
+        "0>2>root 2>1>nsubj 4>3>det 2>4>obj 6>5>case 2>6>obl:on 6>7>nummod 6>8>punct 6>9>nummod 2>10>punct"
 }

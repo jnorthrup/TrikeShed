@@ -37,12 +37,12 @@ class LegalTiersWireTest {
 
     @Test fun everyAtomStandsWhereTheAxiomsPutIt() {
         val atoms = tiers.doctrines.view.toList()
-        assertEquals(_l[57, 61, 77, 45, 43, 51, 83], (7 downTo 1).map { tier -> atoms.count { it.tier == tier } })
+        assertEquals(_l[57, 61, 77, 45, 43, 51, 84], (7 downTo 1).map { tier -> atoms.count { it.tier == tier } })
         assertEquals(_l[0, 10, 6, 4, 2, 1, 2], (7 downTo 1).map { tier -> atoms.count { it.tier == tier && it.standing == DoctrineStanding.DEFEATER } })
         assertEquals(_s["t1.bl.parliament-sovereign", "t5.baldus.rex-imperator", "t5.digest.princeps-solutus", "t5.digest.quod-principi-placuit"],
             atoms.filter { it.standing == DoctrineStanding.OVERRIDDEN }.map { it.id }.toSet())
-        assertEquals(388, atoms.count { it.standing == DoctrineStanding.ESTABLISHES })
-        assertEquals(87, atoms.count { it.printed.size == 1 })
+        assertEquals(389, atoms.count { it.standing == DoctrineStanding.ESTABLISHES })
+        assertEquals(88, atoms.count { it.printed.size == 1 })
     }
 
     @Test fun anOverrideIsProvedByTheHighestAuthorityInTheConflict() {
@@ -208,6 +208,27 @@ class LegalTiersWireTest {
         assertEquals(emptySet(), held(findings(RecordSentences.REPLY_TO_BE_FILED), "actor").filter { "2015" in it }.toSet(), "a day files nothing")
         assertEquals(_s["deadline for discovery request cause 2013-05-01"], held(findings(RecordSentences.DEADLINE_WAS), "setFor"))
         assertEquals(_s["motion cause 2015-05-04"], held(findings(RecordSentences.ORDER_SETTING_STANZA), "setFor"))
+    }
+
+    /** Civ. P. 12.01 and 15.01: the time to answer waits on a motion to dismiss, runs from its denial, and an amended complaint gives a new one. */
+    @Test fun theTimeToAnswerWaitsOnAMotionToDismiss() {
+        val served = RecordSentences.SERVED_MAY; val answered = RecordSentences.ANSWERED_JULY
+        val july = "answer defendant cause 2022-07-20"
+        assertEquals(_s[july], held(findings(served, answered), "late"), "served on May 2")
+        assertEquals(emptySet(), held(findings(served, RecordSentences.MOVED_TO_DISMISS, answered), "late"), "the motion was never told to be denied")
+        assertEquals(_s[july], held(findings(served, RecordSentences.MOVED_TO_DISMISS, RecordSentences.DISMISSAL_DENIED, answered), "inTime"), "fifteen days from July 8")
+        assertEquals(_s[july], held(findings(served, RecordSentences.AMENDED_COMPLAINT_JULY, answered), "inTime"), "fifteen days from July 10")
+        assertEquals(emptySet(), held(findings(served, RecordSentences.AMENDED_COMPLAINT_JULY, answered), "late"))
+    }
+
+    /** G.E., Fulmarque and Aaron Rents, each brought into its cause by an amended complaint, answered months after it; no opinion calls them late. */
+    @Test fun aTimeThatIsAnothersMakesNoAnswerLate() {
+        val howell = RecordSentences.HOWELL_ANSWERED; val dayco = RecordSentences.DAYCO_ANSWERED_SEPTEMBER
+        assertEquals(emptySet(), held(findings(RecordSentences.AMENDED_COMPLAINT_JULY, howell), "late"), "his summons is not told of")
+        assertEquals(emptySet(), held(findings(RecordSentences.DAYCO_DENIED_JULY, howell), "late"), "it was Dayco's motion")
+        assertEquals(_s["answer Dayco cause 2022-09-20"], held(findings(RecordSentences.DAYCO_DENIED_JULY, dayco), "late"))
+        assertEquals(_s["answer Dayco cause 2022-09-20"], held(findings(RecordSentences.MOVED_TO_DISMISS, RecordSentences.DAYCO_DENIED_JULY, dayco), "late"), "the motion waited on nothing more once denied")
+        assertEquals(_s["answer Dayco cause 2022-09-20"], held(findings(RecordSentences.DAYCO_DENIED_JULY, RecordSentences.AMENDED_COMPLAINT_JULY, dayco), "late"), "more time, and that too was gone")
     }
 
     @Test fun anAmendedAnswerIsNotTheAnswerToTheSummons() {
@@ -400,10 +421,10 @@ class LegalTiersWireTest {
     @Test fun theTiersReachThePlaneAndAReadOfThemAgainChangesNothing() = runBlocking {
         val rete = ReteNetwork()
         val board = BlackboardContext(LegalTierFacts.PARTITION)
-        assertEquals(417, LegalTiersWire.publish(rete, tiers))
+        assertEquals(418, LegalTiersWire.publish(rete, tiers))
         assertEquals(0, LegalTiersWire.publish(rete, LegalTiersWire.read(corpus)))
         assertEquals(4, rete.query(board, "standing" j "OVERRIDDEN").size)
-        assertEquals(417, LegalTiersWire.publish(rete, LegalTiers(emptySeriesOf())))
+        assertEquals(418, LegalTiersWire.publish(rete, LegalTiers(emptySeriesOf())))
         assertTrue(rete.query(board, PlaneFacts.KIND j LegalTierFacts.DOCTRINE).size == 0)
     }
 }

@@ -271,7 +271,7 @@ python3 -I check.py ../seven-tiers.clif   # prints 0 and [] when clean
 state (`LogicChase`): an implication is a rule, `not` in a corpus axiom is absence, and every derivation is kept.
 `LegalTiersWireTest` holds the counts, which were recomputed from the module text apart from the chase.
 
-- 388 of the 417 atoms establish what they assert, 25 are defeaters, and 4 are overridden: Parliament sovereign
+- 389 of the 418 atoms establish what they assert, 25 are defeaters, and 4 are overridden: Parliament sovereign
   (tier 1), *princeps legibus solutus*, *quod principi placuit* and Baldus (tier 5).
 - Before this pass nothing was ever overridden: `conflicts` was stated between families and no axiom carried it to their
   atoms. A family now prevails by its highest atom, here Deut. 17:18-20.
@@ -295,9 +295,9 @@ default; "served" alone comes to nothing, and so does "did not respond" alone. U
 taken for the want of an answer: over 126 opinions that made
 two defaults, both false: a man read his rights by an officer, and one asleep at the wheel. What is so "according to" someone is his word and not the record's; it had been read as the record's.
 
-**The lexicon is the limit now, not the parser.** Of the 301 doctrines that make a rule, 53 can be reached from a document:
-34 rules that allow a time, 14 of Chancery process (service, appearance, answer, demurrer, contempt, disobedience,
-reference), and 5 on what is wrongfully got. By tier: 1, 36 of 70; 2, 11 of 40; 3, 3 of 34; 4, 1 of 22; 5, 1 of 53; 6, 1 of
+**The lexicon is the limit now, not the parser.** Of the 302 doctrines that make a rule, 54 can be reached from a document:
+35 rules that allow a time, 14 of Chancery process (service, appearance, answer, demurrer, contempt, disobedience,
+reference), and 5 on what is wrongfully got. By tier: 1, 37 of 71; 2, 11 of 40; 3, 3 of 34; 4, 1 of 22; 5, 1 of 53; 6, 1 of
 39; 7, none of 43.
 
 What is wrongfully got: "Bentley embezzled some $58,000 from Haskel" (*Haskel Engineering v. Hartford*, 78 Cal. App. 3d 371)
@@ -348,9 +348,9 @@ The doctrines are also on the Rete plane: `/api/rete/facts?partition=legal-tiers
 
 ## Procedure, 2026-12-24: dated steps and the time the rules allow
 
-`rules-of-procedure.clif` (39 atoms, tier 1, each gloss the rule's own words): how the Tennessee civil and appellate rules
+`rules-of-procedure.clif` (40 atoms, tier 1, each gloss the rule's own words): how the Tennessee civil and appellate rules
 count time (Civ. P. 6.01, App. P. 21(a)), the legal holidays (Tenn. Code Ann. § 15-1-101; Juneteenth from 2023), and the
-time 34 rules allow for a step: answer, discovery, summary judgment, the master's report, motions after judgment, appeal.
+time 35 rules allow for a step: answer, discovery, summary judgment, the master's report, motions after judgment, appeal.
 It is written by hand from here on.
 
 - `LegalPeriods` does the calendar arithmetic and nothing else; the numbers and the holidays are facts of the module, and
@@ -358,13 +358,17 @@ It is written by hand from here on.
   separate Python calendar on 6,000 random periods, 1985 to 2045: no difference.
 - `lexicon.clif` reads the steps: `(step a x c d)`, `(sits q c d)`, `(setFor p c d)`, and then `(inTime a x c d)` or
   `(late a x c d)`. Late needs a time that had begun; a motion in time after judgment suspends the time to appeal until its
-  ruling (App. P. 4(b)), so without that ruling no appeal is called late.
+  ruling (App. P. 4(b)), so without that ruling no appeal is called late; so with an answer
+  while a motion to dismiss is pending (Civ. P. 12.01). A time that is another's makes no one late: the denial of a motion
+  begins the time of the one whose motion it was, and an amended complaint (15.01) only adds time, for one it first brings into
+  the cause has thirty days from his own summons. Read as everyone's, those two made five answers late that no opinion calls so.
 - Ask a record: `(exists (a x d) (late a x CAUSE d))`, or the last day the rules leave for each step, with the proof down to
   the sentences: `(exists (a y t) (deadline a y CAUSE t))`. While a motion after judgment suspends the time to appeal there
   is none for the appeal, and once it is ruled on the last day counts from the ruling.
 - An order takes the place of the rule (Civ. P. 6.02) where the record tells it: `(ordered a x c t)`, x ordered to file the paper a
   by t, given until then, or the time for it extended. The next such paper x files is in time or late by the order. A paper that
   goes by a name many bear, a motion, a request, is passed over.
+- Another case retold at length, and named in some of its sentences only, is taken for this cause in the others.
 - Not read: a day that follows the object of a verb in the present, "appeals the dismissal of his petition on May 5", which is taken
   for the appeal's; the three days for service by mail (6.05), a day the clerk's office is closed, days the governor appoints, and
   whether an order that grants summary judgment left a claim undecided. A last day is what the record and the rules give.
@@ -411,8 +415,10 @@ where the program says entered, on the same day. Of 60 steps drawn at random fro
 
 Over 134 opinions 7 steps come out in time and 3 late. Two of the late ones the opinions tell themselves: a notice of appeal of
 March 28, 2008 from a judgment of February 25 (300 S.W.3d 710, "untimely filed"), and a reply of July 6, 2015 ordered by July 2
-(519 S.W.3d 586). A motion to alter of January 20, 2004 from a judgment of December 19, 2003 (195 S.W.3d 48) is in time only
-because the thirtieth day was a Sunday and the Monday after it Martin Luther King Day.
+(519 S.W.3d 586). A motion to alter of January 20, 2004 from a judgment of December 19, 2003 (195 S.W.3d 48) is in time
+only because the thirtieth day was a Sunday and the Monday after it Martin Luther King Day. The third late one, an answer of
+January 14, 2003 where motions to dismiss were denied on September 10, 2002 (the same opinion), is late by the rule; the opinion
+tells of no more time given and does not say that it was late.
 
 A noun goes by one name in all readings and in all the papers of a record (`NounNames`). The two parsers' lemmas for AllStates
 differ, and one of them takes it for a company in one sentence and for a plural in the next; that made two parties of it, one

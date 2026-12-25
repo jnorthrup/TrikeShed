@@ -42,6 +42,11 @@
 (asserts "trcp.12.01.after-denial" (that (forall (c s t k) (if (and (step noticeOfDenial k c s) (periodEnds "tn-rules-civil-procedure" s 15 day t)) (burden party court (that (stepWithin answer c s t)))))))
 (printedTruth "trcp.12.01.after-denial" 0.85 0.6) (provenance "trcp.12.01.after-denial" printed)
 
+(Doctrine "trcp.15.01.response") (fromWork "trcp.15.01.response" "tn-rules-civil-procedure") (doctrineTier "trcp.15.01.response" 1) (locator "trcp.15.01.response" 'Tenn. R. Civ. P. 15.01')
+(gloss "trcp.15.01.response" 'A party shall plead in response to an amended pleading within the time remaining for response to the original pleading or within fifteen (15) days after service of the amended pleading, whichever period may be longer, unless the court otherwise orders.')
+(asserts "trcp.15.01.response" (that (forall (c s t x) (if (and (step amendedComplaint x c s) (periodEnds "tn-rules-civil-procedure" s 15 day t)) (burden party court (that (stepWithin answer c s t)))))))
+(printedTruth "trcp.15.01.response" 0.85 0.6) (provenance "trcp.15.01.response" printed)
+
 (Doctrine "trcp.55.01.default") (fromWork "trcp.55.01.default" "tn-rules-civil-procedure") (doctrineTier "trcp.55.01.default" 1) (locator "trcp.55.01.default" 'Tenn. R. Civ. P. 55.01')
 (gloss "trcp.55.01.default" 'When a party against whom a judgment for affirmative relief is sought has failed to plead or otherwise defend as provided by these rules and that fact is made to appear by affidavit or otherwise, judgment by default may be entered')
 (asserts "trcp.55.01.default" (that (forall (d c) (if (failsToAnswer d c) (power court d (that (judgmentByDefault court d c)))))))
