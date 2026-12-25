@@ -350,6 +350,96 @@ class LegalTiersWireTest {
         assertEquals(emptySet(), held(findings(RecordSentences.CONCEALED_DEFECT), "breach"), "he sold nothing")
     }
 
+    /** What no rule concludes and no parse gives, no document will ever reach: a reference to a master waited on `MasterOffice`, which nothing said. */
+    @Test fun theLexiconReadsNothingThatNothingConcludes() {
+        val law = tiers.law()
+        val terms = law.terms
+        val apart = _s["tiers/lexicon.clif", "tiers/deontic-root.clif"].map(terms::name)
+        val given = _s["Cause", "clause", "stated", "denied", "planned", "said", "saidNot", "head", "case", "cop", "dated", "hangs", "cites", "afterCase", "elsewhere", "conditional", "ours", "alone", "twin", "fronted", "wherein",
+            "mentioned", "under", "noun", "ner", "proper", "amod", "compound", "advmod", "nsubj", "obj", "iobj", "obl", "nmod", "acl", "advcl", "xcomp", "periodEnds", "periodStarts"]
+        val concluded = law.rules.view.toList().map { law.relation(it.head) }.toSet() + law.relations.keys
+        val matters = law.matters + law.matters.map { -1 - it }
+        val dead = law.rules.view.toList().filter { it.source in apart }.flatMap { law.reads(it.given, it.closed) }.map { it.a }.toSet().filter { it !in concluded && it !in matters && terms.lexical(it).substringBefore(':') !in given }
+        assertEquals(emptyList(), dead.map { if (it < 0) "not " + terms.lexical(-1 - it) else terms.lexical(it) })
+        assertEquals(_s["t2.daniell.masters-references"], findings(RecordSentences.REFERRED_TO_MASTER).doctrines("(<burden> <master> <court> (that (<report> <master> <case>)))"))
+    }
+
+    /** High on mandamus: the officer's duty leaves him nothing to judge of, he refused it, and there is no other remedy. */
+    @Test fun aMinisterialDutyRefusedComesToMandamus() {
+        val duty = "(that (<performs> <clerk> (<act> \"file\" <complaint>)))"
+        val whole = findings(RecordSentences.MINISTERIAL_DUTY, RecordSentences.REFUSED_THE_COMPLAINT, RecordSentences.NO_OTHER_REMEDY)
+        assertEquals(_s["t2.high.mandamus-ministerial"], whole.doctrines("(<power> <court> <clerk> (that (<mandamus> <court> <clerk> $duty)))"))
+        assertEquals(_s["clerk Howell $duty"], held(whole, "breach"))
+        assertEquals(_s["clerk court (that (<mandamus> <court> <clerk> $duty))"], held(whole, "liability"), "the officer is liable to what the court has power for")
+        for (part in _l[_l[RecordSentences.MINISTERIAL_DUTY, RecordSentences.REFUSED_THE_COMPLAINT], _l[RecordSentences.MINISTERIAL_DUTY, RecordSentences.NO_OTHER_REMEDY], _l[RecordSentences.REFUSED_THE_COMPLAINT, RecordSentences.NO_OTHER_REMEDY]])
+            assertEquals(emptySet(), findings(*part.toTypedArray()).findings.view.map { it.doctrine.id }.filter { "mandamus" in it }.toSet(), part.map { it.first }.toString())
+        val issue = _s["clerk (that (<performs> <clerk> (<act> \"issue\" <summons>)))"]
+        assertEquals(issue, held(findings(RecordSentences.DUTY_IS_MINISTERIAL), "ministerialDuty"), "though the parser makes a clause of the duty")
+        assertEquals(issue, held(findings(RecordSentences.WAS_THE_DUTY), "ministerialDuty"))
+        assertEquals(issue, held(findings(RecordSentences.DUTY_IS_DISCRETIONARY), "discretionaryDuty"))
+        assertEquals(emptySet(), held(findings(RecordSentences.DUTY_IS_DISCRETIONARY), "ministerialDuty"))
+    }
+
+    @Test fun theClerkAndMasterIsOneOfficer() {
+        val found = findings(RecordSentences.CLERK_AND_MASTER)
+        assertEquals(_s["clerk and master"], held(found, "ClerkAndMaster"))
+        assertEquals(_s["clerk and master"], held(found, "nsubj").map { it.substringAfter(' ') }.toSet(), "and no one else refused it")
+        assertEquals(_s["t2.tncode.clerk-master-duties"], found.doctrines("(<burden> <clerk and master> <court> (that (<keepRuleDocket> <clerk and master>)))"))
+        assertEquals(emptySet(), held(findings(RecordSentences.REFUSED_THE_COMPLAINT), "ClerkAndMaster"), "a clerk is not the master")
+    }
+
+    @Test fun whatAWritingSaysAndWhetherItIsPlain() {
+        val plain = findings(RecordSentences.CLEAR_AND_UNAMBIGUOUS)
+        assertEquals(_s["language of agreement"], held(plain, "unambiguous"))
+        assertEquals(_s["t5.vattel.no-interpretation-needed"], plain.doctrines("(<embargo> <interpreter> <parties> (that (<interpret> <interpreter> <language of agreement>)))"))
+        assertEquals(_s["t5.digest.no-ambiguity"], plain.denying("(<admitIntentInquiry> <language of agreement>)"))
+        assertEquals(_s["lease"], held(findings(RecordSentences.NOT_AMBIGUOUS), "unambiguous"))
+        assertEquals(_s["exculpatory language"], held(findings(RecordSentences.WE_FIND_AMBIGUOUS), "ambiguous"))
+        assertEquals(_s["contract"], held(findings(RecordSentences.LATENT_AMBIGUITY), "ambiguous"))
+        assertEquals(emptySet(), held(findings(RecordSentences.A_CONTRACT_IS_CLEAR), "unambiguous"), "of a contract, and not of this one")
+    }
+
+    /** An opinion speaks as we: what it holds is found, and what it disagrees with is not. */
+    @Test fun whatTheOpinionHoldsIsFound() {
+        assertEquals(_s["t4.federalist.78", "t1.case.marbury-say-what-law-is"], findings(RecordSentences.WE_HOLD_VOID).doctrines("(<void> <ordinance>)"))
+        assertEquals(_s["Dayco unnamed (that (<performs> <Dayco> <contract>))"], held(findings(RecordSentences.WE_CONCLUDE), "breach"))
+        assertEquals(emptySet(), held(findings(RecordSentences.WE_DISAGREE), "breach"))
+        val agreed = RecordSentences.WE_CONCLUDE.let { (words, edges) -> words.replace("conclude/conclude/VBP", "agree/agree/VBP") to edges }
+        assertEquals(1, held(findings(agreed), "breach").size)
+        val held = RecordSentences.WE_CONCLUDE.let { (words, edges) -> words.replace("conclude/conclude/VBP", "concluded/conclude/VBD") to edges }
+        assertEquals(emptySet(), held(findings(held), "breach"), "what we concluded was another case's")
+    }
+
+    @Test fun anOralContractForLandIsNotEnforced() {
+        val sale = "<oral agreement for sale>"
+        assertEquals(_s["t1.stat.frauds"], findings(RecordSentences.ORAL_SALE).denying("(<enforceable> $sale)"))
+        assertEquals(_s["t1.stat.frauds"], findings(RecordSentences.ORALLY_AGREED).denying("(<enforceable> (<word> \"sell\" <farm>))"))
+        assertEquals(_s["Howell Baker"], held(findings(RecordSentences.ORALLY_AGREED), "promises").map { it.substringBefore(" (that") }.toSet(), "yet in conscience he owes it to the one he was to sell it to")
+        val car = RecordSentences.ORALLY_AGREED.let { (words, edges) -> words.replace("farm/farm/NN", "car/car/NN") to edges }
+        assertEquals(emptySet(), findings(car).denying("(<enforceable> (<word> \"sell\" <car>))"), "a car is no land")
+        val unwritten = findings(RecordSentences.ENTERED_CONTRACT, RecordSentences.NEVER_WRITTEN)
+        assertEquals(emptySet(), unwritten.denying("(<enforceable> <contract>)"), "it is not told to be for land")
+        assertEquals(_s["t5.pothier.common-intention"], unwritten.doctrines("(<governedBy> (<meaningOf> <contract>) (<commonIntentionOf> <contract>))"))
+    }
+
+    @Test fun whereTheLawGivesNoRemedyEquityDoes() {
+        val petition = findings(RecordSentences.SOUGHT_INJUNCTION, RecordSentences.NO_REMEDY_AT_LAW)
+        assertEquals(_s["t3.selden.no-remedy-at-law"], petition.doctrines("(<power> <chancellor> <defendant> (that (<relieve> <chancellor> <plaintiff> <injunction>)))"))
+        assertEquals(emptySet(), findings(RecordSentences.SOUGHT_INJUNCTION).findings.view.map { it.doctrine.id }.toSet())
+        val broken = findings(RecordSentences.BREACHED, RecordSentences.NO_REMEDY_AT_LAW.let { (words, edges) -> words.replace("The/the/DT plaintiff/plaintiff/NN", "The/the/DT Lock/Lock/NNP/ORGANIZATION") to edges })
+        assertEquals(emptySet(), broken.doctrines("(<claim> <Hurd Lock> <precision> (that (<performSpecifically> <precision> <contract>)))"), "Lock is not Hurd Lock")
+    }
+
+    /** What a court or the State withheld, and the immunity it broke. */
+    @Test fun aRightWithheldIsABreachByWhoWithheldIt() {
+        assertEquals(_s["tennessee defendant (that (<denyJuryTrial> <tennessee> <defendant>))"], held(findings(RecordSentences.DENIED_JURY), "breach"))
+        assertEquals(_s["crown defendant (that (<denyOrDelayJustice> <crown> <defendant>))", "crown defendant (that (<speedyJustice> <defendant>))"], held(findings(RecordSentences.DENIED_SPEEDY), "breach"))
+        val jailed = findings(RecordSentences.JAILED)
+        assertEquals(_s["t4.mc.c39-law-of-land", "t4.tn.law-of-land"], jailed.findings.view.map { it.doctrine.id }.toSet())
+        assertEquals(_s["tennessee", "crown"], held(jailed, "disability").filter { "Howell" in it }.map { it.substringBefore(' ') }.toSet(), "against whom he is immune, that one has no power")
+        assertEquals(_s["judge God (that (<takeBribe> <judge>))"], held(findings(RecordSentences.BRIBED), "breach"))
+    }
+
     @Test fun equityTheConstitutionAndDueProcess() {
         val barred = findings(RecordSentences.SOUGHT_INJUNCTION, RecordSentences.BARRED_BY_LACHES)
         assertEquals(_s["t3.case.smith-v-clay-laches", "t3.pomeroy.maxim-vigilant"], barred.denying("(<relief> <plaintiff> <injunction>)"))

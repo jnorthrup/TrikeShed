@@ -3,7 +3,11 @@
 (cl-comment 'The deontic root of clif-scan-spec.md, Part 3: the ISO/IEC 15414 tokens as predicates, and the Hohfeld pairs, 2026-12-24. It is read as a doctrine is, open: a denial is one that a document states, never what no document says.')
 (forall (x y p) (iff (burden x y p) (claim y x p)))
 (forall (x y p) (iff (permit x y p) (noright y x p)))
+(cl-comment 'His other two pairs: who has power over another, that one is liable to it; and against whom one is immune, that one is disabled.')
+(forall (x y p) (iff (power x y p) (liability y x p)))
+(forall (x y p) (iff (immunity x y p) (disability y x p)))
 
-(cl-comment 'breach x y p: x has done to y what was forbidden him, or is told not to have done what he owed. (p) says, as in IKL, that the proposition p holds.')
+(cl-comment 'breach x y p: x has done to y what was forbidden him or what y was immune from, or is told not to have done what he owed. (p) says, as in IKL, that the proposition p holds.')
 (forall (x y p) (if (and (embargo x y p) (p)) (breach x y p)))
 (forall (x y p) (if (and (burden x y p) (not (p))) (breach x y p)))
+(forall (x y p) (if (and (immunity y x p) (p)) (breach x y p)))

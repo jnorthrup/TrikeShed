@@ -75,7 +75,7 @@ class NounNames(docs: Series<NlpDocument>) {
  *    `(elsewhere e)`: the sentence tells of another case than the text's own; `(conditional e)`: it was to be so only if, or once,
  *    another thing was;
  *  - of a text that more than one parser read, `(alone e)`: one of them reads the clause so and no other; `(twin e f)`: `f` is what
- *    another makes of the same words;
+ *    another makes of the same words; `(ours e)`: the text says it as we, and now: we hold that;
  *  - `(xcomp e f)`: a clause the head governs, or what it makes of someone (found him guilty of theft), and `(acl e f)`: one that says what its object is or is to do (an order denying the
  *    motion, a motion to dismiss, the time for filing it), and `(advcl:to e f)`: what for, where the head has a day it runs to, each with atoms of its own but neither stated nor denied;
  *  - `(fronted f e)`: `f` is joined to the clause `e`, which a day was put before; `(wherein f e)`: `f` was done at the session that
@@ -146,6 +146,8 @@ object StatedClauses {
     /** Relations that put an act before or after a thing. */
     val around = _s["obl:after", "obl:before", "obl:following", "obl:since", "obl:prior_to", "obl:until", "obl:upon"]
     val ordinals = _s["first", "second", "third", "fourth"]
+    /** What one has to do a thing. */
+    val owed = _s["duty", "obligation", "responsibility", "right", "power", "authority"]
     /** Verbs that take of what: convicted the defendant of theft, defrauded the bank of its money. A parser may hang it on the one it was done to. */
     val ofWhat = _s["convict", "acquit", "accuse", "rob", "defraud", "cheat", "deprive", "strip", "divest", "dispossess", "relieve", "notify", "inform", "advise"]
     /** The words that make what they open a condition, and those that open a time or a reason and so take the thing for done. */
@@ -270,7 +272,22 @@ object StatedClauses {
                 thatCase: Boolean = sentence.index in elsewhere(doc)): Series<StatedClause> {
         val tokens = sentence.tokens.view.associateBy { it.index }
         val dates = dates(sentence)
-        val given = sentence.dependencies.view.toList().filter { it.governorCopy == 0 && it.dependentCopy == 0 }
+        // The clerk and master is one officer, whom both parsers read as two.
+        val offices = tokens.values.filter { it.lemma.lowercase() == "clerk" && tokens[it.index + 1]?.word?.lowercase() in _s["and", "&"] && tokens[it.index + 2]?.lemma?.lowercase() == "master" }.map { it.index }.toSet()
+        fun office(index: Int) = if (index - 2 in offices) index - 2 else index
+        val whole = sentence.dependencies.view.toList().filter { it.governorCopy == 0 && it.dependentCopy == 0 }.let { all -> if (offices.isEmpty()) all else
+            all.map { it.copy(governor = office(it.governor), dependent = office(it.dependent)) }.filter { it.governor != it.dependent }.distinct() }
+        // "The clerk's duty to issue the summons is ministerial", "had a duty to file it": a verb with to after a noun is what that is to do, though a parser makes a clause of the two.
+        fun to(verb: Int) = whole.any { it.governor == verb && it.relation.lowercase() == "mark" && tokens[it.dependent]?.lemma?.lowercase() == "to" }
+        val given = whole.map { edge -> val verb = edge.dependent
+            when (edge.relation.lowercase()) {
+                "csubj" -> whole.firstOrNull { it.governor == verb && it.relation.lowercase() == "nsubj" && to(verb) }?.let { edge.copy(dependent = it.dependent, relation = "nsubj") } ?: edge
+                "nsubj" -> if (to(edge.governor) && whole.any { it.dependent == edge.governor && it.relation.lowercase() == "csubj" }) edge.copy(governor = verb, dependent = edge.governor, relation = "acl:to") else edge
+                "ccomp" -> whole.firstOrNull { it.governor == edge.governor && it.relation.lowercase() == "obj" && tokens[it.dependent]?.lemma?.lowercase() in owed && to(verb) && whole.none { of -> of.governor == verb && of.relation.lowercase().startsWith("nsubj") } }
+                    ?.let { edge.copy(governor = it.dependent, relation = "acl:to") } ?: edge
+                else -> edge
+            }
+        }
         // "First degree murder": the noun is murder, though a parser may hang it on the degree, and what qualifies the one qualifies the other.
         val ofDegree = given.mapNotNull { edge -> val r = edge.relation.lowercase()
             if (r == "compound" && tokens[edge.dependent]?.lemma == "degree") edge.dependent to edge.governor
@@ -328,7 +345,9 @@ object StatedClauses {
             else -> r
         } }
         fun under(head: Int) = edges.filter { it.governor == head }
-        fun predicate(t: NlpToken) = t.tag.startsWith("VB") || under(t.index).any { relation(it) == "cop" }
+        /** The adjective joined to one that something is said to be: clear and unambiguous. */
+        fun alike(index: Int) = tokens[index]?.tag?.startsWith("JJ") == true && edges.any { it.dependent == index && relation(it) in conjoined && under(it.governor).any { own -> relation(own) == "cop" } }
+        fun predicate(t: NlpToken) = t.tag.startsWith("VB") || under(t.index).any { relation(it) == "cop" } || alike(t.index)
         /** The noun a bare participle tells of: an affidavit filed April 30. */
         val told = edges.filter { edge -> relation(edge) == "acl" && tokens[edge.dependent]?.tag in _s["VBN", "VBD"] && under(edge.dependent).none { relation(it) in _s["aux", "aux:pass", "mark"] || relation(it).startsWith("nsubj") } }
             .associate { it.dependent to it.governor }
@@ -454,11 +473,11 @@ object StatedClauses {
                 val at = edge.dependent
                 val r = relation(edge)
                 when {
-                    r in conjoined -> if (shared(at) == null || !open && index !in denied) tell(at, by)
+                    r in conjoined -> if (shared(at) == null && !alike(at) || !open && index !in denied) tell(at, by)
                     // "liable if the agent acted within his duties when the injury occurred": in a rule, when it was is no more told than the rest, unless it has its day.
                     r.startsWith("advcl") -> if (done(at) && (!open || asked || ofADay(at))) { granted += at; tell(at, by) }
                     r == "conj:nor" -> if (inverted(at) != null) tell(at, by)
-                    r == "ccomp" -> if (!open && index !in denied && by == null && past(at)) tell(at, index)
+                    r == "ccomp" -> if (!open && index !in denied && by == null && (past(at) || tense(at) in _s["VBZ", "VBP"])) tell(at, index)
                     // "The matter was tried in May, closing arguments were heard in June": a main clause beside the first.
                     r == "parataxis" -> if (past(at) && lemma(at) !in reporting) tell(at)
                 }
@@ -497,7 +516,7 @@ object StatedClauses {
             }
         } while (seen.size != before)
 
-        fun word(t: NlpToken): String = sums[t.index] ?: names.of(t)
+        fun word(t: NlpToken): String = sums[t.index] ?: if (t.index in offices) "clerk and master" else names.of(t)
         fun phrase(t: NlpToken, complement: Boolean = true): String? {
             val (of, `for`) = _l["of", "for"].map { by -> if (!complement) null else under(t.index).firstOrNull { relation(it) == "nmod:$by" && it.dependent !in dates }
                 ?.let { tokens[it.dependent] }?.let { phrase(it, false) }?.let { "$by $it" } }
@@ -512,6 +531,7 @@ object StatedClauses {
             val t = tokens.getValue(index); val p = named(index) ?: return
             if (index in dates || index in sums) { into += terms.list(_a[terms.name("ner"), p, terms.literal(if (index in dates) "DATE" else "MONEY")]); return }
             if (t.tag.startsWith("NN")) into += terms.list(_a[terms.name("noun"), p, terms.literal(t.lemma.lowercase())])
+            if (index in offices) into += terms.list(_a[terms.name("noun"), p, terms.literal("master")])
             if (t.ner in entities) into += terms.list(_a[terms.name("ner"), p, terms.literal(t.ner)])
             else if (t.tag.startsWith("NNP")) into += terms.list(_a[terms.name("proper"), p])
             for (edge in under(index)) if (edge.dependent !in dates) when (val r = relation(edge)) {
@@ -570,6 +590,9 @@ object StatedClauses {
             else if (tokens.values.any { it.index < head && it.word in versus }) into += terms.list(_a[terms.name("afterCase"), e])
             if (thatCase) into += terms.list(_a[terms.name("elsewhere"), e])
             if (conditional(head)) into += terms.list(_a[terms.name("conditional"), e])
+            if (tense(head) == "VBP" && under(head).any { relation(it) == "nsubj" && lemma(it.dependent) == "we" }) into += terms.list(_a[terms.name("ours"), e])
+            /** What something is, by a noun with words of its own: the ministerial duty of the clerk to issue it. */
+            val nominal = tokens[head]?.tag?.startsWith("NN") == true && under(head).any { relation(it) == "cop" }
             adjuncts[head]?.let { above -> under(above).firstOrNull { relation(it) == "nsubj" }?.dependent }?.let { by -> named(by)?.let { into += terms.list(_a[terms.name("nsubj"), e, it]); kinds(by, kinds) } }
             told[head]?.let { noun -> named(noun)?.let { into += terms.list(_a[terms.name("nsubj:pass"), e, it]); kinds(noun, kinds) } }
             for (edge in under(head)) {
@@ -580,6 +603,8 @@ object StatedClauses {
                 when {
                     relation in _s["case", "cop", "compound:prt"] -> into += terms.list(_a[terms.name(relation), e, terms.literal(dependent.lemma.lowercase())])
                     relation == "advmod" && dependent.word.endsWith("ly", ignoreCase = true) -> into += terms.list(_a[terms.name(relation), e, terms.literal(dependent.lemma.lowercase())])
+                    nominal && relation in _s["amod", "compound"] -> into += terms.list(_a[terms.name(relation), e, terms.literal(dependent.lemma.lowercase())])
+                    nominal && relation in _s["acl", "acl:to"] && predicate(dependent) -> { into += terms.list(_a[terms.name("acl"), e, terms.name(name(dependent.index))]); atoms(dependent.index, seen, into, kinds) }
                     relation in closed || relation.startsWith("conj") || relation.startsWith("advcl") && !purpose || relation.startsWith("acl") -> Unit
                     relation == "xcomp" && (predicate(dependent) || dependent.tag.startsWith("JJ")) || purpose -> {
                         into += terms.list(_a[terms.name(relation), e, terms.name(name(dependent.index))])
@@ -591,7 +616,7 @@ object StatedClauses {
                         if (dependent.index !in dates) dated(e, it, dependent.index, into, kinds)
                         for (of in under(dependent.index)) if (relation(of).startsWith("nmod:") && (relation(of) !in _s["nmod:of", "nmod:for", "nmod:poss"] || of.dependent in sums) && of.dependent !in dates)
                             named(of.dependent)?.let { q -> into += terms.list(_a[terms.name("hangs"), e, it, terms.literal(relation(of)), q]); kinds(of.dependent, kinds) }
-                        if (relation == "obj" || relation == "nsubj:pass") for (of in under(dependent.index)) if (relation(of) in _s["acl", "acl:to", "acl:for"] && of.dependent !in told && tokens[of.dependent]?.let(::predicate) == true) {
+                        if (relation == "obj" || relation == "nsubj:pass" || relation == "nsubj" && under(head).any { own -> relation(own) == "cop" }) for (of in under(dependent.index)) if (relation(of) in _s["acl", "acl:to", "acl:for"] && of.dependent !in told && tokens[of.dependent]?.let(::predicate) == true) {
                             into += terms.list(_a[terms.name("acl"), e, terms.name(name(of.dependent))])
                             atoms(of.dependent, seen, into, kinds)
                         }

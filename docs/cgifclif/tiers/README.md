@@ -295,9 +295,12 @@ default; "served" alone comes to nothing, and so does "did not respond" alone. U
 taken for the want of an answer: over 126 opinions that made
 two defaults, both false: a man read his rights by an officer, and one asleep at the wheel. What is so "according to" someone is his word and not the record's; it had been read as the record's.
 
-**The lexicon is the limit now, not the parser.** Of the 322 doctrines that make a rule, 83 can be reached from a document. By tier: 1, 40 of
-72; 2, 11 of 42; 3, 8 of 36; 4, 6 of 31; 5, 8 of 55; 6, 6 of 39; 7, 4 of 47. Before what follows it was 54 of 302, and none of
-tier 7.
+**The lexicon is the limit now, not the parser.** Of the 322 doctrines that make a rule, 112 are within its
+reach, counted from the parser's atoms up, and 83 have been concluded from a parsed sentence: tier 7, 6 of 47; 6, 6 of 39; 5, 12
+of 55; 4, 10 of 31; 3, 12 of 36; 2, 13 of 42; 1, 24 of 72. The 150 opinions and papers read so far come to 51 of them. The
+counts given here before, 54 and then 83 within reach, went by the names of predicates alone and were too high. The reference to
+a master, counted since the first lexicon, could never fire: nothing said what a master is. A test now holds the lexicon to
+reading nothing that nothing concludes.
 
 What one does to another. The lexicon reads who killed, hurt, robbed, defrauded or bore false witness against whom, by the
 word for it, by a conviction or by whose neglect an injury came; who promised or agreed to what, and did not; who hired and did
@@ -307,9 +310,23 @@ remedy (1). An attempt is not the crime, a promise on a condition is not read as
 of a sentence charges no one: "the State alleged that ... killed John Neely" had come out as the State killing him.
 
 What is forbidden to everyone, "do not steal", used to be no rule at all, for it names no one. It is now read of whoever the
-record tells to have done it, or not to have. `deontic-root.clif` is the root of the spec's Part 3: what x owes y, y may claim;
-and `(breach x y p)`, x did what was forbidden him or is told not to have done what he owed. `(p)` says, as in IKL, that the
+record tells to have done it, or not to have. `deontic-root.clif` is the root of the spec's Part 3, with Hohfeld's four pairs: what x owes y, y
+may claim; what one may do, the other has no right to stop; over whom one has power, he is liable to it; and against whom one is
+immune, that one is disabled. `(breach x y p)`: x did what was forbidden him or what y was immune from, or is told not to have
+done what he owed. `(p)` says, as in IKL, that the
 proposition p holds.
+
+Writings, remedies and duties. A provision that is unambiguous comes to Vattel's rule that it is not to be interpreted and the
+Digest's that no question of intention is admitted; a contract made or broken, to Pothier's common intention of the parties; an oral
+contract for land, to the Statute of Frauds, though in conscience the word is still owed. Where the law gives no adequate remedy,
+Chancery relieves (Selden) and a broken contract is performed specifically (Story). A ministerial duty of an officer, refused to
+the one whose paper it is, with no other remedy, comes to mandamus (High) and to a breach by the officer; the clerk and master is
+one officer and not two. A jury or a speedy trial withheld, a man jailed without a hearing and a judge who takes a bribe are breaches of
+what tiers 4 and 7 say.
+
+What the opinion itself holds, as we, is found: "we conclude that Dayco breached the contract". It had been passed over, for the
+sentence names no court, and so had whatever a court finds to be so now. With both, the clauses the trier finds in the 150 texts
+went from 788 to 1,367. What we *held* is another case's.
 
 Another case. A sentence is of another case where it opens with that case (In *State v. Smith*; In *Smith*, once the text has
 cited it; In that case) and so are those after it in the paragraph, until the text comes back to its own; where a text has lost

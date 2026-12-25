@@ -372,4 +372,54 @@ object RecordSentences {
         "0>2>root 2>1>nsubj 4>1>nsubj:xsubj 4>3>mark 2>4>xcomp 6>5>det 4>6>obj 4>7>dep 10>8>mark 10>9>nsubj 7>10>ccomp 10>11>obj 2>12>punct"
     val AGREED_UPON = "Howell/Howell/NNP/PERSON agreed/agree/VBD to/to/TO pay/pay/VB the/the/DT commission/commission/NN upon/upon/IN the/the/DT sale/sale/NN of/of/IN the/the/DT house/house/NN ././." to
         "0>2>root 2>1>nsubj 4>1>nsubj:xsubj 4>3>mark 2>4>xcomp 6>5>det 4>6>obj 9>7>case 9>8>det 4>9>obl:upon 12>10>case 12>11>det 9>12>nmod:of 2>13>punct"
+    val MINISTERIAL_DUTY = "The/the/DT clerk/clerk/NN/TITLE had/have/VBD a/a/DT ministerial/ministerial/JJ duty/duty/NN to/to/TO file/file/VB the/the/DT complaint/complaint/NN ././." to
+        "0>3>root 2>1>det 3>2>nsubj 6>4>det 6>5>amod 3>6>obj 8>7>mark 3>8>ccomp 10>9>det 8>10>obj 3>11>punct"
+    val DUTY_IS_MINISTERIAL = "The/the/DT clerk/clerk/NN/TITLE 's/'s/POS duty/duty/NN to/to/TO issue/issue/VB the/the/DT summons/summons/NNS is/be/VBZ ministerial/ministerial/JJ ././." to
+        "0>10>root 2>1>det 4>2>nmod:poss 2>3>case 6>4>nsubj 6>5>mark 10>6>csubj 8>7>det 6>8>obj 10>9>cop 10>11>punct"
+    val WAS_THE_DUTY = "It/it/PRP was/be/VBD the/the/DT ministerial/ministerial/JJ duty/duty/NN of/of/IN the/the/DT clerk/clerk/NN/TITLE to/to/TO issue/issue/VB the/the/DT summons/summons/NNS ././." to
+        "0>5>root 5>1>nsubj 5>2>cop 5>3>det 5>4>amod 8>6>case 8>7>det 5>8>nmod:of 10>9>mark 5>10>acl:to 12>11>det 10>12>obj 5>13>punct"
+    val REFUSED_THE_COMPLAINT = "The/the/DT clerk/clerk/NN/TITLE refused/refuse/VBD to/to/TO file/file/VB Howell/Howell/NNP/PERSON 's/'s/POS complaint/complaint/NN ././." to
+        "0>3>root 2>1>det 3>2>nsubj 5>2>nsubj:xsubj 5>4>mark 3>5>xcomp 8>6>nmod:poss 6>7>case 5>8>obj 3>9>punct"
+    val NO_OTHER_REMEDY = "Howell/Howell/NNP/PERSON has/have/VBZ no/no/DT other/other/JJ adequate/adequate/JJ remedy/remedy/NN ././." to
+        "0>2>root 2>1>nsubj 6>3>det 6>4>amod 6>5>amod 2>6>obj 2>7>punct"
+    val NO_REMEDY_AT_LAW = "The/the/DT plaintiff/plaintiff/NN has/have/VBZ no/no/DT adequate/adequate/JJ remedy/remedy/NN at/at/IN law/law/NN ././." to
+        "0>3>root 2>1>det 3>2>nsubj 6>4>det 6>5>amod 3>6>obj 8>7>case 6>8>nmod:at 3>9>punct"
+    val CLERK_AND_MASTER = "The/the/DT clerk/clerk/NN/TITLE and/and/CC master/master/NN refused/refuse/VBD to/to/TO file/file/VB Howell/Howell/NNP/PERSON 's/'s/POS complaint/complaint/NN ././." to
+        "0>5>root 2>1>det 5>2>nsubj 7>2>nsubj:xsubj 4>3>cc 2>4>conj:and 5>4>nsubj 7>4>nsubj:xsubj 7>6>mark 5>7>xcomp 10>8>nmod:poss 8>9>case 7>10>obj 5>11>punct"
+    val CLEAR_AND_UNAMBIGUOUS = "The/the/DT language/language/NN of/of/IN the/the/DT agreement/agreement/NN is/be/VBZ clear/clear/JJ and/and/CC unambiguous/unambiguous/JJ ././." to
+        "0>7>root 2>1>det 7>2>nsubj 9>2>nsubj 5>3>case 5>4>det 2>5>nmod:of 7>6>cop 9>8>cc 7>9>conj:and 7>10>punct"
+    val WE_FIND_AMBIGUOUS = "We/we/PRP find/find/VBP the/the/DT exculpatory/exculpatory/JJ language/language/NN in/in/IN the/the/DT agreement/agreement/NN to/to/TO be/be/VB overly/overly/RB broad/broad/JJ and/and/CC ambiguous/ambiguous/JJ ././." to
+        "0>2>root 2>1>nsubj 5>3>det 5>4>amod 2>5>obj 12>5>nsubj:xsubj 8>6>case 8>7>det 5>8>nmod:in 12>9>mark 12>10>cop 12>11>advmod 2>12>xcomp 14>13>cc 2>14>xcomp 12>14>conj:and 2>15>punct"
+    val NOT_AMBIGUOUS = "The/the/DT lease/lease/NN is/be/VBZ not/not/RB ambiguous/ambiguous/JJ ././." to
+        "0>5>root 2>1>det 5>2>nsubj 5>3>cop 5>4>advmod 5>6>punct"
+    val LATENT_AMBIGUITY = "The/the/DT contract/contract/NN contained/contain/VBD a/a/DT latent/latent/JJ ambiguity/ambiguity/NN ././." to
+        "0>3>root 2>1>det 3>2>nsubj 6>4>det 6>5>amod 3>6>obj 3>7>punct"
+    val WE_HOLD_VOID = "We/we/PRP hold/hold/VBP that/that/IN the/the/DT ordinance/ordinance/NN violates/violate/VBZ the/the/DT Fourteenth/fourteenth/JJ/ORDINAL Amendment/amendment/NN to/to/IN the/the/DT United/United/NNP/COUNTRY States/States/NNP/COUNTRY Constitution/Constitution/NNP ././." to
+        "0>2>root 2>1>nsubj 6>3>mark 5>4>det 6>5>nsubj 2>6>ccomp 9>7>det 9>8>amod 6>9>obj 14>10>case 14>11>det 13>12>compound 14>13>compound 9>14>nmod:to 2>15>punct"
+    val WE_DISAGREE = "We/we/PRP disagree/disagree/VBP that/that/IN Dayco/Dayco/NNP/ORGANIZATION breached/breach/VBD the/the/DT contract/contract/NN ././." to
+        "0>2>root 2>1>nsubj 5>3>mark 5>4>nsubj 2>5>ccomp 7>6>det 5>7>obj 2>8>punct"
+    val WE_CONCLUDE = "We/we/PRP conclude/conclude/VBP that/that/IN Dayco/Dayco/NNP/ORGANIZATION breached/breach/VBD the/the/DT contract/contract/NN ././." to
+        "0>2>root 2>1>nsubj 5>3>mark 5>4>nsubj 2>5>ccomp 7>6>det 5>7>obj 2>8>punct"
+    val DENIED_JURY = "The/the/DT trial/trial/NN court/court/NN denied/deny/VBD the/the/DT defendant/defendant/NN 's/'s/POS demand/demand/NN for/for/IN a/a/DT jury/jury/NN trial/trial/NN ././." to
+        "0>4>root 3>1>det 3>2>compound 4>3>nsubj 6>5>det 8>6>nmod:poss 6>7>case 4>8>obj 12>9>case 12>10>det 12>11>compound 8>12>nmod:for 4>13>punct"
+    val DENIED_SPEEDY = "The/the/DT State/State/NNP/ORGANIZATION denied/deny/VBD the/the/DT defendant/defendant/NN his/he/PRP\$ right/right/NN to/to/IN a/a/DT speedy/speedy/JJ trial/trial/NN ././." to
+        "0>3>root 2>1>det 3>2>nsubj 5>4>det 3>5>iobj 7>6>nmod:poss 3>7>obj 11>8>case 11>9>det 11>10>amod 7>11>nmod:to 3>12>punct"
+    val JAILED = "The/the/DT trial/trial/NN court/court/NN jailed/jail/VBN Howell/Howell/NNP/PERSON without/without/IN a/a/DT hearing/hearing/NN ././." to
+        "0>4>root 3>1>det 3>2>compound 4>3>nsubj 4>5>obj 8>6>case 8>7>det 4>8>obl:without 4>9>punct"
+    val BRIBED = "The/the/DT judge/judge/NN/TITLE accepted/accept/VBD a/a/DT bribe/bribe/NN from/from/IN Baker/Baker/NNP/PERSON ././." to
+        "0>3>root 2>1>det 3>2>nsubj 5>4>det 3>5>obj 7>6>case 3>7>obl:from 3>8>punct"
+    val ORALLY_AGREED = "Howell/Howell/NNP/PERSON orally/orally/RB agreed/agree/VBD to/to/TO sell/sell/VB the/the/DT farm/farm/NN to/to/IN Baker/Baker/NNP/PERSON ././." to
+        "0>3>root 3>1>nsubj 5>1>nsubj:xsubj 3>2>advmod 5>4>mark 3>5>xcomp 7>6>det 5>7>obj 9>8>case 5>9>obl:to 3>10>punct"
+    val ENTERED_CONTRACT = "Howell/Howell/NNP/PERSON and/and/CC Dayco/Dayco/NNP/ORGANIZATION entered/enter/VBD into/into/IN a/a/DT contract/contract/NN ././." to
+        "0>4>root 4>1>nsubj 3>2>cc 1>3>conj:and 4>3>nsubj 7>5>case 7>6>det 4>7>obl:into 4>8>punct"
+    val ORAL_SALE = "Howell/Howell/NNP/PERSON and/and/CC Baker/Baker/NNP/PERSON entered/enter/VBD into/into/IN an/a/DT oral/oral/JJ agreement/agreement/NN for/for/IN the/the/DT sale/sale/NN of/of/IN the/the/DT house/house/NN ././." to
+        "0>4>root 4>1>nsubj 3>2>cc 1>3>conj:and 4>3>nsubj 8>5>case 8>6>det 8>7>amod 4>8>obl:into 11>9>case 11>10>det 8>11>nmod:for 14>12>case 14>13>det 11>14>nmod:of 4>15>punct"
+    val NEVER_WRITTEN = "The/the/DT contract/contract/NN was/be/VBD never/never/RB reduced/reduce/VBN to/to/IN writing/writing/NN ././." to
+        "0>5>root 2>1>det 5>2>nsubj:pass 5>3>aux:pass 5>4>advmod 7>6>case 5>7>obl:to 5>8>punct"
+    val REFERRED_TO_MASTER = "The/the/DT case/case/NN was/be/VBD referred/refer/VBN to/to/IN the/the/DT special/special/JJ master/master/NN ././." to
+        "0>4>root 2>1>det 4>2>nsubj:pass 4>3>aux:pass 8>5>case 8>6>det 8>7>amod 4>8>obl:to 4>9>punct"
+    val A_CONTRACT_IS_CLEAR = "A/a/DT contract/contract/NN is/be/VBZ clear/clear/JJ and/and/CC unambiguous/unambiguous/JJ ././." to
+        "0>4>root 2>1>det 4>2>nsubj 6>2>nsubj 4>3>cop 6>5>cc 4>6>conj:and 4>7>punct"
+    val DUTY_IS_DISCRETIONARY = "The/the/DT clerk/clerk/NN/TITLE 's/'s/POS duty/duty/NN to/to/TO issue/issue/VB the/the/DT summons/summons/NNS is/be/VBZ discretionary/discretionary/JJ ././." to
+        "0>10>root 2>1>det 4>2>nmod:poss 2>3>case 6>4>nsubj 6>5>mark 10>6>csubj 8>7>det 6>8>obj 10>9>cop 10>11>punct"
 }
