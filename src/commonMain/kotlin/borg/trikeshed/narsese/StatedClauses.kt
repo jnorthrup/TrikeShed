@@ -41,7 +41,7 @@ class StatedClause(val name: String, val denied: Boolean, val text: String, val 
  *    the one the date hangs on, and by which relation;
  *  - `(hangs e p 'nmod:from' q)`: a phrase `q` that hangs on a phrase `p` of the clause, where the parser may as well have hung it
  *    on the head (embezzled $58,000 from Haskel);
- *  - `(cites e)`: the clause's own words name a case, Peeler v. Luther;
+ *  - `(cites e)`: the clause's own words name a case, Peeler v. Luther; `(afterCase e)`: one is named before it in the sentence;
  *  - `(xcomp e f)`: a clause the head governs, and `(acl e f)`: one that says what its object is or is to do (an order denying the
  *    motion, a motion to dismiss, the time for filing it), and `(advcl:to e f)`: what for, where the head has a day it runs to, each with atoms of its own but neither stated nor denied;
  *  - `(fronted f e)`: `f` is joined to the clause `e`, which a day was put before; `(wherein f e)`: `f` was done at the session that
@@ -223,6 +223,10 @@ object StatedClauses {
                 beside != null && r == "obl:on" -> edge.copy(governor = beside.dependent, relation = "nmod:on")
                 // "three years after the suit settled, on May 2, the board filed", "a year after filing her answer, on April 25": set off by a comma, the day is the main clause's.
                 above != null -> edge.copy(governor = above.governor)
+                // "in striking the March 10 notice": a day with an article before it is of the noun that comes after.
+                edge.dependent in dates && r in _s["obl", "obl:unmarked", "obl:tmod", "obj", "xcomp"] && tokens[opener(edge.dependent)]?.tag in _s["DT", "PRP$", "POS"] ->
+                    drawn.filter { it.governor == edge.governor && it.dependent > edge.dependent && tokens[it.dependent]?.tag?.startsWith("NN") == true }.minByOrNull { it.dependent }
+                        ?.let { edge.copy(governor = it.dependent, relation = "compound") } ?: edge
                 else -> edge
             }
         }
@@ -473,6 +477,7 @@ object StatedClauses {
             into += terms.list(_a[terms.name("head"), e, named(head)?.takeIf { head in dates } ?: terms.literal(lemma(head)!!)])
             if (head in dates) kinds(head, kinds)
             if (words(head).any { tokens[it]?.word in versus }) into += terms.list(_a[terms.name("cites"), e])
+            else if (tokens.values.any { it.index < head && it.word in versus }) into += terms.list(_a[terms.name("afterCase"), e])
             adjuncts[head]?.let { above -> under(above).firstOrNull { relation(it) == "nsubj" }?.dependent }?.let { by -> named(by)?.let { into += terms.list(_a[terms.name("nsubj"), e, it]); kinds(by, kinds) } }
             told[head]?.let { noun -> named(noun)?.let { into += terms.list(_a[terms.name("nsubj:pass"), e, it]); kinds(noun, kinds) } }
             for (edge in under(head)) {

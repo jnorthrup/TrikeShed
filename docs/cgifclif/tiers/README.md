@@ -365,7 +365,8 @@ It is written by hand from here on.
 - An order takes the place of the rule (Civ. P. 6.02) where the record tells it: `(ordered a x c t)`, x ordered to file the paper a
   by t, given until then, or the time for it extended. The next such paper x files is in time or late by the order. A paper that
   goes by a name many bear, a motion, a request, is passed over.
-- Not read: the three days for service by mail (6.05), a day the clerk's office is closed, days the governor appoints, and
+- Not read: a day that follows the object of a verb in the present, "appeals the dismissal of his petition on May 5", which is taken
+  for the appeal's; the three days for service by mail (6.05), a day the clerk's office is closed, days the governor appoints, and
   whether an order that grants summary judgment left a claim undecided. A last day is what the record and the rules give.
 
 Measured as dated court steps that two readers, who did not see each other's labels or the program's, labelled alike:
@@ -376,6 +377,7 @@ Measured as dated court steps that two readers, who did not see each other's lab
 | 19 not seen, first look | 35 | 5 | 7 | 7 | 0 |
 | 40 not seen, Tennessee, after the widening below (commit f8a628126, scored once) | 117 | 58 | 65 | 69 | 4 |
 | 40 more not seen, Tennessee, after a second widening (commit 3a4011592, scored once) | 104 | 51 | 59 | 60 | 4 |
+| 40 more not seen, Tennessee, after what is told below (commit ad51fd62e, scored once) | 102 | 78 | 81 | 83 | 4 |
 
 The first look at opinions not seen found one step in five. The reader and the lexicon were then widened on those 19 (dates
 written `August 7,1989`, a phrase with a day of its own such as our August 5, 1998 opinion, judges by name, `moved for`,
@@ -384,6 +386,13 @@ written `August 7,1989`, a phrase with a day of its own such as our August 5, 19
 The third row, sealed: 59% of the steps found, and 71 of the 75 given were right. Its 48 misses were read and the lexicon widened
 by them, and the fourth row, sealed, is no better: 58% found, 60 of the 64 given right. The code before that widening finds 58 of
 the same 104, so reading 48 misses bought 25 steps on the opinions they came from and 2 on opinions they did not.
+
+The fifth row, sealed: 81% found, 85 of the 89 given right. Its sheet is the easier one, for the code of the fourth row finds 74
+of the same 102, so 58% and 81% are not to be set side by side. On the fourth and fifth sheets together, 206 steps, that code
+finds 134 and the code of the fifth row 160: 13 points more, and by drawing the opinions again 8 to 18. By kind on the fifth:
+filed 35 of 39, entered 36 of 41, heard 10 of 14, set for a day 2 of 6, served 0 of 2. Of the four wrong, two name a right act of
+a right day otherwise than the key, and two were errors, since mended: a cited case's own opinion, and a ruling given the day of
+the notice it struck.
 
 What did carry over, checked on that fourth set, whose misses have been counted by stage and never read, and on one half of 287
 steps from 82 opinions labelled by one reader, whose other half was read:
@@ -395,6 +404,7 @@ steps from 82 opinions labelled by one reader, whose other half was read:
 | open classes: whatever a party files is a paper, whatever a court does of a day rules unless it only sits or remarks, a noun with its day (the denial, the answer, the hearing of May 5) is an act | 72 | 106 | 119 |
 | what 42 opinions without labels left untold, every dated sentence of them read | 77 | 109 | 121 |
 | one name for a party in all the papers of its cause | 77 | 108 | 121 |
+| the two errors of the fifth sheet mended | 78 | 109 | 122 |
 
 These are checks and no sealed score; of the 87 given on the fourth set 79 are right, and 4 of the other 8 the key calls filed
 where the program says entered, on the same day. Of 60 steps drawn at random from the 42 opinions 58 are right.

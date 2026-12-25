@@ -171,7 +171,9 @@ class LegalTiersWireTest {
         assertEquals(_s["answer unnamed cause 1997-09-04"], held(findings(RecordSentences.ANSWER_FILED_STANZA), "step"))
         assertEquals(_s["hearing cause 2007-07-18"], held(findings(RecordSentences.DURING_THE_HEARING), "sits"))
         assertEquals(_s["judgment unnamed cause 2005-12-20"], held(findings(RecordSentences.ORDER_FILED), "step"), "an order files nothing, it is filed")
-        for (none in _l[RecordSentences.WORK_ORDER, RecordSentences.CITED_REPORT, RecordSentences.CITED_BY_REPORTER_STANZA, RecordSentences.IN_ANOTHER_CASE]) assertEquals(emptySet(), held(findings(none), "step"), none.first)
+        assertEquals(_s["complaint unnamed cause 1989-08-16"], held(findings(RecordSentences.RELYING_ON_A_CASE_STANZA), "step"), "a complaint told of after a case is named is this one's")
+        for (none in _l[RecordSentences.WORK_ORDER, RecordSentences.CITED_REPORT, RecordSentences.CITED_BY_REPORTER_STANZA, RecordSentences.IN_ANOTHER_CASE,
+            RecordSentences.STRIKING_THE_NOTICE_STANZA, RecordSentences.UNPUBLISHED_OPINION_STANZA]) assertEquals(emptySet(), held(findings(none), "step"), none.first)
     }
 
     @Test fun whatIsDoneAtASessionIsDoneOnItsDay() {

@@ -137,7 +137,9 @@
 (cl-comment '===== The steps of a cause and their days =====')
 
 (cl-comment 'told e: the clause e tells of a thing done in this cause. The record states it, and names no other case in doing so; an order that was entered does it; or the text speaks of it by a noun and its day: the denial of the motion on May 5, the court\'s January 11, 2010 grant of the petition.')
-(forall (e) (if (and (stated e) (not (cites e))) (told e)))
+(forall (e) (if (and (stated e) (not (cites e)) (not (ofAnother e))) (told e)))
+(cl-comment 'ofAnother e: what comes after the name of a case and tells of its report is that case\'s: Burrell v. City of Memphis, unpublished opinion filed August 16, 1989, permission to appeal denied.')
+(forall (e p n) (if (and (afterCase e) (theme e p) (noun p n) (or (= n 'opinion') (= n 'decision') (= n 'permission') (= n 'certiorari') (= n 'rehearing'))) (ofAnother e)))
 (forall (e f p) (if (and (Entry e) (theme e p) (Decree p) (or (acl e f) (xcomp e f))) (told f)))
 (forall (m p d n l) (if (and (mentioned m) (ofDay m p d) (noun p n) (nominal n l) (not (Planned m))) (and (told m) (head m l) (onDay m d))))
 (forall (m p d q) (if (and (mentioned m) (ofDay m p d) (nmod:of p q)) (theme m q)))
