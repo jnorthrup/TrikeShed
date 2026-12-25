@@ -52,8 +52,8 @@ class TcpListen(val port: Port, val channel: Channel<TcpConnection>?, val answer
  *
  * Its [worker] is the demultiplexer, and its rows are the worker's alone: [table], in the order (local port, remote
  * address, remote port, local address) and found by bisect, a listener by a second lookup with the remote and local
- * addresses zeroed. It reads four channels. [input] carries the segments IP delivered: one whose checksum is bad, or
- * that came by broadcast, is dropped; one for a connection goes to that connection's channel; a SYN for a listener makes
+ * addresses zeroed. It reads four channels. [input] carries the segments IP delivered: one whose checksum is bad, that
+ * came by broadcast, or whose source is no one host's address, is dropped; one for a connection goes to that connection's channel; a SYN for a listener makes
  * a connection, handed to the listener's channel, or dropped when that has no room; anything else is answered as RFC
  * 9293 3.10.7.1 and 3.10.7.2 say. [connects] and [listens] carry the active and passive OPENs, [ended] the rows of
  * connections that are gone.
@@ -266,7 +266,9 @@ class TcpElement(
     fun open(request: TcpConnect) {
         val remoteAddress = request.remote.a.toSeries().inAddr
         val remotePort = request.remote.b
+        if (!remoteAddress.unicast) return fail(request, TcpError.INVALID_REMOTE)
         val route = route(remoteAddress) ?: return fail(request, TcpError.NO_ROUTE)
+        if (remoteAddress == route.iface.broadcast) return fail(request, TcpError.INVALID_REMOTE)
         val localAddress = route.iface.address
         val localPort = request.localPort ?: sourcePort(localAddress, remoteAddress, remotePort) ?: return fail(request, TcpError.INSUFFICIENT_RESOURCES)
         if (find(localPort, remoteAddress, remotePort, localAddress) != null) return fail(request, TcpError.CONNECTION_EXISTS)
@@ -322,8 +324,8 @@ class TcpElement(
     fun demultiplex(datagram: Ipv4Datagram, broadcast: Boolean) {
         tcpInSegs += 1
         val segment = TcpSegment(datagram.payload)
-        // RFC 1122 4.2.3.10: a segment sent to every host belongs to no connection (tcpin.c:50-56)
-        if (broadcast || !segment.valid(datagram.sourceAddress, datagram.destinationAddress)) {
+        // RFC 1122 4.2.3.10: a segment sent to every host belongs to no connection (tcpin.c:50-56), nor does one that no one host sent
+        if (broadcast || !datagram.sourceAddress.inAddr.unicast || !segment.valid(datagram.sourceAddress, datagram.destinationAddress)) {
             tcpInErrs += 1
             return
         }
@@ -416,8 +418,8 @@ class TcpElement(
 /**
  * RFC 862's echo service over TCP: a [worker] under its own [supervisor] that takes each connection [port] is given and,
  * in a coroutine of its own, sends back what it receives until the peer closes, and then closes. Opened on a port it
- * listens on; drained by closing that listen, so the worker takes what came before and ends, and joining every echo,
- * each of which ends when its peer closes or TCP aborts it.
+ * listens on; drained by closing that listen, so the worker takes what came before and ends, and having every echo send
+ * back what has come and close, whether its peer has closed or not.
  */
 class TcpEchoService(parent: CoroutineScope, val tcp: TcpElement, val port: Port, val connections: ReceiveChannel<TcpConnection>) :
     CoroutineContext.Element, Drain {
@@ -435,28 +437,43 @@ class TcpEchoService(parent: CoroutineScope, val tcp: TcpElement, val port: Port
     val supervisor: CompletableJob = SupervisorJob(parent.coroutineContext[Job])
     val scope = CoroutineScope(parent.coroutineContext + supervisor + this)
 
+    /** Completed when the drain begins: an echo that has nothing left to send back then closes. */
+    val draining: CompletableJob = Job(supervisor)
+
     val worker: Job = scope.launch {
         for (connection in connections) scope.launch { echo(connection) }
     }
 
-    /** What arrives goes back; when the peer has closed, so does this. A connection that is reset or aborted ends it at once. */
+    /** What arrives goes back; when the peer has closed, or this is [draining], so does this. A connection that is reset or aborted ends it at once. */
     suspend fun echo(connection: TcpConnection) {
         try {
-            for (data in connection.received) connection.send.send(data)
+            while (true) connection.send.send(next(connection) ?: break)
         } catch (ended: TcpError) {
         } catch (ended: ClosedSendChannelException) {
+        } finally {
+            connection.close()
         }
-        connection.close()
     }
 
-    /** The listen is closed, unless TCP, drained first, has closed it already; the worker and every echo are joined. */
+    /** What has come on [connection]; null once its peer has closed, or when nothing more has come and this is [draining]. */
+    suspend fun next(connection: TcpConnection): Series<Byte>? = select {
+        connection.received.onReceiveCatching { it.getOrNull() ?: it.exceptionOrNull()?.let { ended -> throw ended } }
+        draining.onJoin { null }
+    }
+
+    /**
+     * The listen is closed, unless TCP, drained first, has closed it already; the worker is joined, and every echo. One
+     * whose peer takes nothing cannot finish: those left after TCP's linger are cancelled, which closes their connections.
+     */
     override suspend fun drain() {
         try {
             tcp.unlisten(port)
         } catch (drained: ClosedSendChannelException) {
         }
         worker.join()
+        draining.complete()
         supervisor.complete()
+        withTimeoutOrNull(tcp.linger) { supervisor.join() } ?: supervisor.cancelChildren()
         supervisor.join()
     }
 }

@@ -15,6 +15,9 @@ const val LIMITED_BROADCAST: InAddr = 0xffffffffL
 /** The address whose octets these four are. */
 val Series<Byte>.inAddr: InAddr get() = be32(0)
 
+/** Whether this can be one host's address: not the unspecified, nor a multicast or a class E one, 255.255.255.255 among them (RFC 1122 3.2.1.3). A subnet's broadcast only its subnet tells. */
+val InAddr.unicast: Boolean get() = this in 1L until 0xe0000000L
+
 /** The address's four octets, most significant first. */
 val InAddr.octets: Series<Byte> get() = 4 j { octet: Int -> (this ushr (24 - 8 * octet)).toByte() }
 

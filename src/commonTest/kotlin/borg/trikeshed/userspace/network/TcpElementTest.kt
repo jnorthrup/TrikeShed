@@ -171,7 +171,10 @@ class TcpElementTest {
         pair.drain()
     }
 
-    /** RFC 9293 3.5 Figure 8: SYNs that cross, each answered by a SYN,ACK, each of those by an ACK. */
+    /**
+     * RFC 9293 3.5 Figure 7: SYNs that cross, each answered by a SYN,ACK, whose arrival at 15 makes each end ESTABLISHED:
+     * its sequence is old, the SYN having come already, but its ACK is good (Appendix A.2). Each is answered by an ACK.
+     */
     @Test
     fun aSimultaneousOpenEstablishesBothEnds() = runTest {
         val frames = mutableListOf<String>()
@@ -182,7 +185,8 @@ class TcpElementTest {
         val fromGateway = async { gateway.tcp.connect(endpoint("10.0.2.15:6000"), 5000) }
         val a = fromGuest.await()
         val b = fromGateway.await()
-        assertEquals(20L, currentTime)
+        assertEquals(15L, currentTime)
+        delay(5.milliseconds)
         assertEquals(TcpState.ESTABLISHED, a.status()!!.state)
         assertEquals(TcpState.ESTABLISHED, b.status()!!.state)
         val handshake = frames.mapNotNull { frame -> segmentOf(frame)?.let { "${frame.end} ${it.control}" } }

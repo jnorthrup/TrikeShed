@@ -229,6 +229,33 @@ class TcpAdversaryTest {
         pair.drain()
         assertEquals(ECHO_DATA, back)
         assertTrue(drained != null, "the echo service's drain had not returned after $took ms; the service sent $fins FINs")
+        assertEquals(0L, took, "an echo with nothing left to send back has nothing to wait for")
+    }
+
+    /**
+     * The same drain when the peer takes nothing back: it sends 60 full segments and closes its window, so the echo waits
+     * for room in its send buffer for ever. What is left after TCP's linger is given up.
+     */
+    @Test
+    fun anEchoServiceDrainEndsWithinTheLingerThoughItsPeerTakesNothing() = runTest(timeout = 5.minutes) {
+        val p = played()
+        val echo = TcpEchoService.open(this, p.guest.tcp)!!
+        p.peer(5000, 7, PLAYED_ISS, 0, TcpSegment.SYN, mss = 1460)
+        delay(10.milliseconds)
+        p.peer(5000, 7, PLAYED_ISS + 1, GUEST_ISS + 1, TcpSegment.ACK, window = 0)
+        delay(10.milliseconds)
+        val data = pattern(60 * 1460, 2)
+        for (k in 0 until 60) {
+            p.peer(5000, 7, PLAYED_ISS + 1 + 1460 * k, GUEST_ISS + 1, TcpSegment.PSH or TcpSegment.ACK, window = 0, data = data[1460 * k until 1460 * (k + 1)])
+            if (k % 20 == 19) delay(10.milliseconds)
+        }
+        val start = currentTime
+        val drained = withTimeoutOrNull(10.minutes) { echo.drain() }
+        val took = currentTime - start
+        p.guest.drain()
+        p.pair.drain()
+        assertTrue(drained != null, "the echo service's drain had not returned after $took ms")
+        assertEquals(p.guest.tcp.linger.inWholeMilliseconds, took)
     }
 
     /**
@@ -259,6 +286,36 @@ class TcpAdversaryTest {
     }
 
     /**
+     * What is queued together is processed together, and then a full-sized segment draws an acknowledgment of its own, so
+     * that none stretches over more (RFC 5681 4.2), and each segment above a gap a duplicate, which the sender's fast
+     * retransmit counts: the played peer sends its first three, leaves out the fourth, and sends four more.
+     */
+    @Test
+    fun fullSizedSegmentsQueuedTogetherEachDrawAnAcknowledgmentAndThoseAboveAGapADuplicateEach() = runTest {
+        val p = played()
+        val listener = p.guest.tcp.listen(4000)!!
+        p.peer(5000, 4000, PLAYED_ISS, 0, TcpSegment.SYN, mss = 1460)
+        val accepted = listener.receive()
+        delay(10.milliseconds)
+        p.peer(5000, 4000, PLAYED_ISS + 1, GUEST_ISS + 1, TcpSegment.ACK)
+        delay(10.milliseconds)
+        val reader = Reader(this, accepted)
+        val mark = p.frames.size
+        val data = pattern(8 * 1460, 1)
+        for (k in s_[0, 1, 2, 4, 5, 6, 7].view)
+            p.peer(5000, 4000, PLAYED_ISS + 1 + 1460 * k, GUEST_ISS + 1, TcpSegment.PSH or TcpSegment.ACK, data = data[1460 * k until 1460 * (k + 1)])
+        delay(8.milliseconds)
+        val sent = p.sent(mark, 5000)
+        val edges = p.sent(0, 5000).map { it.acknowledgmentNumber + it.window }
+        p.guest.drain()
+        p.pair.drain()
+        reader.job.join()
+        assertEquals(_l[1, 2, 3, 3, 3, 3, 3], sent.take(7).map { (it.acknowledgmentNumber - PLAYED_ISS - 1) / 1460 }, "the guest's ACKs, as segments acknowledged")
+        // whatever it acknowledges, none takes back what the one before it allowed (RFC 9293 3.8.6, SHLD-14)
+        assertEquals(edges.sorted(), edges, "the right edges of the guest's window, from its SYN on")
+    }
+
+    /**
      * RFC 9293 3.10.7.4, fifth: a segment whose ACK acknowledges what was never sent is answered with an ACK and dropped;
      * so is one without the ACK bit. Each comes ahead of RCV.NXT with "XYZ", and then "abc" fills the hole before it.
      */
@@ -281,6 +338,33 @@ class TcpAdversaryTest {
         p.guest.drain()
         p.pair.drain()
         assertEquals(_l["ack ahead: read abc, acknowledged 3", "no ack: read abc, acknowledged 3"], seen)
+    }
+
+    /**
+     * RFC 9293 3.10.7.4: in SYN-RECEIVED an ACK of what was not sent draws a reset, but not that of a segment whose
+     * sequence is old, which is answered with an ACK and dropped. The played peer's SYN comes again with such an ACK, and
+     * then the ACK that completes the open.
+     */
+    @Test
+    fun anOldSegmentWithABadAckInSynReceivedIsAnsweredAndDrawsNoReset() = runTest {
+        val p = played()
+        val listener = p.guest.tcp.listen(4000)!!
+        p.peer(5000, 4000, PLAYED_ISS, 0, TcpSegment.SYN, mss = 1460)
+        val accepted = listener.receive()
+        delay(10.milliseconds)
+        val mark = p.frames.size
+        p.peer(5000, 4000, PLAYED_ISS, GUEST_ISS + 77, TcpSegment.SYN or TcpSegment.ACK)
+        delay(10.milliseconds)
+        val answer = p.sent(mark, 5000).map { it.control j it.acknowledgmentNumber - PLAYED_ISS }.map { (control, ack) -> "$control/$ack" }
+        val before = accepted.status()?.state
+        p.peer(5000, 4000, PLAYED_ISS + 1, GUEST_ISS + 1, TcpSegment.ACK)
+        delay(10.milliseconds)
+        val after = accepted.status()?.state
+        p.guest.drain()
+        p.pair.drain()
+        assertEquals(_l["${TcpSegment.ACK}/1"], answer)
+        assertEquals(TcpState.SYN_RECEIVED, before)
+        assertEquals(TcpState.ESTABLISHED, after)
     }
 
     /**

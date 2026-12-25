@@ -33,6 +33,9 @@ class TcpError(response: String) : Exception(response) {
         const val CONNECTION_EXISTS = "connection already exists"
         const val INSUFFICIENT_RESOURCES = "insufficient resources"
 
+        /** The remote address of an OPEN is no one host's: a broadcast, a multicast, the unspecified (RFC 9293 3.9.1.1, MUST-46). */
+        const val INVALID_REMOTE = "remote address invalid"
+
         /** IP has no route to the remote address, so no segment for it could leave (RFC 1213's ipOutNoRoutes). */
         const val NO_ROUTE = "no route"
     }
@@ -95,7 +98,9 @@ class Resequenced(val seq: SequenceNumber, val data: Series<Byte>, val fin: Bool
  * Sending follows RFC 9293 3.8.6.2.1 (a segment goes when a whole one can, when all that is queued fits the usable
  * window, every send being pushed, or when half the largest window seen can), bounded by the usable window, the lesser
  * of the peer's window and the congestion window less what is in flight (tcpout.c:47-53). Every segment that takes
- * sequence space is acknowledged at once. The receive window is the room [received] has left in bytes, its right edge
+ * sequence space is acknowledged at once, when all that is queued with it is processed (RFC 9293 3.10.7.4, MUST-59):
+ * one acknowledgment for each full-sized segment taken, so that none stretches over more (RFC 5681 4.2), one for all the
+ * lesser ones together (MUST-58), and a duplicate for each segment that left a gap before it. The receive window is the room [received] has left in bytes, its right edge
  * held still until it can move by the lesser of half the buffer and a segment (3.8.6.2.2), so it never shrinks.
  */
 class TransmissionControlBlock(
@@ -209,8 +214,15 @@ class TransmissionControlBlock(
     val reseq = SortedSeries<Resequenced> { a, b -> (a.seq - b.seq).compareTo(0) }
     var finReceived = false
 
-    /** A segment took sequence space, or could not be taken, and is owed an acknowledgment. */
+    /** What was taken, or the window that opened, is owed an acknowledgment, which may ride on data. */
     var ackOwed = false
+
+    /** RCV.NXT after each full-sized segment taken since the last output, each owed an acknowledgment of its own, and how many have gone. */
+    val acks = IntColumn(4)
+    var acksGone = 0
+
+    /** Segments since RCV.NXT last moved that did not move it: each draws a duplicate acknowledgment, which carries no data. */
+    var duplicates = 0
 
     /** Why the connection ended, when it did not end normally. */
     var cause: TcpError? = null
@@ -243,12 +255,26 @@ class TransmissionControlBlock(
             output()
             while (state != TcpState.CLOSED || cause == null && held.isNotEmpty()) {
                 val deadline = rexmtAt?.let { at -> timeWaitAt?.let { minOf(at, it) } ?: at } ?: timeWaitAt
-                select<Unit> {
-                    segments.onReceiveCatching { arrived -> arrived.getOrNull()?.let(::arrive) ?: abort(TcpError(TcpError.CONNECTION_RESET)) }
-                    if (taking) send.onReceiveCatching { given -> given.getOrNull()?.let(::queue) ?: close() }
-                    if (held.isNotEmpty()) received.onSend(held.first()) { delivered() }
-                    statuses.onReceive { it.complete(status()) }
-                    if (deadline != null) onTimeout((deadline - now).milliseconds) { expire() }
+                try {
+                    select<Unit> {
+                        segments.onReceiveCatching { arrived ->
+                            var segment = arrived.getOrNull()
+                            if (segment == null) abort(TcpError(TcpError.CONNECTION_RESET))
+                            while (segment != null) {
+                                arrive(segment)
+                                segment = if (state == TcpState.CLOSED) null else segments.tryReceive().getOrNull()
+                            }
+                        }
+                        if (taking) send.onReceiveCatching { given -> given.getOrNull()?.let(::queue) ?: close() }
+                        if (held.isNotEmpty()) received.onSend(held.first()) { delivered() }
+                        statuses.onReceive { it.complete(status()) }
+                        if (deadline != null) onTimeout((deadline - now).milliseconds) { expire() }
+                    }
+                } catch (cancelled: CancellationException) {
+                    // unless this coroutine was cancelled, its user has cancelled what it receives: the data that waits for it
+                    // is lost, and the peer is told so by a RST (RFC 1122 4.2.2.13)
+                    currentCoroutineContext().ensureActive()
+                    abort(TcpError(TcpError.CONNECTION_RESET))
                 }
                 deliver()
                 output()
@@ -374,8 +400,21 @@ class TransmissionControlBlock(
         }
     }
 
-    /** RFC 9293 3.10.7.4, for SYN-RECEIVED and the synchronized states. */
+    /** RFC 9293 3.10.7.4, for SYN-RECEIVED and the synchronized states; and what acknowledgment the segment is owed. */
     fun synchronized(segment: TcpSegment) {
+        val next = rcvNxt
+        val owed = process(segment)
+        if (rcvNxt != next) duplicates = 0
+        when {
+            !owed -> {}
+            rcvNxt == next -> duplicates++
+            segment.payload.size >= effMss -> acks.add(rcvNxt)
+            else -> ackOwed = true
+        }
+    }
+
+    /** RFC 9293 3.10.7.4's steps; whether the segment, which took sequence space or could not be taken, is owed an acknowledgment. */
+    fun process(segment: TcpSegment): Boolean {
         val control = segment.control
         var seq = segment.sequenceNumber
         var data = segment.payload
@@ -390,14 +429,17 @@ class TransmissionControlBlock(
             length == 0 -> seqLe(rcvNxt, seq) && seqLt(seq, rcvEdge)
             else -> seqLt(seq, rcvEdge) && seqGt(seq + length, rcvNxt)
         }
+        // What is wholly old is answered and dropped, but its ACK is taken when it is good: two ends whose acknowledgments
+        // were lost send each other only what the other has, and must not wait for each other for ever (BSD's tcp_input).
+        val old = !acceptable && length > 0 && seqLe(seq + length, rcvNxt)
         if (!acceptable) {
-            if (!rst) {
-                ackOwed = true
-                if (state == TcpState.TIME_WAIT && fin) timeWaitAt = now + TIME_WAIT
-            }
-            return
+            if (rst) return false
+            if (state == TcpState.TIME_WAIT && fin) timeWaitAt = now + TIME_WAIT
+            if (!old) return true
+            data = emptySeries()
+            syn = false
+            fin = false
         }
-        if (length > 0) ackOwed = true
         // trimmed to the window: what comes before RCV.NXT, the SYN first, and what lies past the right edge, the FIN with it
         var before = rcvNxt - seq
         if (before > 0) {
@@ -413,9 +455,10 @@ class TransmissionControlBlock(
         val room = rcvEdge - seq
         if (data.size > room) data = data[0 until room]
         if (fin && data.size >= room) fin = false
-        // ahead of RCV.NXT: kept, while its ACK, RST and SYN are processed now
+        // ahead of RCV.NXT: kept once its RST, SYN and ACK have been found good
+        var ahead: Resequenced? = null
         if (seq != rcvNxt && (data.size > 0 || fin)) {
-            reseq.append(Resequenced(seq, data, fin))
+            ahead = Resequenced(seq, data, fin)
             data = emptySeries()
             fin = false
         }
@@ -423,7 +466,7 @@ class TransmissionControlBlock(
         // Second, the RST bit
         if (rst) {
             reset()
-            return
+            return false
         }
         // Fourth, the SYN bit: a passive open returns to LISTEN; elsewhere a SYN in the window resets the connection
         if (syn) {
@@ -437,15 +480,15 @@ class TransmissionControlBlock(
                 flush()
                 enter(TcpState.CLOSED)
             }
-            return
+            return false
         }
-        // Fifth, the ACK field
-        if (control and TcpSegment.ACK == 0) return
+        // Fifth, the ACK field: a segment without one is dropped
+        if (control and TcpSegment.ACK == 0) return old
         val ackNumber = segment.acknowledgmentNumber
         if (state == TcpState.SYN_RECEIVED) {
             if (!(seqLt(sndUna, ackNumber) && seqLe(ackNumber, sndNxt))) {
-                tcp.reset(row, ackNumber, null)
-                return
+                if (!old) tcp.reset(row, ackNumber, null)
+                return old
             }
             sndWnd = segment.window
             sndWl1 = segment.sequenceNumber
@@ -454,19 +497,21 @@ class TransmissionControlBlock(
             enter(TcpState.ESTABLISHED)
             if (finQueued) enter(TcpState.FIN_WAIT_1)
         }
-        if (!update(segment.sequenceNumber, ackNumber, segment.window, segment.payload.size, control)) return
+        if (!update(segment.sequenceNumber, ackNumber, segment.window, segment.payload.size, control)) return true
         when (state) {
             TcpState.FIN_WAIT_1 -> if (finAcked) enter(TcpState.FIN_WAIT_2)
-            TcpState.CLOSING -> if (finAcked) enter(TcpState.TIME_WAIT) else return
+            TcpState.CLOSING -> if (finAcked) enter(TcpState.TIME_WAIT) else return length > 0
             TcpState.LAST_ACK -> if (finAcked) {
                 enter(TcpState.CLOSED)
-                return
+                return false
             }
             else -> {}
         }
         // Seventh and eighth, the text and the FIN; then what was kept and now begins at RCV.NXT
         take(data, fin)
+        ahead?.let(reseq::append)
         resequence()
+        return length > 0
     }
 
     /** What was kept and now begins at or before RCV.NXT is taken, less what came before; what is wholly old is dropped. */
@@ -480,16 +525,13 @@ class TransmissionControlBlock(
     }
 
     /**
-     * RFC 9293 3.10.7.4's fifth step as ESTABLISHED takes it: an ACK of what was not sent is answered and the segment
+     * RFC 9293 3.10.7.4's fifth step as ESTABLISHED takes it: an ACK of what was not sent is to be answered and the segment
      * dropped (false); else the send window is updated from the newest segment, and what is newly acknowledged
      * advances SND.UNA, or a duplicate is counted (RFC 5681 2: outstanding data, no data, no SYN or FIN, the window
      * unchanged; and, here, not a zero window, whose acknowledgments answer probes).
      */
     fun update(seq: SequenceNumber, ackNumber: SequenceNumber, window: Int, dataLength: Int, control: Int): Boolean {
-        if (seqGt(ackNumber, sndNxt)) {
-            ackOwed = true
-            return false
-        }
+        if (seqGt(ackNumber, sndNxt)) return false
         expiries = 0
         if (seqLt(sndWl1, seq) || sndWl1 == seq && seqLe(sndWl2, ackNumber)) {
             // a window that was closed and opens resumes at once, not at the next probe (tcpin.c:552-557)
@@ -719,14 +761,16 @@ class TransmissionControlBlock(
             dupacks = 0
             sndPtr = sndUna
         }
-        // nothing in flight, or a closed window the oldest segment cannot go into: one goes all the same
-        if (sndNxt == sndUna || synAcked && sndWnd == 0) probe = true
+        // the oldest segment goes, whatever the window or 3.8.6.2.1 would withhold (RFC 6298 5.4); with nothing in flight, the next
+        probe = true
     }
 
     /**
-     * What is due: an owed acknowledgment, a probe, and the segments the windows and RFC 9293 3.8.6.2.1 let go from
-     * SND.PTR. An acknowledgment owed while old data is being sent again goes alone at SND.NXT (tcpout.c:83-89). While
-     * any of the queue is unacknowledged a timer runs: the retransmission timer, or with nothing in flight the persist timer.
+     * What is due: a probe, and the segments the windows and RFC 9293 3.8.6.2.1 let go from SND.PTR, each taking with it
+     * an acknowledgment that is owed; then those no data took, and the duplicates last, so that where IP has no room it is
+     * a duplicate that is lost. An acknowledgment owed while old data is being sent again goes alone at SND.NXT
+     * (tcpout.c:83-89). While any of the queue is unacknowledged a timer runs: the retransmission timer, or with nothing
+     * in flight the persist timer.
      */
     fun output() {
         if (state == TcpState.CLOSED || state == TcpState.LISTEN) return
@@ -742,14 +786,25 @@ class TransmissionControlBlock(
             // RFC 9293 3.8.6.2.1: withheld unless (1) a whole segment, (2) all the data queued, (3) half the largest window
             val data = pending - if (finQueued) 1 else 0
             if (synAcked && units in 1 until data && units < effMss && units < maxSndWnd / 2) units = 0
-            if (units == 0) {
-                if (ackOwed && state != TcpState.SYN_SENT) transmit(sndNxt, 0)
-                break
-            }
-            if (ackOwed && sndPtr != sndNxt) transmit(sndNxt, 0)
-            transmit(sndPtr, units)
+            if (units == 0) break
+            if (sndPtr != sndNxt) acknowledge()
+            transmit(sndPtr, units, due())
         }
+        if (state != TcpState.SYN_SENT) acknowledge()
+        repeat(duplicates) { transmit(sndNxt, 0) }
+        duplicates = 0
         if (rexmtAt == null && sendEnd != sndUna) rexmtAt = now + rto
+    }
+
+    /** The next acknowledgment owed one by one; with none, that of all that was taken. */
+    fun due(): SequenceNumber = if (acksGone < acks.n) acks[acksGone++] else rcvNxt
+
+    /** Every acknowledgment still owed, each alone. */
+    fun acknowledge() {
+        while (acksGone < acks.n) transmit(sndNxt, 0, due())
+        acks.n = 0
+        acksGone = 0
+        if (ackOwed) transmit(sndNxt, 0)
     }
 
     /** The lesser of the peer's window and the congestion window, less what is in flight from SND.PTR; the SYN alone before it is acknowledged. */
@@ -761,9 +816,10 @@ class TransmissionControlBlock(
      * The segment at [seq] taking up to [units] of the sequence space: the SYN alone, with its MSS option, until it is
      * acknowledged; else at most Eff.snd.MSS bytes of data and the FIN when the queue ends within [units]. Counted as
      * RFC 1213 counts (a segment holding only octets sent before is a retransmission); timed when it is new and none
-     * is timed; the retransmission timer started when it is not running (RFC 6298 5.1).
+     * is timed; the retransmission timer started when it is not running (RFC 6298 5.1). It acknowledges what came before
+     * [next], its window reaching to the same right edge whatever that is.
      */
-    fun transmit(seq: SequenceNumber, units: Int) {
+    fun transmit(seq: SequenceNumber, units: Int, next: SequenceNumber = rcvNxt) {
         val syn = !synAcked && seq == iss && units > 0
         val offset = if (syn) 0 else seq - dataStart
         val bytes = if (syn) 0 else minOf(units, queuedBytes - offset, effMss).coerceAtLeast(0)
@@ -773,11 +829,12 @@ class TransmissionControlBlock(
         if (syn) control = control or TcpSegment.SYN
         if (fin) control = control or TcpSegment.FIN
         if (bytes > 0 && offset + bytes == queuedBytes) control = control or TcpSegment.PSH
-        val acknowledged = if (control and TcpSegment.ACK != 0) rcvNxt else 0
+        val acknowledged = if (control and TcpSegment.ACK != 0) next else 0
+        val window = minOf(advertise() + (rcvNxt - next), 0xffff)
         tcp.emit(
             row.localAddress, row.remoteAddress,
             tcpSegment(
-                source, destination, row.localPort, row.remotePort, seq, acknowledged, control, advertise(), data(offset, bytes),
+                source, destination, row.localPort, row.remotePort, seq, acknowledged, control, window, data(offset, bytes),
                 if (syn) mtu - 40 else null,
             ),
         )
@@ -796,7 +853,7 @@ class TransmissionControlBlock(
             if (seqGt(sndPtr, sndNxt)) sndNxt = sndPtr
             if (rexmtAt == null) rexmtAt = now + rto
         }
-        ackOwed = false
+        if (next == rcvNxt) ackOwed = false
     }
 
     /** [n] bytes of the send queue from [offset], slices of what the user gave. */
