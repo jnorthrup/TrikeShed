@@ -146,7 +146,7 @@ is in either repository.
 
 | Missing piece | Exact place | What closes it |
 |---|---|---|
-| FIR2 check for borrows/leases | `TrikeShed/src/kirPlugin/kotlin/borg/trikeshed/mlir/` (new `DeonticFirCheck.kt`, invoked after Fir2Ir by `IrToKirRegistrar`, line 1382) | G0/G2, 02-deontic-ods.md §6 |
+| FIR2 check for borrows/leases | `TrikeShed/src/kirPlugin/kotlin/borg/trikeshed/mlir/` (new `DeonticFirCheck.kt`, invoked after Fir2Ir by `IrToKirRegistrar`, line 1382) | G2, 02-deontic-ods.md §6 |
 | KMIP object profile | this document §5.1; if it becomes code, a property record and a lifecycle transition over `cas/VolumeCasStore.kt` and `cas/CasManifest.kt` | No code today; no OASIS wire protocol is required |
 | CMIS object profile | this document §5.2; properties as a `Cursor` row over the existing `cas` package | No code today |
 | Perceus reuse / no-heap steady state | existing `RingSeries` / `trikeshed.lane` ring (append overwrites the oldest, count/head mask), `SYNAPSE-KERNEL.md` §5; no new code specified | No gap: the ring's append/evict is the reuse mechanism already |
