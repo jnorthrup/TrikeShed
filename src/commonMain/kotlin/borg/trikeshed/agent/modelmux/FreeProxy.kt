@@ -470,7 +470,8 @@ class FreeProxy private constructor(
                 val script = ModelScript("$name-$i", emptySeriesOf(), "fake: recovered", exchange = {
                     when (i) {
                         0 -> throw ModelHttpFailure(429, "Simulated quota exhaustion")
-                        1 -> delay(attemptMs * 2)
+                        // The one that times out never answers: after a delay it would, and on a stalled machine before its timeout came.
+                        1 -> awaitCancellation()
                     }
                 })
                 routes(provider, ModelScript.register(script), jsonOf(_m["data" j _l[listingItem("chat", provider, facts)]]))
