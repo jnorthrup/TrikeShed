@@ -1,6 +1,6 @@
 # Ring 3: application and shell subnets
 
-25 December 2026 · @JimN's brief
+25 December 2026 · @JimN's brief; revised 26 December 2026
 Read-only look at TrikeShed `6008d56ca9f8` and mlir-nix `f58ba1c50800`.
 Standard: *TOSCA Simple Profile in YAML Version 1.3*, OASIS Standard, 26 February 2020
 (`[TOSCA-Simple-Profile-YAML-v1.3]`).
@@ -14,9 +14,9 @@ topology is a tree of subnets wired by rings. The two anchors are:
 - **TOSCA Simple Profile in YAML 1.3** for the topology's nouns: a `topology_template` with
   `node_templates`, node types with capabilities and requirements, relationship templates, and
   the `Standard` lifecycle interface;
-- **TrikeShed's non-POSIX shell** and **Kotlin FIR2 with static CCEK** for the shell: the line
-  is parsed as values (`Shell.kt`), written as dialect IR (`Shell.td`, `ShellIr.kt`), and a
-  command's authority is a `!deontic.cap<T>` resolved at compile time, not a `PATH` lookup.
+- **TrikeShed's non-POSIX shell**: the line is parsed as values (`Shell.kt`) and written as dialect
+  IR (`Shell.td`, `ShellIr.kt`). What a command may reach is what the context it runs in holds,
+  found by Key; it is not looked up on a `PATH`.
 
 ## 2. What exists today (anchors)
 
@@ -64,7 +64,7 @@ TrikeShed).
   `render`); `NixStd.kt` (`object NixStd`, line 14) writes it as a `NixExpr`; `ShellSession.kt`
   (`class ShellSession`, line 13) and `Host.kt` (`class Host`, `fun line`) are the host side.
 
-### 2.3 FIR2 and static CCEK
+### 2.3 Kotlin's IR, CCEK and TOSCA
 
 - `TrikeShed/src/kirPlugin/kotlin/borg/trikeshed/mlir/IrToKir.kt`: `IrToKirRegistrar`
   (`CompilerPluginRegistrar`, line 1382, `supportsK2 = true`) registers an `IrGenerationExtension`
@@ -75,14 +75,15 @@ TrikeShed).
   a `StringAttr` parameter (`Kir_TypeType`, lines 30-34).
 - CCEK elements exist as Kotlin types, e.g. `FunctionalUringFacade` (`companion object Key :
   CoroutineContext.Key<FunctionalUringFacade>`) and `BtrfsPegCache` (`: CoroutineContext.Element`).
-  There is **no FIR2 checker** in either repository: the only plugin is the post-Fir2Ir kir
-  importer.
+  The import keeps a lookup's Key: `kir.object "X.Key"` into `CoroutineContext.get`. The importer
+  runs only when the build is asked for it (`-PmlnixFrontEnd`); TrikeShed's own compile has no
+  plugin of the kernel's.
 - TOSCA: 0 hits in either tree. No TOSCA parser, no topology IR.
 
 ## 3. TOSCA 1.3 → subnet tree
 
 The mapping is one-way, at build time: a TOSCA `topology_template` is read and becomes nested
-`deontic.with_layer` regions and `mach`-style rings. Nothing interprets YAML at run time.
+subnets and `mach`-style rings. Nothing interprets YAML at run time.
 
 | TOSCA Simple Profile in YAML 1.3 | Harness | Lowering |
 |---|---|---|
@@ -92,29 +93,28 @@ The mapping is one-way, at build time: a TOSCA `topology_template` is read and b
 | node type's `requirements` (e.g. `host`, `database_endpoint`) | the operands of `@web`: the rings it was handed | function arguments of the port types |
 | relationship template (`DependsOn`, `HostedOn`, connectors) | a synapse: one ring wired to one subscriber | `mach.make_send %port(%bound...)` |
 | `Standard` interface `create` | allocate the subnet's rings and lanes | entry block, `trikeshed.lane` / `mach.port_allocate` |
-| `Standard` interface `configure` | fill constants into the caps and rings | constant ops and static policy tables |
+| `Standard` interface `configure` | fill constants into the rings | constant ops |
 | `Standard` interface `start` | hand the rings down and call the children | calls of the child subnets |
 | `Standard` interface `stop` / `delete` | not in the first cut: a subnet's rings die when its function returns (`trikeshed.lane`'s life rule) | no ops |
 | `properties`, `inputs`, `outputs` | static constants at build time; no `get_input` at run time | constants |
 | `implementation` artifacts (scripts) | **refused**: an artifact is not a command; the subnet's body is MLIR | verifier diagnostic |
 | TOSCA functions at run time (`get_attribute`, `get_operation_output`, ...) | **refused** | verifier diagnostic |
 
-The topology is a tree because `deontic.with_layer` is lexical and a ring end cannot be
-returned or stored (`deontic.with_layer` verifier, 02-deontic-ods.md §4.3).
+The topology is a tree because a subnet is a call, and a ring's end cannot be returned or stored
+(`include/NixDialect/Mach.td`).
 
 ## 4. The shell subnet
 
 A shell line is a `ShellLine`: a list of `ShellCommand`s and one `ShellOp` between each pair.
-The Ring 3 lowering, `shell-to-deontic`, is the third lowering beside the existing
-`shell-to-nix`:
+The Ring 3 lowering is a second one, beside the existing `shell-to-nix`:
 
 | Shell construct (existing op) | Ring 3 meaning | Lowering |
 |---|---|---|
-| `shell.run w0, w1` | one command: the program `w0` names must be a symbol in the module's command table (a `deontic.policy`-like symbol or a `func.func`); a missing command is a compile-time error, not a `PATH` lookup | a `func.call @program` with the words as constants, inside a `deontic.with_layer` that supplies the cap the program requires |
+| `shell.run w0, w1` | one command: the program `w0` names must be a `func.func` of the image; a command that is not there is a diagnostic of the image's build, not a `PATH` lookup | a `func.call @program` with the words as constants, in the context the line runs in |
 | `shell.lit`, `shell.concat` | constant words | `arith` constants |
 | `shell.var "HOME"`, `shell.eval "date"` | static constants resolved at build time, or refused if the session cannot know them; no run-time environment or subprocess | constant or a diagnostic |
 | `shell.pipe a, b` | wire `a`'s output ring to `b`'s input ring | one ring between the two command regions; `b`'s input is `a`'s output |
-| `shell.and a, b` / `shell.or a, b` / `shell.seq a, b` | conditional sequencing within the turn; no exceptions | `scf.if` on the outcome of `a` (an integer code in the first cut), then `b`; `seq` is both in order |
+| `shell.and a, b` / `shell.or a, b` / `shell.seq a, b` | conditional sequencing within the turn; no exceptions | `scf.if` on the result of `a` (an integer), then `b`; `seq` is both in order |
 | `shell.redirect` kind `out` / `append` | append to the output ring (the ring's append is RingSeries's: a full ring displaces the oldest and counts it) | the command's output ring; no fd |
 | `shell.redirect` kind `err` / `err_append` | append to the error ring | the command's error ring |
 | `shell.redirect` kind `in` / `heredoc` | the command's input ring is a constant series (the heredoc's body) or the preceding ring | a `trikeshed.series` operand |
@@ -129,41 +129,18 @@ The refused forms are the existing `ShellRefusalKind` cases in TrikeShed `Shell.
 `CaseTerminator`, `AmpersandRedirect`, `PipeAnd`, `OperatorInCommand`. The parser already
 returns them as values (`ShellParse.Refused(ShellRefusal(kind, at))`), never exceptions.
 
-A pipeline is therefore a bounded subnet: every command is a `func.func` called with rings and
-a cap, never a process; the only "file descriptors" are the rings named by `out`, `err`, `in`;
-the only "environment" is the lexical caps.
+A pipeline is therefore a bounded subnet: every command is a `func.func` called with rings, never a
+process; the only "file descriptors" are the rings named by `out`, `err`, `in`; the only
+"environment" is the context it runs in.
 
-## 5. FIR2 static CCEK and the `deontic` emission
-
-The source-level forms the FIR2 plugin checks (specified in 02-deontic-ods.md §6):
-
-1. `context(Cap<T>)`: a parameter of type `Cap<T>`; the checker resolves `T`'s companion
-   `Key : CoroutineContext.Key<T>` in the enclosing CCEK scope and rejects a key that no
-   enclosing scope supplies.
-2. A block that supplies a capability (`deontic.with_layer`): it is given the element, and its
-   argument is the cap; the checker emits `deontic.with_layer %element : T -> ... {
-   ^bb0(%cap: !deontic.cap<T>): ... deontic.yield ... }`.
-3. A gate call in that scope: emits `deontic.gate %cap, %value, %credit by @policy else drop
-   : ... -> !deontic.outcome<..., !deontic.failure>`.
-4. The plugin runs in the existing K2 plugin, after Fir2Ir, beside `IrToKirRegistrar`
-   (`src/kirPlugin/kotlin/borg/trikeshed/mlir/IrToKir.kt` line 1382); the new check file is
-   `src/kirPlugin/kotlin/borg/trikeshed/mlir/DeonticFirCheck.kt` (a FIR checker, because the
-   key-scope error must be a front-end error before any IR is produced).
-
-There is no `CoroutineContext[Key]` lookup and no cap constructor in the lowered IR: the cap is
-the lexical parameter itself, and `deontic.with_layer` is inlined by the sea of nodes (son).
-
-## 6. The gap (G4) and where it lands
+## 5. The gap (G4) and where it lands
 
 | Missing piece | Exact place | What closes it |
 |---|---|---|
-| TOSCA topology importer | new file in mlir-nix, e.g. `include/NixDialect/Tosca.td` + `lib/Dialect/ToscaDialect.cpp`, or a tool `tools/mlnix-tosca.cpp` that emits `mach`/`deontic` IR; parsed with TrikeShed's Confix YAML scanner (`parse/confix/Confix.kt`, `Syntax.YAML`) | This document §3; a bounded YAML reader to `deontic.with_layer` + `mach` ops, no orchestration, no artifacts |
-| `shell-to-deontic` lowering | `mlir-nix/lib/Dialect/ShellToDeontic.cpp` (new pass, registered in `ShellDialect.cpp` beside `ShellToNix.cpp`), input the existing `shell` dialect (`include/NixDialect/Shell.td`), output `deontic`/`mach`/`trikeshed` | This document §4; command names resolve to module symbols at build time |
-| FIR2 static CCEK check | `TrikeShed/src/kirPlugin/kotlin/borg/trikeshed/mlir/DeonticFirCheck.kt` (new), registered in the existing K2 plugin (`IrToKirRegistrar` is the extension registration point at `IrToKir.kt:1382`; the plugin's services are in `src/kirPlugin/resources/`) | The three checks of §5 |
-| Command table for `shell.run` | a symbol table in the module (a func or a policy-like op) consulted by `shell-to-deontic`; a missing entry is a compile-time diagnostic | No `PATH`, no ambient VFS or network |
-| Tests | `mlir-nix/test/mlir/shell-to-deontic.mlir`, `test/mlir/deontic-invalid.mlir` (a shell command with no cap; a returned ring end; an unknown command), and a Kotlin FIR2 diagnostic test in TrikeShed | FileCheck + `mlnix-opt --verify-diagnostics` |
+| TOSCA topology importer | new file in mlir-nix, e.g. `include/NixDialect/Tosca.td` + `lib/Dialect/ToscaDialect.cpp`, or a tool `tools/mlnix-tosca.cpp` that emits `mach` IR; parsed with TrikeShed's Confix YAML scanner (`parse/confix/Confix.kt`, `Syntax.YAML`) | This document §3; a bounded YAML reader to subnets and `mach` ops, no orchestration, no artifacts |
+| The shell's lowering to the kernel | a new pass in mlir-nix, registered in `ShellDialect.cpp` beside `ShellToNix.cpp`; input the existing `shell` dialect (`include/NixDialect/Shell.td`), output `mach` and `trikeshed` | This document §4; a command's name resolves to a function of the image when the image is built |
+| Tests | in mlir-nix's `test/mlir`: a pipeline, an unknown command, a returned ring end | FileCheck + `mlnix-opt --verify-diagnostics` |
 
-Acceptance (not yet run): `mlnix-opt test/mlir/shell.mlir --shell-to-deontic` produces no
-`shell.*` ops and a `deontic.with_layer` per pipeline, each command a call with rings and a cap;
-a shell line with a `ForeignDescriptor` refusal stays a `ShellParse.Refused` value and is never
-lowered.
+Acceptance (not yet run): the lowering of `test/mlir/shell.mlir` leaves no `shell.*` op, and each
+command is a call with rings; a shell line with a `ForeignDescriptor` refusal stays a
+`ShellParse.Refused` value and is never lowered.

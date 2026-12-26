@@ -1,6 +1,6 @@
 # The gap ledger and the shortest sum of gaps
 
-25 December 2026 · @JimN's brief
+25 December 2026 · @JimN's brief; revised 26 December 2026
 Read-only look at TrikeShed `6008d56ca9f85e8d72d46f5bcf79ce21ad913e94` (master) and mlir-nix
 `f58ba1c508006846a16999dc1d05dd491b38aa7f` (master).
 
@@ -23,7 +23,8 @@ grep -rEn --exclude-dir=build --exclude-dir=.cache --exclude-dir=.git \
   --include='*.py' --include='*.nix' --include='*.json' '<PATTERN>' .
 ```
 
-The patterns and the line counts, at those commits. Since mlir-nix `ce22cc7` the first eight are there:
+The patterns and the line counts, at those commits. mlir-nix `ce22cc7` added the first eight; on 26 December 2026 the
+`deontic` ones were taken out again (02-linear-ods.md §2):
 
 | Pattern | TrikeShed (outside docs/oasis) | mlir-nix | Where the zero matters |
 |---|---|---|---|
@@ -58,7 +59,7 @@ test string and a pydantic docstring naming an AMQP DSN); `src`, `docs`, `PRELOA
 The word "deontic" does exist in TrikeShed, in a different domain:
 `src/commonMain/kotlin/borg/trikeshed/narsese/NormClauses.kt` (legal-sentence norms),
 `utils/enproof/enproof/deontic.py` (Hohfeld statuses), `docs/cgifclif/tiers/deontic-root.clif`
-(ISO/IEC 15414 tokens), and their tests. None of them defines a type, an op, a cap or a ring.
+(ISO/IEC 15414 tokens), and their tests. That is the word's only use here now.
 
 ## 2. The ledger
 
@@ -67,28 +68,30 @@ before it.
 
 | Id | Gap | Absence evidence | Existing anchor | Landing paths (exact) | Blocks |
 |---|---|---|---|---|---|
-| **G0**, closed 25 December 2026 | The deontic, mvs and uring dialects, the `MustConsumeOnce` trait and the lowering of the linear two | Built in mlir-nix `ce22cc7`; the result is in [evidence/g0-20261225/verification.json](evidence/g0-20261225/verification.json) | `mach` as the pattern, `trikeshed`'s ring as the ground | [02-deontic-ods.md](02-deontic-ods.md) §1 | — |
+| **G0**, closed 25 December 2026 | The `mvs` and `uring` dialects, the `MustConsumeOnce` trait and their lowering | Built in mlir-nix `ce22cc7`; the result is in [evidence/g0-20261225/verification.json](evidence/g0-20261225/verification.json) | `mach` as the pattern, `trikeshed`'s ring as the ground | [02-linear-ods.md](02-linear-ods.md) §1 | — |
 | **G1** | Ring 0 Blue track: VIRTIO 1.2 packed virtqueues over a modern (Version 2) MMIO transport; DMA regions as `Series<Byte>`; device interrupt → edge ring → atomic cursor advance; `!uring.lease` window over the descriptor ring | `VIRTIO_F_RING_PACKED` 0 hits; the existing driver is legacy Version 1 split-ring, polled, IRQs 48-79 disabled (`utils/mach/virtio-net.mlir:1-50`, `utils/mach/aarch64/machine.mlir:11-13`) | `utils/mach/virtio-net.mlir`; `utils/mach/aarch64/machine.mlir:50-104`; `utils/mach/riscv64/machine.mlir:70-79`; `utils/mach/Makefile:40,90`; `test/mlir/mach.mlir:49-52`; `include/Composite/TrikeShedCore.td:221-268` | `mlir-nix/utils/mach/virtio-net.mlir` (modern transport + packed ring); `utils/mach/aarch64/machine.mlir` and `utils/mach/riscv64/machine.mlir` (device IRQ); `utils/mach/Makefile`; a new `test/mlir/virtio-packed.mlir` or an extension of `test/mlir/mach.mlir`; optionally TrikeShed `src/commonMain/kotlin/borg/trikeshed/userspace/nio/` or a DMA region type for the hosted mirror | G6 |
-| **G2** | Ring 1: the XACML 3.0 bounded subset reader and verifier for `deontic.policy`; the `deontic-to-trikeshed` lowering of `deontic.gate`; AMQP 1.0 link-credit accounting; the FIR2 static CCEK check and emission | `XACML` 0, `AMQP` 0 in both trees; no FIR2 checker (only the post-Fir2Ir `IrToKir.kt`) | `include/NixDialect/DeonticOps.td` (G0); `src/kirPlugin/kotlin/borg/trikeshed/mlir/IrToKir.kt:1382` (the K2 plugin point); `src/commonMain/kotlin/borg/trikeshed/ccek/CCEK.kt` and `PRELOAD.md:225-275` (CCEK elements); `userspace/FunctionalUringFacade.kt:100` (an example key) | `mlir-nix/lib/Dialect/DeonticDialect.cpp` (`PolicyOp::verify`, `deontic-to-trikeshed`); `TrikeShed/src/kirPlugin/kotlin/borg/trikeshed/mlir/DeonticFirCheck.kt` (new); `mlir-nix/test/mlir/deontic.mlir`, `deontic-invalid.mlir` | G3, G4 |
-| **G3** | Ring 2: the Pony refcap bridge (`val` window, `iso` lease, `EscalateToPony`), and the KMIP/CMIS object profiles over the existing CAS | `KMIP` 0, `CMIS` 0; no Pony/refcap code | `mlir-nix/lib/Dialect/UringLeaseDialect.cpp` (G0); `Trikeshed/cas/TreeCas.kt:47-99`; `TrikeShed/job/ContentId.kt`; `cas/VolumeCasStore.kt:70-119`; `cas/CasManifest.kt`; `collections/RingSeries.kt:27-53`; `cas/CursorTrie.kt:28,273` | TrikeShed `cas/` (KMIP/CMIS property records, if implemented); `TrikeShed/src/kirPlugin/.../DeonticFirCheck.kt` | G6 |
-| **G4** | Ring 3: the TOSCA 1.3 topology importer and the `shell-to-deontic` lowering; the command table for `shell.run`; FIR2 cap scoping | `TOSCA` 0 in both trees; no importer; no `shell-to-deontic` pass (`lib/Dialect/ShellToNix.cpp` is the only shell lowering) | `mlir-nix/include/NixDialect/Shell.td`; `lib/Dialect/ShellToNix.cpp`; `TrikeShed/src/commonMain/kotlin/borg/trikeshed/host/Shell.kt` (`ShellLine:62`, `ShellRefusalKind:71`, `ShellParse:99`), `ShellIr.kt:12`, `NixStd.kt:14`, `Host.kt`; `include/NixDialect/Kir.td`, `src/kirPlugin/.../IrToKir.kt` | new `mlir-nix/include/NixDialect/Tosca.td` + `lib/Dialect/ToscaDialect.cpp` (or a `tools/mlnix-tosca.cpp`), new `lib/Dialect/ShellToDeontic.cpp`, tests `test/mlir/shell-to-deontic.mlir`; `src/kirPlugin/.../DeonticFirCheck.kt` | G6 |
+| **G2** | Ring 1: the gate as a function of one submission; the reader that writes one from a policy in the bounded XACML 3.0 subset; its call in the image | `XACML` 0, `AMQP` 0 in both trees | the hosted gate, `userspace/FunctionalUringFacade.kt:716-726` and `userspace/nio/ebpf/UringEbpf.kt`; one gate run natively and as its bytecode (04-ring1-xacml-gate.md §2) | mlir-nix: a tool of the image's build, and G1's driver | G6 |
+| **G3** | Ring 2: the KMIP/CMIS object profiles over the existing CAS | `KMIP` 0, `CMIS` 0 | `TrikeShed/cas/TreeCas.kt:47-99`; `TrikeShed/job/ContentId.kt`; `cas/VolumeCasStore.kt:70-119`; `cas/CasManifest.kt`; `collections/RingSeries.kt:27-53`; `cas/CursorTrie.kt:28,273` | property records beside `cas/`, if they are ever wanted; nothing that is there changes | G6 |
+| **G4** | Ring 3: the TOSCA 1.3 topology importer, and the shell's lowering to the kernel | `TOSCA` 0 in both trees; no importer; `lib/Dialect/ShellToNix.cpp` is the only shell lowering | `mlir-nix/include/NixDialect/Shell.td`; `lib/Dialect/ShellToNix.cpp`; `TrikeShed/src/commonMain/kotlin/borg/trikeshed/host/Shell.kt` (`ShellLine:62`, `ShellRefusalKind:71`, `ShellParse:99`), `ShellIr.kt:12`, `NixStd.kt:14`, `Host.kt` | mlir-nix: `include/NixDialect/Tosca.td` and `lib/Dialect/ToscaDialect.cpp` (or a tool), and a pass beside `ShellToNix.cpp`, each with its tests | G6 |
 | **G5** | Build and proof spine: the witness record and `--emit-witness`, the TreeCas leaf generalization, the Rainbow-Box manifest, the DSS-2.0-shaped signature, sealing into the boot image, the Nix CA derivation output | `Rainbow-Box` 0, `Rainbow-Tree` 0, `OASIS` 0; no witness pass; `TreeCas.leafCid` takes a `LineNode` only | `mlir-nix/docs/SEA-OF-NODES.md`, `include/NixDialect/Son.td:159,195`; `lowered/nixstore/Ed25519.mlir:786,832`; `lib/Store/Hash.cpp`; `include/Nix/Store.h:147`; `TrikeShed/cas/TreeCas.kt:47-99`, `cas/CasManifest.kt`, `cas/ContentId.kt`, `ipns/Ed25519.kt` | `TrikeShed/src/commonMain/kotlin/borg/trikeshed/cas/` (witness/ Rainbow-Box record, `TreeCas` leaf fold); `mlir-nix` witness pass; `utils/mach/Makefile` (seal + boot verify); `utils/mach/aarch64/kernel.ld` | G6 |
-| **G6** | Acceptance and evidence: the QEMU/hosted equivalence run with device interrupts, the FileCheck suites, and an evidence record in the style of `docs/airgap/evidence/*/verification.json` | No packed-ring or deontic tests exist | `utils/mach/Makefile:90` (`check`), `test/mlir/mach.mlir:49-52`, `docs/airgap/README.md` (evidence format) | `mlir-nix/utils/mach/Makefile`, `mlir-nix/test/mlir/*.mlir`, `TrikeShed/docs/oasis/` (this directory) | — |
+| **G6** | Acceptance and evidence: the QEMU/hosted equivalence run with device interrupts, the FileCheck suites, and an evidence record in the style of `docs/airgap/evidence/*/verification.json` | No packed-ring test exists | `utils/mach/Makefile:90` (`check`), `test/mlir/mach.mlir:49-52`, `docs/airgap/README.md` (evidence format) | `mlir-nix/utils/mach/Makefile`, `mlir-nix/test/mlir/*.mlir`, `TrikeShed/docs/oasis/` (this directory) | — |
+| **G7** | CCEK carried into the image: suspend functions, the context and its `+`, Elements found by Key, the supervisor's join, bounded channels ([README.md](README.md), "CCEK is carried, not translated") | 13 packages imported to `kir` on 26 December 2026 hold 517 suspend functions with a body, and the backend refuses each (`KirClasses.kt:933`); of 3,622 functions in eight of them `kir-to-std` takes 23 | `include/NixDialect/Kir.td`; `kir-suspend-live` (`lib/Dialect/SonDialect.cpp`); `lib/Dialect/KirToStd.cpp`; `!trikeshed.lane<ring q, ...>` | mlir-nix's `kir` passes, and the opt-in lane that feeds them (`src/kirPlugin`, `-PmlnixFrontEnd`). TrikeShed's sources and its own build do not change | G4, G6 |
 
 ## 3. The shortest sum
 
 The three candidate artifacts of the brief are G0, G1 and G2. Their dependency edges:
 
 - G1 uses `!uring.lease` (G0) for the ring window.
-- G2 uses `!deontic.gate`, `!deontic.outcome`, `!deontic.cap` (G0).
+- G2 uses nothing of G0's: a gate is a function in `func` and `arith`.
+- G7 uses `kir`, which is built, and the ring of `trikeshed`.
 - G0 used nothing that did not exist, and changed no existing op, test or behavior.
 
 So the shortest sum is:
 
-1. **G0 first**: done ([02-deontic-ods.md](02-deontic-ods.md)).
+1. **G0 first**: done ([02-linear-ods.md](02-linear-ods.md)).
 2. **G1 and G2 in parallel** — Ring 0's packed virtqueue mapping ([03-ring0-virtio.md](03-ring0-virtio.md))
-   and Ring 1's XACML gate lowering ([04-ring1-xacml-gate.md](04-ring1-xacml-gate.md)). Neither
-   changes the other's files.
+   and Ring 1's gate ([04-ring1-xacml-gate.md](04-ring1-xacml-gate.md)). Neither changes the other's
+   files. **G7** waits for neither.
 3. **G3 and G4** — the Ring 2 storage/refcap profiles and the Ring 3 topology/shell, which read
    the same types ([05-ring2-actors-storage.md](05-ring2-actors-storage.md),
    [06-ring3-shell-topology.md](06-ring3-shell-topology.md)).
@@ -96,8 +99,7 @@ So the shortest sum is:
    discharged obligations of G0-G4 and can start its schema while G1/G2 are being written.
 5. **G6** — the acceptance runs; every gap's acceptance is stated in its document.
 
-G1 and G2 land in files that exist (`utils/mach/virtio-net.mlir`, `lib/Dialect/DeonticDialect.cpp`)
-rather than in new subsystems.
+G1 lands in a file that exists (`utils/mach/virtio-net.mlir`) rather than in a new subsystem.
 
 ## 4. What is not a gap (anchors that already work)
 

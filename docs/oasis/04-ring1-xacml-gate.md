@@ -1,63 +1,96 @@
-# Ring 1: XACML 3.0 policy → `deontic.gate` with AMQP link-credit backpressure (G2)
+# Ring 1: the gate, and XACML 3.0's bounded subset (G2)
 
-25 December 2026 · @JimN's brief
-Read-only look at TrikeShed `6008d56ca9f8` and mlir-nix `f58ba1c50800`.
+25 December 2026 · @JimN's brief; revised 26 December 2026
 Standards: *eXtensible Access Control Markup Language (XACML) Version 3.0*, OASIS Standard,
 22 January 2013 (`[XACML-V3.0]`); *OASIS Advanced Message Queuing Protocol (AMQP) Version 1.0*,
 Part 2: Transport, §2.6.7 Flow Control (`[AMQP-1.0]`).
 
-## 1. What exists today
+## 1. What a gate is
 
-- No XACML code in either repository: `grep -rEn "XACML|AMQP"` over both trees returns 0 lines.
-- The word "deontic" in TrikeShed is legal-text extraction, not this dialect:
-  `src/commonMain/kotlin/borg/trikeshed/narsese/NormClauses.kt` (`data class NormClause`, line 21;
-  `enum class NormConditionIssue`, line 41; `object NormClauses`, line 43), `utils/enproof/enproof/deontic.py`
-  (`DOCTRINE`, line 34; Hohfeld statuses O, F, P, W, I, C, L and breach axioms), and
-  `docs/cgifclif/tiers/deontic-root.clif` (ISO/IEC 15414 tokens `burden`, `permit`, `embargo`
-  and their correlatives, lines 4-9). None of these names a CCEK key, a cap or a ring.
-- The `deontic` dialect (G0) is in mlir-nix since `ce22cc7`: it parses, prints and verifies
-  ([02-deontic-ods.md](02-deontic-ods.md)). It does not read a policy, and nothing lowers a gate.
-- What exists to hook into: `mach`'s full-port behaviour (`Mach.td` "a send to a full port
-  first FIRES it ... Nothing is refused and nothing waits") is the opposite of backpressure: a
-  full ring in the Ring 1 gate produces the `ChannelFull` outcome instead of firing. The
-  `trikeshed` dialect's `!trikeshed.lane<ring q, ...>` and `trikeshed.drained` are the ring's
-  count/head witnesses (`TrikeShedCore.td` lines 251-269, 356-368; `CursorLowering.cpp` lines
-  1341-1378).
+A function of one submission. It reads the submission's fields and gives a number: 0 lets the submission through, and a
+negative one refuses it. A refused submission is completed with that number, so the caller reads a refusal where it reads
+every other result. The gate decides nothing else:
 
-## 2. XACML 3.0's actors, as the harness uses them
+- who may submit: whoever finds the ring in its context by its Key
+  (`currentCoroutineContext()[FunctionalUringFacade]`). A context without that Element has no ring;
+- when there is room: the ring is bounded, and the call that submits waits for a place in it (§5).
+
+| Where it runs | How | State |
+|---|---|---|
+| Hosted | a program of phase `SUBMIT` in `FunctionalUringFacade`'s `ebpfPrograms` (`userspace/nio/ebpf/UringEbpf.kt`), run before the backend sees the submission (`FunctionalUringFacade.kt:716-726`) | Built, in TrikeShed |
+| In the image | the same function, called where the submission is made, and inlined there. No bytecode is in the image | Not built |
+
+Two facts about the hosted side, for whoever builds the image's half. `Liburing.attach` takes the same programs and reads them
+the other way: it refuses on 0 (`Liburing.kt:177-185`), so a program written for one is wrong for the other. Nothing in TrikeShed
+attaches a program there today, and this chapter follows the facade. And a program that is only `exit` is admitted by both.
+
+## 2. One gate, run
+
+On 26 December 2026 a gate was written in MLIR's shared dialects and compiled twice, natively and by LLVM's BPF backend, and the
+bytecode was attached to `FunctionalUringFacade`. Over 20,000 submissions the two gave the same answers: 5,970 admitted, 14,030
+refused. With one constant changed in the bytecode they differed on 125. The bytecode took one change by hand: the hosted checker
+keeps R1 for the context where LLVM reuses it, so that value was moved to R9, in three instructions.
+
+The same decision, with no dialect of its own (checked against that gate on 200,000 submissions):
+
+```mlir
+// read or write at most 4096 bytes at a 512-byte boundary, or fsync; anything else is refused with -13
+func.func @gate(%op: i64, %len: i64, %offset: i64) -> i64 {
+  %pass = arith.constant 0 : i64
+  %refuse = arith.constant -13 : i64
+  %read = arith.constant 22 : i64
+  %write = arith.constant 23 : i64
+  %fsync = arith.constant 3 : i64
+  %most = arith.constant 4096 : i64
+  %within = arith.constant 511 : i64
+  %is_read = arith.cmpi eq, %op, %read : i64
+  %is_write = arith.cmpi eq, %op, %write : i64
+  %is_fsync = arith.cmpi eq, %op, %fsync : i64
+  %moves = arith.ori %is_read, %is_write : i1
+  %fits = arith.cmpi ule, %len, %most : i64
+  %low = arith.andi %offset, %within : i64
+  %aligned = arith.cmpi eq, %low, %pass : i64
+  %sound = arith.andi %fits, %aligned : i1
+  %moved = arith.andi %moves, %sound : i1
+  %admitted = arith.ori %moved, %is_fsync : i1
+  %result = arith.select %admitted, %pass, %refuse : i64
+  return %result : i64
+}
+```
+
+## 3. XACML 3.0's actors, as the harness uses them
 
 XACML 3.0 §3.1 "Data-flow model" (Figure 1) names the actors and the data flow. The mapping:
 
-| XACML 3.0 actor or term (clause) | In the harness | Where |
-|---|---|---|
-| PAP — writes policies and policy sets and makes them available to the PDP | The author of the module; a policy is a `deontic.policy` symbol holding the PolicySet's canonical XML | `include/NixDialect/DeonticOps.td` (specified in 02-deontic-ods.md) |
-| PDP — evaluates the policy and returns the authorization decision | Evaluated where the IR is built; its rule/target/condition tree is compiled to constants and arith/scf ops | `DeonticDialect.cpp`, pass `deontic-to-trikeshed` |
-| PEP — sends the access request to the context handler, fulfils obligations, permits or denies access | `deontic.gate`: one PEP site at a bounded edge | one op per edge |
-| Context handler / PIP — obtains attributes from the environment | The CCEK context and the function's SSA arguments: attributes are the gate's `value`/`credit`/operands, never a run-time lookup | `PRELOAD.md` lines 225-275 |
-| `Request` (5.42) — subject, resource, action, environment attributes | The SSA operands of the gate and the static constants of the compiled policy; no `Request` XML is carried at run time | lowered away |
-| `Response` / `Result` / `Decision` (5.47, 5.48, 5.53) | `!deontic.outcome<Ok, !deontic.failure>` | 02-deontic-ods.md §4 |
-| `Obligations` (5.32, 5.34, 5.37) and `AssociatedAdvice` (5.33, 5.35, 5.38) | Refused in the bounded subset; a policy with them fails `deontic.policy` verification at build time | 02-deontic-ods.md §4.3 |
+| XACML 3.0 actor or term (clause) | In the harness |
+|---|---|
+| PAP: writes policies and makes them available to the PDP | The author of the policy's XML, which is an input of the image's build |
+| PDP: evaluates the policy and returns the authorization decision | The function of §2's shape that the build writes from the policy |
+| PEP: permits or denies access | The place that calls the gate and completes what it refuses |
+| Context handler / PIP: obtains attributes | The submission's fields, and constants of the build. A gate looks nothing up while it runs |
+| `Request` (5.42) | The submission |
+| `Response` / `Result` / `Decision` (5.47, 5.48, 5.53) | 0, or the negative number the submission is completed with |
+| `Obligations` (5.32, 5.34, 5.37), `AssociatedAdvice` (5.33, 5.35, 5.38) | Refused in the bounded subset |
 
-## 3. The bounded XACML 3.0 subset
+## 4. The bounded XACML 3.0 subset, and its decision
 
-The gate is a **bounded** edge: the decision is a finite, non-recursive, non-suspending DAG with no
-run-time PDP call. The subset is closed; anything outside it is a compile-time error, never an
-`Indeterminate` or an exception at run time.
+The decision is a finite, non-recursive, non-suspending DAG with no call. The subset is closed: anything outside it is a
+diagnostic of the image's build, never an `Indeterminate` while the gate runs.
 
 | XACML 3.0 element (clause) | Accepted | Lowering |
 |---|---|---|
 | `PolicySet` (5.1) | Yes; `PolicyCombiningAlgId` one of `deny-overrides`, `permit-overrides` (`urn:oasis:names:tc:xacml:3.0:policy-combining-algorithm:`), `first-applicable`, `only-one-applicable` (the same under `1.0`: the standard gives them no other) | Combined decision table |
 | `Policy` (5.14) | Yes; `RuleCombiningAlgId` one of `deny-overrides`, `permit-overrides` (`urn:oasis:names:tc:xacml:3.0:rule-combining-algorithm:`), `first-applicable` (under `1.0`) | Combined decision table |
-| `Rule` (5.21) | Yes: `Effect` = `Permit` or `Deny`, `Target`, optional `Condition` | A bounded predicate over the gate's SSA operands |
+| `Rule` (5.21) | Yes: `Effect` = `Permit` or `Deny`, `Target`, optional `Condition` | A bounded predicate over the submission's fields |
 | `Target` (5.6), `AnyOf` (5.7), `AllOf` (5.8), `Match` (5.9) | Yes | `arith.cmpi` / `arith.andi` / `arith.ori` over attribute values |
 | `Condition` (5.26), `Apply` (5.27), `Function` (5.28) | Yes, for the closed function list below | `arith` comparisons and boolean ops |
-| `AttributeDesignator` (5.29), `AttributeValue` (5.31) | Yes, when the attribute is a static CCEK constant or an SSA operand of the gate; `MustBePresent` is checked at build time | SSA operand or constant; never a call |
+| `AttributeDesignator` (5.29), `AttributeValue` (5.31) | Yes, when the attribute is a constant of the build or a field of the submission; `MustBePresent` is checked when the image is built | A field or a constant; never a call |
 | `AttributeSelector` (5.30), XPath (`§6`) | **Refused** | — |
 | `PolicySetIdReference` (5.10), `PolicyIdReference` (5.11) | **Refused** | — |
 | `VariableDefinition` (5.23), `VariableReference` (5.24) | **Refused** (no mutable policy variables) | — |
 | `Obligations`/`Obligation` (5.32, 5.34, 5.37), `Advice` (5.33, 5.35, 5.38) | **Refused** | — |
 | `MultiRequests` (5.50) | **Refused** | — |
-| `Status`, `StatusCode`, `StatusDetail` (5.54-5.57) with `MissingAttributeDetail` (5.58) | Accepted as the decision report: a missing attribute is `Indeterminate`, which becomes `EscalateToPony` | — |
+| `Status`, `StatusCode`, `StatusDetail` (5.54-5.57) with `MissingAttributeDetail` (5.58) | **Refused**: a gate gives a number, not a report. An attribute that is no constant and no field is a diagnostic of the build | — |
 
 Closed function list (XACML 3.0 Appendix A identifiers, all with the
 `urn:oasis:names:tc:xacml:1.0:function:` prefix unless stated):
@@ -83,74 +116,60 @@ The only attribute categories read are the standard four:
 `urn:oasis:names:tc:xacml:3.0:attribute-category:environment`. Data types:
 `http://www.w3.org/2001/XMLSchema#string`, `...#integer`, `...#boolean`.
 
-## 4. Decision → outcome, and AMQP link credit
+| Decision | The gate gives |
+|---|---|
+| `Permit` | 0 |
+| `Deny`, `NotApplicable`, `Indeterminate` | -13 (`EACCES`), or the negative number the policy's build was given |
 
-The decision order is fixed by the brief's Ring 1 law and by AMQP 1.0 §2.6.7:
+Only `Permit` admits, which is XACML 3.0's deny-biased enforcement point (§7.2.2).
 
-1. `credit <= 0` → `Fail(channel_full)` and the policy is **not** read. AMQP 1.0 §2.6.7:
-   "If the link-credit is less than or equal to zero, i.e., the delivery-count is the same as or
-   greater than the delivery-limit, a sender MUST NOT send more messages."
-2. `credit > 0` and XACML decision `Permit` → `Ok(value)`.
-3. `credit > 0` and decision `Deny` or `NotApplicable` → `Fail(on_deny)` (the gate's
-   `on_deny` attribute is `drop` or `escalate_to_pony`).
-4. `credit > 0` and decision `Indeterminate` (including a missing `MustBePresent` attribute,
-   XACML 3.0 §7.19.3) → `Fail(escalate_to_pony)`.
+## 5. AMQP's link credit is the bounded channel
 
-AMQP 1.0's four flow-control variables and their harness counterpart:
+AMQP 1.0 §2.6.7: "If the link-credit is less than or equal to zero, i.e., the delivery-count is the same as or greater than the
+delivery-limit, a sender MUST NOT send more messages." In CCEK the receiver's grant is the room of a bounded channel, and the
+sender that has none waits in its send. Admission is that send (PRELOAD.md, "Lifecycle"). Credit is not an operand to be tested
+first: between the test and the act another sender can take the room.
 
-| AMQP 1.0 variable (§2.6.7) | Meaning in the spec | Harness counterpart |
-|---|---|---|
-| `delivery-count` | "not a count but a sequence number initialized at an arbitrary point by the sender"; the sender increments it whenever a message is sent; encoded as a 32-bit integer that wraps and compares by RFC 1982 | the monotonic delivery index of a bounded ring; `trikeshed.drained` (the ring's head, `TrikeShedCore.td` line 356) is the same witness in rows let go, and the gate's `credit` operand is already `limit - delivered` |
-| `link-credit` | the current maximum legal amount the delivery-count can be increased by; only the receiver chooses it; the sender MUST set `link-credit_snd := delivery-count_rcv + link-credit_rcv - delivery-count_snd`, and decreases it by one per delivery | the gate's `credit: index` operand; one admitted frame is one delivery and reduces the caller's next credit by one |
-| `available` | controlled by the sender: how much link-credit it could use; the receiver keeps a floor of zero | `trikeshed.size` of the producer's ring (rows waiting); the receiver's refill is its own turn's decision |
-| `drain` | the receiver asks the sender to consume all remaining credit at the end of available messages | the outermost subnet's flush at the end of a turn (`SYNAPSE-KERNEL.md` §4): leftover credit is not carried across the turn as a promise |
+| AMQP 1.0 variable (§2.6.7) | In the ring |
+|---|---|
+| `delivery-count` | rows ever appended: `trikeshed.drained` plus `trikeshed.size` |
+| `link-credit` | the channel's free room: its capacity, less what is admitted and not yet taken |
+| `available` | the rows waiting |
+| `drain` | the input is closed; the worker empties it and is joined |
 
-The `ChannelFull` outcome is the harness's name for `credit <= 0`: it is an ordinary SSA result
-of `deontic.gate`, not an exception, not `errno`, not a blocking `send`. The sender's frame is
-not consumed, and the ring is untouched.
+A caller that cannot wait is answered at once: `Reiser4FileServer.admit` gives -EAGAIN when its ring is full.
 
-## 5. Worked example
+## 6. Worked example
 
-### 5.1 The XACML policy (bounded subset)
+The policy permits `read` of at most 4096 bytes. It is inside the subset of §4:
 
 ```xml
-<PolicySet
-    xmlns="urn:oasis:names:tc:xacml:3.0:core:schema:wd-17"
-    PolicySetId="urn:trikeshed:policy:ring1-net"
-    Version="1.0"
+<PolicySet xmlns="urn:oasis:names:tc:xacml:3.0:core:schema:wd-17"
+    PolicySetId="urn:trikeshed:policy:ring1" Version="1.0"
     PolicyCombiningAlgId="urn:oasis:names:tc:xacml:3.0:policy-combining-algorithm:deny-overrides">
   <Target/>
-  <Policy
-      PolicyId="urn:trikeshed:policy:ring1-net:frame"
-      Version="1.0"
+  <Policy PolicyId="urn:trikeshed:policy:ring1:read" Version="1.0"
       RuleCombiningAlgId="urn:oasis:names:tc:xacml:3.0:rule-combining-algorithm:deny-overrides">
-    <Target>
-      <AnyOf><AllOf>
-        <Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
-          <AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">ring1</AttributeValue>
-          <AttributeDesignator Category="urn:oasis:names:tc:xacml:1.0:subject-category:access-subject"
-              AttributeId="urn:trikeshed:attr:subnet"
-              DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="true"/>
-        </Match>
-      </AllOf></AnyOf>
-    </Target>
-    <Rule RuleId="urn:trikeshed:rule:send" Effect="Permit">
+    <Target/>
+    <Rule RuleId="urn:trikeshed:rule:read" Effect="Permit">
       <Target>
         <AnyOf><AllOf>
           <Match MatchId="urn:oasis:names:tc:xacml:1.0:function:string-equal">
-            <AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">send</AttributeValue>
+            <AttributeValue DataType="http://www.w3.org/2001/XMLSchema#string">read</AttributeValue>
             <AttributeDesignator Category="urn:oasis:names:tc:xacml:3.0:attribute-category:action"
-                AttributeId="urn:trikeshed:attr:action-id"
+                AttributeId="urn:trikeshed:attr:op"
                 DataType="http://www.w3.org/2001/XMLSchema#string" MustBePresent="true"/>
           </Match>
         </AllOf></AnyOf>
       </Target>
       <Condition>
-        <Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:integer-greater-than-or-equal">
-          <AttributeDesignator Category="urn:oasis:names:tc:xacml:3.0:attribute-category:environment"
-              AttributeId="urn:trikeshed:attr:credit"
-              DataType="http://www.w3.org/2001/XMLSchema#integer" MustBePresent="true"/>
-          <AttributeValue DataType="http://www.w3.org/2001/XMLSchema#integer">1</AttributeValue>
+        <Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:integer-less-than-or-equal">
+          <Apply FunctionId="urn:oasis:names:tc:xacml:1.0:function:integer-one-and-only">
+            <AttributeDesignator Category="urn:oasis:names:tc:xacml:3.0:attribute-category:resource"
+                AttributeId="urn:trikeshed:attr:len"
+                DataType="http://www.w3.org/2001/XMLSchema#integer" MustBePresent="true"/>
+          </Apply>
+          <AttributeValue DataType="http://www.w3.org/2001/XMLSchema#integer">4096</AttributeValue>
         </Apply>
       </Condition>
     </Rule>
@@ -158,118 +177,15 @@ not consumed, and the ring is untouched.
 </PolicySet>
 ```
 
-The subject subnet (`ring1`), the action (`send`) and the environment credit (`>= 1`) are the
-policy's attributes. In the harness the subject subnet is a static constant (which subnet is
-asking is decided by the call graph, not by data), the action is the edge's label, and the credit
-is the gate's `credit` SSA operand.
+`op` and `len` are fields of the submission, so the function is `op == 22 and len <= 4096`, giving 0 or -13: two comparisons, an
+`and` and a `select`, in §2's shape. No tool writes it from the XML yet.
 
-### 5.2 Before lowering (the dialect-level IR)
-
-```mlir
-module {
-  deontic.policy @ring1_net
-      "<PolicySet xmlns=\"urn:oasis:names:tc:xacml:3.0:core:schema:wd-17\" ...></PolicySet>"
-
-  func.func @ring1_send(%cap: !deontic.cap<!kir.type<"borg.trikeshed.userspace.FunctionalUringFacade">>,
-                          %frame: !trikeshed.series<i8>,
-                          %credit: index)
-      -> !deontic.outcome<!trikeshed.series<i8>, !deontic.failure> {
-    %gate = deontic.gate %cap, %frame, %credit by @ring1_net else drop
-        : !deontic.cap<!kir.type<"borg.trikeshed.userspace.FunctionalUringFacade">>,
-          !trikeshed.series<i8> -> !deontic.outcome<!trikeshed.series<i8>, !deontic.failure>
-    return %gate : !deontic.outcome<!trikeshed.series<i8>, !deontic.failure>
-  }
-}
-```
-
-### 5.3 The lowering
-
-`deontic-to-trikeshed` does three things:
-
-1. **Credit first.** `credit <= 0` yields the `channel_full` failure with no policy read.
-2. **Policy as a bounded boolean DAG.** The PolicySet's target and rules become a tree of
-   comparisons and boolean ops over SSA operands. For the policy above, with the subject subnet
-   and action known at build time, the condition is
-   `credit >= 1`: `arith.cmpi sge, %credit, %one : index`. A dynamic action or subject operand
-   would appear as an SSA value and its `string-equal` as a comparison, still with no call and
-   no loop.
-3. **Outcome as multi-result SSA.** The gate yields the admitted value and the failure kind,
-   and `deontic.outcomeFold` becomes an `scf.if` chain. After lowering, the accepted frame is an
-   alias of `%frame` (the lease window slice) and the refused frame is not touched.
-
-```mlir
-func.func @ring1_send(%frame: !trikeshed.series<i8>, %credit: index)
-    -> !trikeshed.series<i8> {
-  %zero = arith.constant 0 : index
-  %one = arith.constant 1 : index
-  %empty = trikeshed.series 0 { ^bb0(%i: index): ... } : !trikeshed.series<i8>
-  %full = arith.cmpi sle, %credit, %zero : index
-  %result = scf.if %full -> (!trikeshed.series<i8>) {
-    // channel_full: the policy is not read and the frame is not consumed
-    scf.yield %empty : !trikeshed.series<i8>
-  } else {
-    // XACML condition: $credit >= 1 as the policy's credit guard
-    %credit_ok = arith.cmpi sge, %credit, %one : index
-    %admitted = scf.if %credit_ok -> (!trikeshed.series<i8>) {
-      scf.yield %frame : !trikeshed.series<i8>
-    } else {
-      scf.yield %empty : !trikeshed.series<i8>
-    }
-    scf.yield %admitted : !trikeshed.series<i8>
-  }
-  return %result : !trikeshed.series<i8>
-}
-```
-
-### 5.4 Credit accounting, turn by turn
-
-The ring starts with a link credit of 4 (the receiver's grant). The producer sends five frames in
-one turn:
-
-| Step | `credit` | Policy | Outcome | Ring holds |
-|---|---|---|---|---|
-| 1 | 4 | Permit | `Ok(frame1)` | 1 |
-| 2 | 3 | Permit | `Ok(frame2)` | 2 |
-| 3 | 2 | Permit | `Ok(frame3)` | 3 |
-| 4 | 1 | Permit | `Ok(frame4)` | 4 |
-| 5 | 0 | not read | `Fail(channel_full)` | 4 (frame5 is not consumed) |
-
-The receiver then drains two frames (the ring's head advances by 2 in O(1) through
-`uring.release`; `trikeshed.drained` is now 2) and publishes a new credit of 2 for the next
-turn. The producer's next two sends are `Ok`; the third is `channel_full` again. Nothing was
-dropped silently, nothing blocked, and no error code was invented: the failure is one of the
-three values of `deontic.failure_kind`.
-
-### 5.5 The AMQP-credit formula in this example
-
-The AMQP 1.0 §2.6.7 identity is
-`link-credit_snd := delivery-count_rcv + link-credit_rcv - delivery-count_snd`, i.e. the
-receiver publishes a delivery-limit `delivery-count_rcv + link-credit_rcv` and the sender's
-credit is that limit minus what it has already delivered (its own delivery-count). In this
-example:
-
-| Moment | `delivery-count_rcv` | `link-credit_rcv` | delivery-limit | `delivery-count_snd` | sender's credit |
-|---|---|---|---|---|---|
-| the receiver's first grant | 0 | 4 | 4 | 0 | 4 |
-| after 4 sends, receiver has received all 4 | 4 | 0 | 4 | 4 | 0 |
-| receiver drains 2 and grants 2 more | 4 | 2 | 6 | 4 | 2 |
-| after 2 more sends | 4 | 2 | 6 | 6 | 0 |
-
-The harness computes this identity in `index`/`i64` and keeps the gate's `credit` operand equal
-to the sender's credit. The 32-bit RFC 1982 wrap of `delivery-count` is not needed while the
-ring's count is a power of two and a turn's work is bounded; it is the only part of AMQP §2.6.7
-the first cut does not implement.
-
-## 6. The gap (G2) and where it lands
+## 7. The gap (G2) and where it lands
 
 | Missing piece | Exact place | What closes it |
 |---|---|---|
-| XACML 3.0 bounded reader and verifier for `deontic.policy` | `mlir-nix/lib/Dialect/DeonticDialect.cpp` (`PolicyOp::verify`) — a bounded XML reader over TrikeShed's Confix (the repo's scanner: `parse/confix/Confix.kt`, `Syntax.JSON/CBOR/YAML`, no XML syntax today) or a small hand-written reader; no external XACML library | The PolicySet XML parses into the subset of §3; every out-of-subset element is a diagnostic |
-| `deontic-to-trikeshed` lowering | `mlir-nix/lib/Dialect/DeonticDialect.cpp` (the pass), with `test/mlir/deontic.mlir` | The §5.3 lowering, plus `deontic-invalid.mlir` for each refusal |
-| FIR2 static CCEK resolution (`context(Cap<T>)`, `deontic.with_layer`) | `TrikeShed/src/kirPlugin/kotlin/borg/trikeshed/mlir/` (new `DeonticFirCheck.kt` beside `IrToKir.kt`; the plugin already runs after Fir2Ir, `IrToKirRegistrar` at line 1382) | The checker emits the `deontic` ops around the block and types the parameter `!deontic.cap<T>`; no cap is constructed at run time |
-| AMQP link-credit plumbing | `DeonticOps.td` (`deontic.gate`'s `$credit` operand), and the Ring 2 ring's `trikeshed.drained` / `trikeshed.size` | `credit` is an `index`; the `ring1` seat computes it from the receiver's grant and the sender's deliveries as §5.4-5.5 |
+| A reader of the bounded subset | mlir-nix, a tool of the image's build; no external XACML library | §6's policy is read; every element outside §4 is a diagnostic |
+| The policy as a function of a submission | the same tool, writing `func` and `arith` | §2's shape: no call and no loop; it agrees with the same function's bytecode run hosted |
+| The gate in the image | where the submission is made (G1's driver) | a refused submission is completed with the gate's number and never reaches the device |
 
-Acceptance (not yet run): `mlnix-opt test/mlir/deontic.mlir --deontic-to-trikeshed` shows the
-credit-first `scf.if`, the policy condition, and the multi-result ok/fail; a gate with
-`credit <= 0` returns `channel_full`; a gate with a policy outside the subset fails
-verification; a `deontic.with_layer` that returns its cap fails verification.
+None of it changes TrikeShed. What §1 says of its two hosted gates is for their owner to weigh.

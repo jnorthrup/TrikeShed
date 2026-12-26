@@ -1,6 +1,6 @@
 # Ring 2: actor concurrency and storage
 
-25 December 2026 · @JimN's brief
+25 December 2026 · @JimN's brief; revised 26 December 2026
 Read-only look at TrikeShed `6008d56ca9f8` and mlir-nix `f58ba1c50800`.
 Standards: *Key Management Interoperability Protocol Specification Version 2.1*, OASIS Standard,
 14 December 2020 (`[KMIP-2.1]`); *Content Management Interoperability Services (CMIS) Version
@@ -9,7 +9,7 @@ Standards: *Key Management Interoperability Protocol Specification Version 2.1*,
 ## 1. What Ring 2 is
 
 Ring 2 is the core-pinned actor layer: one outermost subnet per core, each draining bounded
-windows out of the rings (1-4 KiB of L1-sized rows), handing out immutable `val` slices with
+windows out of the rings (1-4 KiB of L1-sized rows), handing out read-only slices with
 zero copy, and persisting content by hash. `mlir-nix/docs/SYNAPSE-KERNEL.md` §9 states the
 multi-core rule: "each core runs its own outermost subnet, and a synapse between two cores is the
 only memory they share: one producer writes the count, one consumer writes the head, and no lock
@@ -45,7 +45,7 @@ harness stores objects in its existing CAS.
 
 What is **absent**: no file in either repository names Pony or a reference capability (`iso`,
 `trn`, `val`, `ref`, `box`, `tag` as a capability system), Perceus, MVS, KMIP or CMIS. The
-`mvs` and `uring` dialects are built (02-deontic-ods.md); the object profiles below are the
+`mvs` and `uring` dialects are built (02-linear-ods.md); the object profiles below are the
 specification.
 
 ## 3. The bounded windows: 1-4 KiB
@@ -66,28 +66,30 @@ specification.
   the ring's rows are one lane's and the lane's pages are contiguous runs (`CursorLowering.cpp`,
   `LaneColumn::runs`).
 
-The lease is the enforcement: `!uring.lease<ring q, T...>` (02-deontic-ods.md §5) is consumed
+The lease is the enforcement: `!uring.lease<ring q, T...>` (02-linear-ods.md §4) is consumed
 exactly once by `uring.release`, after every `uring.window` view. That is the brief's "drains
 bounded 1-4 KiB L1 windows with zero-copy slice fan-out".
 
 ## 4. Reference capabilities: the bridge between the brief's names and the IR
 
 The prior art is Pony's reference capabilities (`iso`, `trn`, `val`, `ref`, `box`, `tag`).
-The harness uses no Pony identifier in code; the table is the mapping the `mvs`/`uring` types
-implement.
+The harness uses no Pony identifier in code. The table says what already gives each guarantee: the
+`mvs`/`uring` types, CCEK, or the CAS.
 
 | Capability (prior art) | What it allows | Harness representation | First cut? |
 |---|---|---|---|
-| `iso` — unique, isolated reference that can be sent | the holder is the only one able to read or write; can be sent between actors | `!uring.lease<ring q, T...>`: the unique claim on the ring's rows; the lease is not shared and `MustConsumeOnce` forces its one release | Yes (`uring.acquire`) |
-| `trn` — unique with mutable access, may be read | unique mutable plus readable | `!mvs.borrow<T>` inside one seat; crossing a seat boundary is refused and reported as `Fail(EscalateToPony)` | Only within one seat; cross-seat is the escalation |
-| `val` — immutable, freely shared | read-only, shareable across actors | the results of `uring.window`: `!trikeshed.series<T_i>`, read-only views valid until release | Yes |
-| `ref` — mutable, aliased reference | read/write aliasing inside one actor | `!mvs.borrow<T>` with `mvs.read`/`mvs.write`; its memory effects keep the sea of nodes ordered | Yes (`mvs` dialect) |
-| `box` — read-only reference to a reference | read a mutable value without mutating it | not represented; a use needing it is refused at FIR2 and the gate yields `EscalateToPony` | No (gap) |
-| `tag` — opaque reference, no access | an identity with no dereference | `index`/`!deontic.cap<...>` tokens; the CCEK key identity | Yes, as types only |
+| `iso` — unique, isolated reference that can be sent | the holder is the only one able to read or write; can be sent between actors | Between actors: a buffer in a submission. The caller waits in the suspend call that submitted it, and is not resumed until the ring has answered, cancelled or not (`FunctionalUringFacade.kt:397-398`). That is how the ring is used, not something checked: another holder of the same buffer could still write it. Inside a seat: `!uring.lease<ring q, T...>`, the one claim on a ring's rows, which `MustConsumeOnce` makes it release once | Both built |
+| `trn` — unique with mutable access, may be read | unique mutable plus readable | `!mvs.borrow<T>` inside one seat; it does not leave its block | Yes (`mvs` dialect) |
+| `val` — immutable, freely shared | read-only, shareable across actors | a content-addressed block: its id is the hash of its bytes, so it cannot change (`job/ContentId.kt`, `cas/`) | Built |
+| `ref` — mutable, aliased reference | read/write aliasing inside one actor | an Element's own state, touched by its worker | As CCEK writes it |
+| `box` — read-only reference to a value its owner may change | read without writing | the results of `uring.window`: read-only until the release, after which the rows are overwritten | Yes (`uring.window`) |
+| `tag` — opaque reference, no access | an identity with no dereference | a Key; the id of a descriptor given to a device | Yes |
 
-Rule: a `val` window cannot be mutated, a `ref` borrow cannot escape its seat, and a use that
-would need a capability the IR does not have is an `escalate_to_pony` outcome, never a
-use-after-free or a data race.
+A leased window was first called `val` here. It is `box`: a ring's rows are overwritten once they are released. What passes
+from an actor for good, to be read by any other, is put in the CAS and becomes `val` there.
+
+Rule: a window is not written through and not read after its release, and a borrow does not leave its block. The verifier refuses
+both before anything runs (02-linear-ods.md §4.2).
 
 ## 5. Storage: KMIP and CMIS over the CAS
 
@@ -146,12 +148,11 @@ is in either repository.
 
 | Missing piece | Exact place | What closes it |
 |---|---|---|
-| FIR2 check for borrows/leases | `TrikeShed/src/kirPlugin/kotlin/borg/trikeshed/mlir/` (new `DeonticFirCheck.kt`, invoked after Fir2Ir by `IrToKirRegistrar`, line 1382) | G2, 02-deontic-ods.md §6 |
 | KMIP object profile | this document §5.1; if it becomes code, a property record and a lifecycle transition over `cas/VolumeCasStore.kt` and `cas/CasManifest.kt` | No code today; no OASIS wire protocol is required |
 | CMIS object profile | this document §5.2; properties as a `Cursor` row over the existing `cas` package | No code today |
 | Perceus reuse / no-heap steady state | existing `RingSeries` / `trikeshed.lane` ring (append overwrites the oldest, count/head mask), `SYNAPSE-KERNEL.md` §5; no new code specified | No gap: the ring's append/evict is the reuse mechanism already |
 
-Acceptance for the dialect part is in 02-deontic-ods.md §7. For the storage profile: an object's
+Acceptance for the dialect part is in 02-linear-ods.md §5. For the storage profile: an object's
 `ContentId` equals `ContentId.of(leafBytes)` and is the same id after a round trip through
 `cas/TreeCas.rootOf`; a KMIP `Destroy` leaves a tombstone and no leaf; a CMIS object's version
 series is the `TreeCas`/`LineCas` spine.
