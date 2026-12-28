@@ -897,6 +897,7 @@ class IrToKir {
         for (s in statements) when (s) {
             is IrVariable -> declare(s, out, ind)
             is IrBlock -> if (block(s.statements, out, ind)) return true
+            is IrComposite -> if (block(s.statements, out, ind)) return true
             is IrClass -> localClass(s)
             is IrSimpleFunction -> localFun(s)
             is IrSetValue -> setValue(s, out, ind)
@@ -1020,10 +1021,12 @@ class IrToKir {
         is IrTypeOperatorCall -> typeOp(e, out, ind)
         is IrWhen -> whenOf(e, out, ind)
         is IrWhileLoop -> whileLoop(e, out, ind)
+        is IrDoWhileLoop -> doWhileLoop(e, out, ind)
         is IrTry -> tryOf(e, out, ind)
         is IrVararg -> vararg(e, out, ind)
         is IrInstanceInitializerCall -> instanceInit(e, out, ind)
         is IrBlock -> blockValue(e, out, ind)
+        is IrComposite -> statementsValue(e.statements, out, ind)
         is IrSetValue -> setValue(e, out, ind, used = true)
         is IrGetField -> getField(e, out, ind)
         is IrSetField -> setField(e, out, ind, used = true)
@@ -1045,8 +1048,9 @@ class IrToKir {
 
     /** A block in a value position: its statements run for effect, its last expression is the value.  A block whose
      *  statements end in a jump (return, throw, continue) has no value: the jump is emitted, and null says so. */
-    fun blockValue(e: IrBlock, out: StringBuilder, ind: String): String? {
-        val stmts = e.statements
+    fun blockValue(e: IrBlock, out: StringBuilder, ind: String): String? = statementsValue(e.statements, out, ind)
+    /** An IrComposite's statements in a value position, as a block's: the front end groups with it an if or a when. */
+    fun statementsValue(stmts: List<IrStatement>, out: StringBuilder, ind: String): String? {
         if (stmts.isEmpty()) { // an empty branch of a when or an if is the unit
             val u = fresh("!kir.type<\"kotlin.Unit\">")
             out.append(ind).append(u).append(" = kir.const unit -> ").append(typeOf[u]).append('\n')
@@ -1200,6 +1204,39 @@ class IrToKir {
         return r
     }
 
+    /** An IrDoWhileLoop: kir.while (true) { body; when (condition) { false -> break } } (a continue that targets it
+     *  re-tests the condition, as the JVM does). */
+    fun doWhileLoop(e: IrDoWhileLoop, out: StringBuilder, ind: String): String? {
+        val r = fresh(type(e.type))
+        val in1 = "$ind  "
+        out.append(ind).append(r).append(" = kir.while : ").append(typeOf[r]).append(" cond {\n")
+        val t = fresh("!kir.type<\"kotlin.Boolean\">")
+        out.append(in1).append(t).append(" = kir.const true -> ").append(typeOf[t]).append('\n')
+        out.append(in1).append("kir.yield ").append(t).append(" : ").append(typeOf[t]).append('\n')
+        out.append(ind).append("} body {\n")
+        val body = e.body ?: throw Unimported("IrDoWhileLoop without a body")
+        loops.add(e)
+        val ended = try { if (body is IrBlock) block(body.statements, out, in1) else value(body, out, in1) != null } finally { loops.removeAt(loops.lastIndex) }
+        if (!ended) {
+            val c = operand(e.condition!!, out, in1)
+            val n = fresh("!kir.type<\"kotlin.Boolean\">")
+            out.append(in1).append(n).append(" = kir.call \"kotlin.Boolean.not()\"(").append(c).append(") : (")
+                .append(typeOf[c]).append(") -> ").append(typeOf[n]).append('\n')
+            val w = fresh("!kir.type<\"kotlin.Unit\">")
+            out.append(in1).append(w).append(" = kir.when : ").append(typeOf[w]).append(" {\n")
+            out.append(in1).append("  kir.branch cond {\n")
+            out.append(in1).append("    kir.yield ").append(n).append(" : ").append(typeOf[n]).append('\n')
+            out.append(in1).append("  } then {\n")
+            out.append(in1).append("    kir.break 0\n")
+            out.append(in1).append("    kir.unreachable\n")
+            out.append(in1).append("  }\n")
+            out.append(in1).append("}\n")
+            out.append(in1).append("kir.yield ").append(w).append(" : ").append(typeOf[w]).append('\n')
+        }
+        out.append(ind).append("}\n")
+        return r
+    }
+
     /** Whether a break leaves this loop (a nested loop's breaks leave that one). */
     fun breaks(loop: IrWhileLoop): Boolean { var found = false
         loop.body?.acceptChildrenVoid(object : org.jetbrains.kotlin.ir.visitors.IrVisitorVoid() {
@@ -1235,6 +1272,7 @@ class IrToKir {
             when (it) {
                 is IrSpreadElement -> spread(it, out, ind)
                 is IrExpression -> operand(it, out, ind)
+                is IrComposite -> statementsValue(it.statements, out, ind) ?: throw Unimported("a jump in a vararg")
                 else -> throw Unimported(kind(it))
             }
         }

@@ -112,8 +112,8 @@ fun String.removePrefix(prefix: CharSequence): String = if (matchesAt(this, pref
 fun String.removeSuffix(suffix: CharSequence): String = if (endsWith(suffix.toString(), false)) substring(0, length - suffix.length) else this
 fun String.ifEmpty(defaultValue: () -> String): String = if (length == 0) defaultValue() else this
 
-fun String.padStart(length: Int, padChar: Char): String { if (this.length >= length) return this; val b = StringBuilder(); var i = this.length; while (i < length) { b.append(padChar); i = i + 1 }; b.append(this); return b.toString() }
-fun String.padEnd(length: Int, padChar: Char): String { if (this.length >= length) return this; val b = StringBuilder(); b.append(this); var i = this.length; while (i < length) { b.append(padChar); i = i + 1 }; return b.toString() }
+fun String.padStart(length: Int, padChar: Char = ' '): String { if (this.length >= length) return this; val b = StringBuilder(); var i = this.length; while (i < length) { b.append(padChar); i = i + 1 }; b.append(this); return b.toString() }
+fun String.padEnd(length: Int, padChar: Char = ' '): String { if (this.length >= length) return this; val b = StringBuilder(); b.append(this); var i = this.length; while (i < length) { b.append(padChar); i = i + 1 }; return b.toString() }
 fun CharSequence.repeat(n: Int): String { if (n < 0) throw IllegalArgumentException("n $n"); val b = StringBuilder(); var i = 0; while (i < n) { b.append(this); i = i + 1 }; return b.toString() }
 fun Char.repeat(n: Int): String { val b = StringBuilder(); var i = 0; while (i < n) { b.append(this); i = i + 1 }; return b.toString() }
 
