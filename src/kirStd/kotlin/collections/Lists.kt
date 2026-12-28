@@ -184,8 +184,9 @@ fun <T> Collection<T>.containsAll(elements: Collection<T>): Boolean {
     for (e in elements) if (!contains(e)) return false
     return true
 }
+val <T> List<T>.lastIndex: Int get() = size - 1
 fun <T> List<T>.getOrNull(index: Int): T? = if (index >= 0 && index < size) this[index] else null
-fun <T> List<T>.lastIndex(): Int = size - 1
+
 fun <T> List<T>.last(): T = if (size == 0) throw IllegalStateException("empty list") else this[size - 1]
 fun <T> List<T>.first(): T = if (size == 0) throw IllegalStateException("empty list") else this[0]
 fun <T> List<T>.firstOrNull(): T? = if (size == 0) null else this[0]
@@ -215,8 +216,8 @@ fun <T, R> Array<out T>.map(transform: (T) -> R): List<R> { val l = KList<R>(); 
 fun <T, R> Iterable<T>.mapIndexed(transform: (Int, T) -> R): List<R> { val l = KList<R>(); var i = 0; for (x in this) { l.add(transform(i, x)); i = i + 1 }; return l }
 fun <T, R : Any> Iterable<T>.mapNotNull(transform: (T) -> R?): List<R> { val l = KList<R>(); for (x in this) { val r = transform(x); if (r != null) l.add(r) }; return l }
 fun <T, R> Iterable<T>.flatMap(transform: (T) -> Iterable<R>): List<R> { val l = KList<R>(); for (x in this) for (r in transform(x)) l.add(r); return l }
-fun <T> Iterable<T>.sortedBy(selector: (T) -> Any?): List<T> { val l = toMutableList(); l.sortBy(selector); return l }
-fun <T> MutableList<T>.sortBy(selector: (T) -> Any?): Unit { sortWith(BySelector(selector)) }
+fun <T, R : Comparable<R>> Iterable<T>.sortedBy(selector: (T) -> R?): List<T> { val l = toMutableList(); l.sortWith(BySelector<T>(selector)); return l }
+fun <T, R : Comparable<R>> MutableList<T>.sortBy(selector: (T) -> R?): Unit { sortWith(BySelector<T>(selector)) }
 fun <T> MutableList<T>.sortWith(comparator: Comparator<T>): Unit {
     val a = this
     var i = 1
@@ -329,3 +330,6 @@ fun <T> MutableCollection<in T>.addAll(elements: Iterable<T>): Boolean {
     for (ele in pending) if (add(ele)) changed = true
     return changed
 }
+
+fun <T> Collection<T>.plus(elements: Iterable<T>): List<T> { val l = toMutableList(); for (x in elements) l.add(x); return l }
+fun <T> Collection<T>.plus(element: T): List<T> { val l = toMutableList(); l.add(element); return l }
