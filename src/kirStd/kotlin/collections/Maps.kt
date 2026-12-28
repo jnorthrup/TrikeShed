@@ -106,3 +106,5 @@ operator fun <K, V> Map.Entry<K, V>.component2(): V = value
 fun <K> Map<out K, *>.containsKey(key: K): Boolean { for ((k, _) in entries) if (k == key) return true; return false }
 
 operator fun <K, V> Map<out K, V>.get(key: K): V? { for ((k, v) in entries) if (k == key) return v; return null }
+
+operator fun <K, V> Map<out K, V>.contains(key: K): Boolean { for ((k, _) in entries) if (k == key) return true; return false }
