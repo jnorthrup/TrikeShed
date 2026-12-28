@@ -85,6 +85,8 @@ val RET = Regex("""^\s*kir\.return %(\S+) :""")
 val ENTRY = Regex("""^\s*\^bb0\((.*)\):""")
 val YIELD = Regex("""^\s*kir\.yield %(\S+) :""")
 val WHEN = Regex("""^\s*%(\S+) = kir\.when.*: (!kir\.type<.*>) \{""")
+/** a break or a continue, and how many loops are inside the one it is of (none said: the nearest) */
+val JUMP = Regex("""kir\.(break|continue)(?: \{depth = (\d+) : i32\})?""")
 val WHILE = Regex("""^\s*%(\S+) = kir\.while.*: (!kir\.type<.*>) cond \{""")
 val LAMBDA = Regex("""^\s*%(\S+) = kir\.lambda \((.*)\) -> (.*?) as (!kir\.type<.*>) \{""")
 val CELL = Regex("""^\s*%(\S+) = kir\.cell %(\S+) :""")

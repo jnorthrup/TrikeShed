@@ -939,7 +939,7 @@ fun memberProblem(k: KClass, callee: String, fl: List<String>, known: Map<String
         var d = 0; var j = i
         do { d += fl[j].count { it == '{' } - fl[j].count { it == '}' }; j++ } while (d > 0 && j < fl.size)
         if (j < fl.size && fl[j].trim() == "{") { do { d += fl[j].count { it == '{' } - fl[j].count { it == '}' }; j++ } while (d > 0 && j < fl.size) }
-        if (fl.subList(i, j).any { it.trim() == "kir.break" || it.trim() == "kir.continue" }) return "a break or continue inside a try"
+        if (fl.subList(i, j).any { JUMP.matches(it.trim()) }) return "a break or continue inside a try"
     }
     // a return out of a lambda to the function around it (K2 inlines let/run/forEach, so that return leaves the function):
     // a lambda kept as an object cannot leave its caller
@@ -962,7 +962,7 @@ fun memberProblem(k: KClass, callee: String, fl: List<String>, known: Map<String
         val t = l.trim()
         if (t == "}" || t.startsWith("^bb0")) continue
         if (CELL.find(l) != null || CELLGET.find(l) != null || CELLSET.find(l) != null || WHILE.find(l) != null) continue
-        if (t == "} body {" || t == "kir.break" || t == "kir.continue") continue
+        if (t == "} body {" || JUMP.matches(t)) continue
         if (TRY.find(l) != null || t == "} {" || t == "{" || t == "kir.unreachable" || CATCH.find(l) != null || CATCHP.find(l) != null || THROW.find(l) != null) continue
         if (KONST.find(l) != null || UNITK.find(l) != null || RET.find(l) != null || YIELD.find(l) != null || LIVE.find(l) != null) continue
         GETS.find(l)?.let { m -> if (staticAt(m.groupValues[2], known) == null) return "a static outside: " + m.groupValues[2]
@@ -1785,8 +1785,8 @@ class MemberEmitter(val c: java.lang.classfile.CodeBuilder, val k: KClass, val f
                 c.putstatic(ClassDesc.ofInternalName(o), f, ClassDesc.ofDescriptor(fd)); return null }
             THROW.find(l)?.let { mm -> load(mm.groupValues[1]); c.athrow(); jumped = true; return null }
             if (t0 == "kir.unreachable") { if (!jumped) { c.aconst_null(); c.athrow() }; jumped = true; return null }
-            if (t0 == "kir.break") { c.goto_(loops.last().second); jumped = true; return null }
-            if (t0 == "kir.continue") { c.goto_(loops.last().first); jumped = true; return null }
+            JUMP.matchEntire(t0)?.let { m -> val of = loops[loops.lastIndex - (m.groupValues[2].toIntOrNull() ?: 0)]
+                c.goto_(if (m.groupValues[1] == "break") of.second else of.first); jumped = true; return null }
             STRK.find(l)?.let { mm -> c.ldc(c.constantPool().stringEntry(unquote(mm.groupValues[2]))); store(mm.groupValues[1], 'L'); return null }
             FLTD.find(l)?.let { mm -> if (mm.groupValues[3] == "32") { c.loadConstant(mm.groupValues[2].toFloat()); store(mm.groupValues[1], 'F') }
                 else { c.loadConstant(mm.groupValues[2].toDouble()); store(mm.groupValues[1], 'D') }; return null }

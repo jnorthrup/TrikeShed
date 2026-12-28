@@ -46,6 +46,7 @@ class IrToKir {
     val cellCaps = HashSet<IrVariable>()
     val typeOf = HashMap<String, String>()
     val targets = ArrayList<IrFunction>()
+    val lambdas = HashSet<IrFunction>(); val labels = HashMap<IrFunction, String>() // of those, the lambdas, and the labels of the ones returned out of
     /** The enclosing `this` of each function being imported, innermost last; a lambda inherits its parent's. */
     val thisOf = ArrayList<String?>()
     /** The JVM name prefix of each enclosing function or lambda, innermost last: a local class is named under it. */
@@ -74,6 +75,12 @@ class IrToKir {
 
     fun module(m: IrModuleFragment): String {
         moduleFiles.addAll(m.files)
+        val once = HashSet<String>()
+        for (file in m.files) for (d in file.declarations) for (name in when (d) {
+            is IrSimpleFunction -> if (d.isExpect) emptyList() else listOf(signed(d))
+            is IrProperty -> if (d.isExpect) emptyList() else listOfNotNull(d.getter?.let(::signed), d.setter?.let(::signed), d.backingField?.fqNameWhenAvailable?.asString())
+            else -> emptyList()
+        }) if (!once.add(name)) twice.add(name)
         for (file in m.files) {
             for (d in file.declarations) declaration(d)
             statics(file)
@@ -934,7 +941,7 @@ class IrToKir {
     }
 
     /** A field's owner and name: what a get or set names, and what a callee outside the module is told apart by. */
-    fun fieldRef(f: IrField): String = f.fqNameWhenAvailable?.asString() ?: f.name.asString()
+    fun fieldRef(f: IrField): String = ofFile(f.fqNameWhenAvailable?.asString() ?: f.name.asString(), f, f.correspondingPropertySymbol?.owner?.visibility)
 
     /** The SSA name of a function's `this`, when it has one: its dispatch receiver. */
     fun receiverOf(f: IrFunction): String? =
@@ -1028,8 +1035,8 @@ class IrToKir {
         is IrFunctionExpression -> lambda(e, out, ind)
         is IrReturn -> { jump(e, out, ind); null }
         is IrThrow -> { throwOf(e, out, ind); null }
-        is IrContinue -> { out.append(ind).append("kir.continue\n"); null }
-        is IrBreak -> { out.append(ind).append("kir.break\n"); null }
+        is IrContinue -> { out.append(ind).append("kir.continue").append(depth(e.loop)).append('\n'); null }
+        is IrBreak -> { out.append(ind).append("kir.break").append(depth(e.loop)).append('\n'); null }
         is IrStringConcatenation -> stringConcat(e, out, ind)
         is IrRichFunctionReference -> funcRef(e, out, ind)
         is IrRichPropertyReference -> propRef(e, out, ind)
@@ -1053,7 +1060,18 @@ class IrToKir {
 
     /** A function's name and the parameter types it is told apart by: `t.f(kotlin.Int)`. */
     fun callee(f: IrFunction): String = lifted[f]?.let { (n, caps) -> n + (caps.map { it.first.type.render() } + f.parameters.map { it.type.render() }).joinToString(",", "(", ")") } ?:
+        ofFile(signed(f), f, (f as? IrSimpleFunction)?.visibility)
+    fun signed(f: IrFunction): String =
         (f.fqNameWhenAvailable?.asString() ?: f.name.asString()) + f.parameters.filter { it.kind != IrParameterKind.DispatchReceiver }.joinToString(",", "(", ")") { it.type.render() }
+
+    /** The names that top-level declarations of two files both have. Kotlin tells the private ones apart by their file, so each of
+     *  those is named under its file's facade, where the JVM has it. */
+    val twice = HashSet<String>()
+    fun ofFile(name: String, d: org.jetbrains.kotlin.ir.declarations.IrDeclaration, v: org.jetbrains.kotlin.descriptors.DescriptorVisibility?): String {
+        val file = d.parent as? org.jetbrains.kotlin.ir.declarations.IrFile ?: return name
+        if (name !in twice || v != org.jetbrains.kotlin.descriptors.DescriptorVisibilities.PRIVATE) return name
+        return facadeOf(file).replace('/', '.') + "." + name.removePrefix(file.packageFqName.asString()).removePrefix(".")
+    }
 
     fun const(e: IrConst, out: StringBuilder, ind: String): String {
         val payload = when (val v = e.value) {
@@ -1151,6 +1169,15 @@ class IrToKir {
         return r
     }
 
+    /** The loops around what is being imported, the innermost last. */
+    val loops = ArrayList<org.jetbrains.kotlin.ir.expressions.IrLoop>()
+    /** Which of them a break or a continue is of: how many are inside it, said when it is not the nearest. */
+    fun depth(loop: org.jetbrains.kotlin.ir.expressions.IrLoop): String {
+        val at = loops.lastIndexOf(loop)
+        if (at < 0) throw Unimported("a jump of a loop that is not around it")
+        return if (at == loops.lastIndex) "" else " {depth = ${loops.lastIndex - at} : i32}"
+    }
+
     /** An IrWhileLoop: the condition region yields its Boolean, then the body's statements run; the loop's value is Unit. */
     fun whileLoop(e: IrWhileLoop, out: StringBuilder, ind: String): String? {
         val r = fresh(type(e.type))
@@ -1160,7 +1187,8 @@ class IrToKir {
         out.append(in1).append("kir.yield ").append(c).append(" : ").append(typeOf[c]).append('\n')
         out.append(ind).append("} body {\n")
         val body = e.body ?: throw Unimported("IrWhileLoop without a body")
-        if (body is IrBlock) block(body.statements, out, in1) else value(body, out, in1)
+        loops.add(e)
+        try { if (body is IrBlock) block(body.statements, out, in1) else value(body, out, in1) } finally { loops.removeAt(loops.lastIndex) }
         out.append(ind).append("}\n")
         // `while (true)` with no break of its own: it leaves only by a return or a throw, so nothing follows it
         val forever = (e.condition as? org.jetbrains.kotlin.ir.expressions.IrConst)?.value == true && !breaks(e)
@@ -1284,14 +1312,18 @@ class IrToKir {
     fun lambda0(e: IrFunctionExpression, out: StringBuilder, ind: String): String {
         val f = e.function
         val r = fresh(type(e.type))
-        out.append(ind).append(r).append(" = kir.lambda ").append(signature(f)).append(" as ").append(typeOf[r]).append(" {\n")
+        out.append(ind).append(r).append(" = kir.lambda ").append(signature(f)).append(" as ").append(typeOf[r])
+        val head = out.length
+        out.append(" {\n")
         entry(f, out, ind)
         targets.add(f)
+        lambdas.add(f)
         thisOf.add(thisOf.lastOrNull())
         if (!block((f.body as? IrBlockBody ?: throw Unimported("IrFunctionExpression without a block body")).statements, out, "$ind  ")) unitReturn(f, out)
         thisOf.removeAt(thisOf.lastIndex)
         targets.removeAt(targets.lastIndex)
         out.append(ind).append("}\n")
+        labels[f]?.let { out.insert(head, " attributes {label = " + quote(it) + "}") }
         return r
     }
 
@@ -1301,7 +1333,9 @@ class IrToKir {
         // A non-local return leaves an outer function: it must be one this import is already inside, and it is named.
         if (target !== targets.lastOrNull()) {
             if (target !in targets) throw Unimported("IrReturn to a function outside the module")
-            out.append(ind).append("kir.return ").append(v).append(" : ").append(typeOf[v]).append(" {target = ").append(quote(callee(target))).append("}\n")
+            // a lambda has no name but that of the function around it: the label it is given then tells it from the others there
+            val name = if (target in lambdas) labels.getOrPut(target) { callee(target) + "#" + targets.indexOf(target) } else callee(target)
+            out.append(ind).append("kir.return ").append(v).append(" : ").append(typeOf[v]).append(" {target = ").append(quote(name)).append("}\n")
             return
         }
         out.append(ind).append("kir.return ").append(v).append(" : ").append(typeOf[v]).append('\n')

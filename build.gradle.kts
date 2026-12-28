@@ -1081,15 +1081,16 @@ mlnixFrontEnd?.let { pkg ->
         doFirst { out.get().asFile.deleteRecursively() }
     }
     pass(1); val kirJvm = pass(2); val pass3 = pass(3)
-    // the LLVM edge of the Kotlin module, opt in (-PmlnixFrontEnd.clang=<clang>): the functions kir-to-std writes in func, cf,
-    // arith and memref (the numeric core; the rest stays kir and is dropped here), lowered by the mlir-opt beside clang, built
-    // as a shared library, and called through the JVM's FFM against K2's methods of the same names (src/mlnixStdTest)
+    // the LLVM edge of the Kotlin module, opt in (-PmlnixFrontEnd.clang=<clang>): the functions kir-to-std writes in the shared
+    // dialects (the rest stays kir and is dropped here), lowered by the mlir-opt beside clang, built as a shared library, and
+    // the top-level ones called through the JVM's FFM against K2's methods of the same names (src/mlnixStdTest)
     providers.gradleProperty("mlnixFrontEnd.clang").orNull?.let { clang ->
         val stdDir = mlnixDir.map { it.dir("std") }
         val kirStd = tasks.register<Exec>("kirStd") {
-            group = "mlnix"; description = "$pkg's numeric core in func, cf, arith and memref (kir-to-std)."
-            dependsOn(kirSon)
-            val inp = mlnixDir.map { it.file("son.mlir") }; val out = stdDir.map { it.file("std.mlir") }
+            group = "mlnix"; description = "$pkg's functions in the shared dialects (kir-to-std)."
+            // the import itself: Son's schedule takes the lambdas out of the functions, as the JVM's classes want them
+            dependsOn(kirImport)
+            val inp = mlnixDir.map { it.file("kir.mlir") }; val out = stdDir.map { it.file("std.mlir") }
             inputs.file(inp); outputs.file(out)
             inputs.file("$mlirNixDir/build/bin/mlnix-opt") // the pass itself
             executable("$mlirNixDir/build/bin/mlnix-opt")
@@ -1098,18 +1099,19 @@ mlnixFrontEnd?.let { pkg ->
         }
         val mlirBin = File(clang).parentFile
         val kirStdLib = tasks.register<Exec>("kirStdLib") {
-            group = "mlnix"; description = "mlir-opt, mlir-translate and clang: $pkg's numeric core as a shared library."
+            group = "mlnix"; description = "mlir-opt, mlir-translate and clang: what kir-to-std writes of $pkg as a shared library."
             dependsOn(kirStd)
             val inp = stdDir.map { it.file("std.mlir") }; val out = stdDir.map { it.file("libkirstd.dylib") }
-            inputs.file(inp); outputs.file(out)
+            val thrown = file("src/mlnixStdTest/thrown.mlir") // what the harness asks of the exceptions, in the module's last place
+            inputs.file(inp); inputs.file(thrown); outputs.file(out)
             executable("sh")
-            argumentProviders.add(CommandLineArgumentProvider { listOf("-c", "\"$1/mlir-opt\" \"$2\" --finalize-memref-to-llvm --convert-arith-to-llvm " +
-                "--convert-cf-to-llvm --convert-func-to-llvm --reconcile-unrealized-casts | \"$1/mlir-translate\" --mlir-to-llvmir -o \"$3.ll\" && " +
-                "\"$4\" -O2 -shared -Wno-override-module \"$3.ll\" -o \"$3\"", "lib", mlirBin.path, inp.get().asFile.path, out.get().asFile.path, clang) })
+            argumentProviders.add(CommandLineArgumentProvider { listOf("-c", "{ sed '/^}$/,\$d' \"$2\"; cat \"$5\"; echo '}'; } | " +
+                "\"$1/mlir-opt\" --convert-scf-to-cf --convert-to-llvm --reconcile-unrealized-casts | \"$1/mlir-translate\" --mlir-to-llvmir -o \"$3.ll\" && " +
+                "\"$4\" -O2 -shared -Wno-override-module \"$3.ll\" -o \"$3\"", "lib", mlirBin.path, inp.get().asFile.path, out.get().asFile.path, clang, thrown.path) })
         }
         val stdDiffCp = files(jvmMainClasses) + jvmCompileClasspath
         tasks.register<Exec>("kirStdDiff") {
-            group = "mlnix"; description = "$pkg's native numeric core against K2's methods, call for call."
+            group = "mlnix"; description = "$pkg's native functions against K2's methods, call for call."
             dependsOn(kirStdLib, "jvmMainClasses")
             val src = file("src/mlnixStdTest/StdDiff.java"); val std = stdDir.map { it.file("std.mlir") }; val lib = stdDir.map { it.file("libkirstd.dylib") }
             inputs.file(src); inputs.file(std); inputs.file(lib)
@@ -1273,8 +1275,8 @@ if (mlnixTs) {
             val inp = llDir.map { it.file("kernels.mlir") }; val out = llDir.map { it.file("kernels.ll") }
             inputs.file(inp); outputs.file(out)
             executable("sh")
-            argumentProviders.add(CommandLineArgumentProvider { listOf("-c", "\"$1/mlir-opt\" \"$2\" --finalize-memref-to-llvm --convert-arith-to-llvm " +
-                "--convert-cf-to-llvm --convert-func-to-llvm --reconcile-unrealized-casts | \"$1/mlir-translate\" --mlir-to-llvmir -o \"$3\"",
+            argumentProviders.add(CommandLineArgumentProvider { listOf("-c", "\"$1/mlir-opt\" \"$2\" --convert-scf-to-cf --convert-to-llvm " +
+                "--reconcile-unrealized-casts | \"$1/mlir-translate\" --mlir-to-llvmir -o \"$3\"",
                 "lower", mlirBin.path, inp.get().asFile.path, out.get().asFile.path) })
         }
         val tsLlvmRun = tasks.register<Exec>("tsLlvmRun") {
