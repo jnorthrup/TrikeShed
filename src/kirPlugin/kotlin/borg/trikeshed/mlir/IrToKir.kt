@@ -1047,7 +1047,11 @@ class IrToKir {
      *  statements end in a jump (return, throw, continue) has no value: the jump is emitted, and null says so. */
     fun blockValue(e: IrBlock, out: StringBuilder, ind: String): String? {
         val stmts = e.statements
-        if (stmts.isEmpty()) throw Unimported("empty IrBlock")
+        if (stmts.isEmpty()) { // an empty branch of a when or an if is the unit
+            val u = fresh("!kir.type<\"kotlin.Unit\">")
+            out.append(ind).append(u).append(" = kir.const unit -> ").append(typeOf[u]).append('\n')
+            return u
+        }
         if (block(stmts.subList(0, stmts.size - 1), out, ind)) return null
         return value(stmts.last() as? IrExpression ?: throw Unimported("IrBlock ending in ${kind(stmts.last())}"), out, ind)
     }

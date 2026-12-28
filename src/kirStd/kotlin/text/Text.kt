@@ -74,9 +74,8 @@ fun matchesAt(s: CharSequence, part: String, at: Int, ignoreCase: Boolean): Bool
 }
 fun CharSequence.contains(other: CharSequence, ignoreCase: Boolean): Boolean = indexOf(other.toString(), 0, ignoreCase) >= 0
 fun CharSequence.contains(char: Char, ignoreCase: Boolean): Boolean = indexOf(char, 0, ignoreCase) >= 0
-fun CharSequence.startsWith(prefix: CharSequence, ignoreCase: Boolean): Boolean = matchesAt(this, prefix.toString(), 0, ignoreCase)
-fun CharSequence.startsWith(prefix: CharSequence, startIndex: Int, ignoreCase: Boolean): Boolean = matchesAt(this, prefix.toString(), startIndex, ignoreCase)
-fun String.startsWith(prefix: String, startIndex: Int): Boolean = matchesAt(this, prefix, startIndex, false)
+fun CharSequence.startsWith(prefix: CharSequence, ignoreCase: Boolean = false, startIndex: Int = 0): Boolean = matchesAt(this, prefix.toString(), startIndex, ignoreCase)
+fun String.startsWith(prefix: String, ignoreCase: Boolean = false, startIndex: Int = 0): Boolean = matchesAt(this, prefix, startIndex, ignoreCase)
 fun String.endsWith(suffix: String, ignoreCase: Boolean): Boolean { val at = length - suffix.length; if (at < 0) return false; return matchesAt(this, suffix, at, ignoreCase) }
 fun String.contains(other: String, ignoreCase: Boolean): Boolean = indexOf(other, 0, ignoreCase) >= 0
 
@@ -103,10 +102,13 @@ fun CharSequence.trimStart(): String { var s = 0; while (s < length && this[s].i
 fun CharSequence.trimEnd(): String { var e = length; while (e > 0 && this[e - 1].isWhitespace()) e = e - 1; return sliceOf(this, 0, e) }
 fun String.trimStart(): String { var s = 0; while (s < length && this[s].isWhitespace()) s = s + 1; return sliceOf(this, s, length) }
 fun String.trimEnd(): String { var e = length; while (e > 0 && this[e - 1].isWhitespace()) e = e - 1; return sliceOf(this, 0, e) }
+fun String.trim(vararg chars: Char): String = trim { c -> for (x in chars) if (x == c) return@trim true; false }
+fun String.trimStart(vararg chars: Char): String = trimStart { c -> for (x in chars) if (x == c) return@trimStart true; false }
+fun String.trimEnd(vararg chars: Char): String = trimEnd { c -> for (x in chars) if (x == c) return@trimEnd true; false }
 fun String.trim(predicate: (Char) -> Boolean): String { var s = 0; var e = length; while (s < e && predicate(this[s])) s = s + 1; while (e > s && predicate(this[e - 1])) e = e - 1; return substring(s, e) }
 fun String.trimStart(predicate: (Char) -> Boolean): String { var s = 0; while (s < length && predicate(this[s])) s = s + 1; return substring(s) }
 fun String.trimEnd(predicate: (Char) -> Boolean): String { var e = length; while (e > 0 && predicate(this[e - 1])) e = e - 1; return substring(0, e) }
-fun String.removePrefix(prefix: CharSequence): String = if (startsWith(prefix, false)) substring(prefix.length) else this
+fun String.removePrefix(prefix: CharSequence): String = if (matchesAt(this, prefix.toString(), 0, false)) substring(prefix.length) else this
 fun String.removeSuffix(suffix: CharSequence): String = if (endsWith(suffix.toString(), false)) substring(0, length - suffix.length) else this
 fun String.ifEmpty(defaultValue: () -> String): String = if (length == 0) defaultValue() else this
 
