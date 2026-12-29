@@ -291,12 +291,15 @@ fun compareAny(a: Any?, b: Any?): Int {
     if (a is Short) return if (b is Short) cmpInt(a.toInt(), b.toInt()) else 1
     if (a is Byte) return if (b is Byte) cmpInt(a.toInt(), b.toInt()) else 1
     if (a is Double) return if (b is Double) cmpDouble(a, b) else 1
-    if (a is Float) return if (b is Float) cmpDouble(a.toDouble(), b.toDouble()) else 1
+    if (a is Float) return if (b is Float) cmpFloat(a, b) else 1
     return 0
 }
 fun cmpInt(a: Int, b: Int): Int = if (a < b) -1 else if (a > b) 1 else 0
 fun cmpLong(a: Long, b: Long): Int = if (a < b) -1 else if (a > b) 1 else 0
-fun cmpDouble(a: Double, b: Double): Int = if (a < b) -1 else if (a > b) 1 else 0
+// Kotlin's order of a Double and a Float is total, -0.0 below 0.0 and NaN above all: the order of their bits, a negative
+// one's turned over
+fun cmpDouble(a: Double, b: Double): Int { val x = a.toRawBits(); val y = b.toRawBits(); return cmpLong(x xor ((x shr 63) ushr 1), y xor ((y shr 63) ushr 1)) }
+fun cmpFloat(a: Float, b: Float): Int { val x = a.toRawBits(); val y = b.toRawBits(); return cmpInt(x xor ((x shr 31) ushr 1), y xor ((y shr 31) ushr 1)) }
 fun compareStrings(a: String, b: String): Int {
     val n = if (a.length < b.length) a.length else b.length
     for (i in 0 until n) { if (a[i] < b[i]) return -1; if (a[i] > b[i]) return 1 }
@@ -333,3 +336,10 @@ fun <T> MutableCollection<in T>.addAll(elements: Iterable<T>): Boolean {
 
 fun <T> Collection<T>.plus(elements: Iterable<T>): List<T> { val l = toMutableList(); for (x in elements) l.add(x); return l }
 fun <T> Collection<T>.plus(element: T): List<T> { val l = toMutableList(); l.add(element); return l }
+
+/** The characters of a text, one after the other: what a `for` over it asks. */
+class CharIterator(val text: CharSequence) : Iterator<Char> {
+    var at: Int = 0
+    override operator fun hasNext(): Boolean = at < text.length
+    override operator fun next(): Char { if (at >= text.length) throw NoSuchElementException("no next"); val c = text[at]; at = at + 1; return c }
+}

@@ -19,9 +19,7 @@ inline fun <T, R> T.run(block: T.() -> R): R = block()
 
 inline fun <R> run(block: () -> R): R = block()
 
-inline fun <T> with(receiver: T, block: T.() -> Unit): T { receiver.block(); return receiver }
-
-inline fun <T, R> with(receiver: T, block: (T) -> R): R = block(receiver)
+inline fun <T, R> with(receiver: T, block: T.() -> R): R = receiver.block()
 
 inline fun <T> T.takeIf(predicate: (T) -> Boolean): T? = if (predicate(this)) this else null
 

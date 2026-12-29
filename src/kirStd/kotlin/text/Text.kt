@@ -266,3 +266,6 @@ fun String.encodeToByteArray(): ByteArray { var n = 0; for (i in 0 until length)
 
 // the stdlib's StringBuilder extensions the shell's editor calls
 fun StringBuilder.deleteAt(index: Int): StringBuilder = deleteCharAt(index)
+
+// ── a text in a for ─────────────────────────────────────────────────────────────────────────────────────────────────
+operator fun CharSequence.iterator(): CharIterator = CharIterator(this)
