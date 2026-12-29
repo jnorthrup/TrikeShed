@@ -263,3 +263,6 @@ fun decodeUtf8(bytes: ByteArray, from: Int, to: Int): String {
     return b.toString()
 }
 fun String.encodeToByteArray(): ByteArray { var n = 0; for (i in 0 until length) { val c = this[i].code; n = n + if (c < 0x80) 1 else if (c < 0x800) 2 else 3 }; val out = ByteArray(n); var j = 0; for (i in 0 until length) { val c = this[i].code; if (c < 0x80) { out[j++] = c.toByte() } else if (c < 0x800) { out[j++] = (0xC0 or (c shr 6)).toByte(); out[j++] = (0x80 or (c and 0x3F)).toByte() } else { out[j++] = (0xE0 or (c shr 12)).toByte(); out[j++] = (0x80 or ((c shr 6) and 0x3F)).toByte(); out[j++] = (0x80 or (c and 0x3F)).toByte() } }; return out }
+
+// the stdlib's StringBuilder extensions the shell's editor calls
+fun StringBuilder.deleteAt(index: Int): StringBuilder = deleteCharAt(index)
