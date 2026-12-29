@@ -1216,8 +1216,15 @@ class IrToKir {
         out.append(ind).append("} body {\n")
         val body = e.body ?: throw Unimported("IrDoWhileLoop without a body")
         loops.add(e)
-        val ended = try { if (body is IrBlock) block(body.statements, out, in1) else value(body, out, in1) != null } finally { loops.removeAt(loops.lastIndex) }
-        if (!ended) {
+        var alwaysLeaves = false
+        try {
+            if (body is IrBlock) {
+                block(body.statements, out, in1)
+                val last = body.statements.lastOrNull()
+                alwaysLeaves = last is IrReturn || last is IrThrow || last is IrBreak || last is IrContinue
+            } else value(body, out, in1)
+        } finally { loops.removeAt(loops.lastIndex) }
+        if (!alwaysLeaves) {
             val c = operand(e.condition!!, out, in1)
             val n = fresh("!kir.type<\"kotlin.Boolean\">")
             out.append(in1).append(n).append(" = kir.call \"kotlin.Boolean.not()\"(").append(c).append(") : (")
@@ -1227,8 +1234,7 @@ class IrToKir {
             out.append(in1).append("  kir.branch cond {\n")
             out.append(in1).append("    kir.yield ").append(n).append(" : ").append(typeOf[n]).append('\n')
             out.append(in1).append("  } then {\n")
-            out.append(in1).append("    kir.break 0\n")
-            out.append(in1).append("    kir.unreachable\n")
+            out.append(in1).append("    kir.break\n")
             out.append(in1).append("  }\n")
             out.append(in1).append("}\n")
             out.append(in1).append("kir.yield ").append(w).append(" : ").append(typeOf[w]).append('\n')
