@@ -44,9 +44,12 @@ class Init(
                     if (r.err.isNotEmpty()) writeErr(r.err)
                     r.code
                 }
-                is ShellOutcome.Eval -> {
+                is ShellOutcome.Eval -> if (host.session.evaluator) {
                     pending = r.expr
                     code
+                } else {
+                    writeErr("no evaluator for this line\n")
+                    126.also { host.session.code = it }
                 }
                 is ShellOutcome.Refused -> {
                     writeErr("${r.refusal.why} (at ${r.refusal.at})\n")

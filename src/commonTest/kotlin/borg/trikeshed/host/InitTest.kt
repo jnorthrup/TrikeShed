@@ -7,6 +7,16 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class InitTest {
+    @Test
+    fun aLineThatOnlyAnEvaluatorRunsSaysSo() {
+        val err = StringBuilder()
+        val init = Init(Host(ShellSession(evaluator = false)), writeErr = { err.append(it) })
+        assertEquals(126, init.step("cat <<EOF"))
+        assertEquals(null, init.pending)
+        assertEquals("no evaluator for this line\n", err.toString())
+        assertEquals(126, init.host.session.code)
+    }
+
     private class Run(vararg lines: String) {
         val out = mutableListOf<String>()
         val sys = Init(write = { out += it }, writeErr = { out += "ERR:$it" })

@@ -161,20 +161,28 @@ private class Parser(val s: String) {
             when (c) {
                 '\\' -> {
                     if (i + 1 >= s.length) throw Refuse(ShellRefusalKind.TrailingBackslash, i)
+                    w.quote()
                     w.literal(s[i + 1])
                     i += 2
                 }
                 '\'' -> {
                     val at = i
                     i++
+                    w.quote()
                     while (i < s.length && s[i] != '\'') w.literal(s[i++])
                     if (i >= s.length) throw Refuse(ShellRefusalKind.UnclosedSingleQuote, at)
                     i++
                 }
-                '"' -> dquote(w)
+                '"' -> {
+                    w.quote()
+                    w.quoted = true
+                    dquote(w)
+                    w.quoted = false
+                }
                 '`' -> throw Refuse(ShellRefusalKind.Backtick, i)
                 '$' -> dollar(w)
                 else -> {
+                    if (c == '=') w.assign()
                     w.literal(c)
                     i++
                 }
@@ -307,6 +315,22 @@ private class WordBuilder {
     val text = StringBuilder()
     val parts = mutableListOf<ShellPart>()
     private val lit = StringBuilder()
+    var quoted = false
+    private var bare = true
+    private var assigns: String? = null
+
+    /** A quote opens: the word is there though nothing stands in the quote, and a name before `=` is none. */
+    fun quote() {
+        bare = false
+        flush()
+        parts += ShellPart.Literal("")
+    }
+
+    /** The word's first `=`: a name before it, unquoted, is assigned. */
+    fun assign() {
+        if (bare && parts.isEmpty() && identifier(lit.toString())) assigns = lit.toString()
+        bare = false
+    }
 
     fun literal(c: Char) {
         lit.append(c)
@@ -322,18 +346,26 @@ private class WordBuilder {
 
     fun variable(name: String, braced: Boolean) {
         flush()
-        parts += ShellPart.Variable(name, braced)
+        parts += ShellPart.Variable(name, braced, !quoted)
         text.append(if (braced) "\${$name}" else "$$name")
     }
 
     fun substitution(body: String) {
         flush()
-        parts += ShellPart.Substitution(body)
+        parts += ShellPart.Substitution(body, !quoted)
         text.append("\$($body)")
     }
 
     fun done(): ShellWord {
         flush()
-        return ShellWord(text.toString(), parts)
+        val splits = parts.any { it is ShellPart.Variable && it.splits || it is ShellPart.Substitution && it.splits }
+        val whole = mutableListOf<ShellPart>()
+        for (p in parts) {
+            val last = whole.lastOrNull()
+            if (p is ShellPart.Literal && last is ShellPart.Literal) whole[whole.lastIndex] = ShellPart.Literal(last.text + p.text)
+            // an empty quote says that the word is there, which a part that splits does not
+            else if (splits || p !is ShellPart.Literal || p.text.isNotEmpty()) whole += p
+        }
+        return ShellWord(text.toString(), whole, assigns)
     }
 }

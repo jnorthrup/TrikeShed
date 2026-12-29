@@ -58,12 +58,85 @@ class ShellSessionTest {
     @Test
     fun whatTheSessionCannotDecideGoesToNixWhole() {
         val s = ShellSession()
-        for (line in listOf("ls f", "echo \$(date)", "cat <<EOF", "a | b")) {
+        for (line in listOf("ls f", "echo \$(date)", "cat <<EOF", "a | b", "echo hi | b", "echo \$(echo a | b)", "\$X", "echo \$#")) {
             assertTrue(s.line(line) is ShellOutcome.Eval, line)
         }
         done(s, "cd /a")
         assertTrue(s.line("cd /b; ls f") is ShellOutcome.Eval)
         assertEquals("/a", s.cwd) // nothing of the line ran
+    }
+
+    @Test
+    fun withNoEvaluatorAnUnknownCommandIsNotFound() {
+        val s = ShellSession(evaluator = false)
+        val r = done(s, "echo a; ls f; echo \$?")
+        assertEquals("a\n127\n", r.out)
+        assertEquals("ls: command not found\n", r.err)
+        assertTrue(s.line("cat <<EOF") is ShellOutcome.Eval) // it is no command that lacks here
+    }
+
+    @Test
+    fun aPipeIsTheNextCommandsInput() {
+        val s = ShellSession()
+        assertEquals("1\n2\n", done(s, "printf '2\\n1\\n2\\n' | sort | uniq").out)
+        assertEquals("0\n", done(s, "false | true; echo \$?").out)
+        assertEquals("1\n", done(s, "true | false; echo \$?").out)
+        assertEquals("b\n", done(s, "false && echo a | cat || echo b").out)
+        // what a stage sets is the stage's own, what it writes is not
+        assertEquals("/\n\nx\n", done(s, "cd /a | cat; export V=1 | exit 3 | cat; pwd; echo \$V; echo x | tee f | cat").out)
+        assertEquals("x\n", done(s, "cat f").out)
+        val both = done(s, "cat nope 2>&1 | wc -l; cat nope | wc -l")
+        assertEquals("1\n0\n", both.out)
+        assertEquals("cat: nope: no such file\n", both.err)
+    }
+
+    @Test
+    fun aSubstitutionIsItsLinesOutput() {
+        val s = ShellSession()
+        assertEquals("[a b]\n", done(s, "echo \"[\$(printf 'a b\\n\\n')]\"").out)
+        assertEquals("a b\n", done(s, "echo \$(printf ' a   b ')").out)
+        assertEquals("a   b\n", done(s, "echo \"\$(printf 'a   b')\"").out)
+        assertEquals("x-/a\n/\n", done(s, "echo x-\$(cd /a; echo \$(pwd)); pwd").out)
+        assertEquals("1\n0\n", done(s, "X=\$(false); echo \$?; echo \$(false) > g; echo \$?").out)
+        assertEquals("b\n", done(s, "echo b | echo \$(cat)").out)
+    }
+
+    @Test
+    fun aWordSplitsWhereItIsNotQuoted() {
+        val s = ShellSession()
+        done(s, "X=' a  b '; E=")
+        assertEquals("a|b|", done(s, "printf '%s|' \$X").out)
+        assertEquals(" a  b |", done(s, "printf '%s|' \"\$X\"").out)
+        assertEquals("-|a|b|-|", done(s, "printf '%s|' -\$X-").out)
+        assertEquals("z|", done(s, "printf '%s|' \$E z").out)
+        assertEquals("|z|", done(s, "printf '%s|' \$E\"\" z").out)
+        assertEquals("|a|", done(s, "printf '%s|' \"\"\${N:- a}").out)
+    }
+
+    @Test
+    fun anAssignmentIsAWordWrittenSo() {
+        val s = ShellSession()
+        assertEquals("5\n", done(s, "X=5; echo \$X").out)
+        assertEquals("5\n6\n", done(s, "X=6 echo \$X; X=6; echo \$X").out)
+        assertEquals("1 1\n", done(s, "A=1 B=\$A; echo \$A \$B").out)
+        assertEquals("a  b\n", done(s, "C='a  b'; D=\$C; echo \"\$D\"").out)
+        assertEquals("a  b\n", done(s, "export G=\$C; echo \"\$G\"").out)
+        assertTrue(s.line("'X'=5") is ShellOutcome.Eval)
+        assertEquals("X=5\n", done(s, "echo X=5").out)
+    }
+
+    @Test
+    fun aFileIsOpenedBeforeTheCommandRuns() {
+        val s = ShellSession()
+        done(s, "echo b > f; sort f > f")
+        assertEquals("", done(s, "cat f").out)
+        done(s, "echo b > f; cat < f > f")
+        assertEquals("", done(s, "cat f").out)
+        val r = done(s, "echo kept < nope && echo no")
+        assertEquals("" to 1, r.out to r.code)
+        assertEquals("nope: no such file\n", r.err)
+        done(s, "echo a > /dev/null; > made")
+        assertEquals("0 made\n", done(s, "cat /dev/null; wc -c made").out)
     }
 
     @Test

@@ -33,6 +33,7 @@ interface MutableIterable<T> : Iterable<T> {
 interface List<out E> : Collection<E> {
     operator fun get(index: Int): E
     fun indexOf(element: @UnsafeVariance E): Int
+    fun subList(fromIndex: Int, toIndex: Int): List<E>
 }
 
 interface Set<out E> : Collection<E> {

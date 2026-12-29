@@ -4,16 +4,20 @@ import borg.trikeshed.lib.*
 
 /**
  * One session of the nix-std shell: a virtual working directory, an environment, a virtual file
- * map and an exit code. It runs only what it can decide itself - the tier-0 builtins with their
- * words expanded and their redirections into the file map - and returns [ShellOutcome.Eval] for
- * everything else, as the whole line, so a line is never half-run. The Nix expression it hands
- * back is what mlnix evaluates; nothing here makes a syscall, opens a descriptor or reads the
- * host's environment.
+ * map and an exit code. It runs only what it can decide itself - the tier-0 builtins, their pipes and
+ * substitutions, with their words expanded and their redirections into the file map - and returns
+ * [ShellOutcome.Eval] for everything else, as the whole line, so a line is never half-run. The Nix
+ * expression it hands back is what mlnix evaluates; nothing here makes a syscall, opens a descriptor
+ * or reads the host's environment.
+ *
+ * Where there is no [evaluator] to have another command, a name that is no builtin is a command not
+ * found, 127, when its turn comes.
  */
 class ShellSession(
     cwd: String = "/",
     env: Map<String, String> = emptyMap(),
     files: Map<String, String> = emptyMap(),
+    val evaluator: Boolean = true,
 ) {
     var cwd: String = normalize("/", cwd)
         private set
@@ -31,49 +35,145 @@ class ShellSession(
             is ShellParse.Refused -> return ShellOutcome.Refused(p.refusal)
         }
         if (parsed.commands.isEmpty()) return ShellOutcome.Done(0)
-        if (parsed.joins.any { it == ShellOp.Pipe }) return ShellOutcome.Eval(NixStd.line(parsed))
-        if (parsed.commands.any { !decidable(it) }) return ShellOutcome.Eval(NixStd.line(parsed))
-
+        if (!decidable(parsed)) return ShellOutcome.Eval(NixStd.line(parsed))
         val out = StringBuilder()
         val err = StringBuilder()
-        for ((n, command) in parsed.commands.withIndex()) {
-            val join = if (n == 0) null else parsed.joins[n - 1]
-            if (join == ShellOp.And && code != 0) continue
-            if (join == ShellOp.Or && code == 0) continue
-            val argv = command.words.map { requireNotNull(expand(it)) }
-            val plan = plan(command)
-            val result = builtin(argv, plan.stdin)
-            route(plan, result, out, err)
-            code = result.code
-            if (exited) break
-        }
+        run(parsed, null, out, err)
         return ShellOutcome.Done(code, out.toString(), err.toString())
     }
 
-    /**
-     * The word with its variables read, or null when it holds something only the Nix evaluator
-     * knows: a command substitution, or a parameter form this session does not implement.
-     */
-    fun expand(w: ShellWord): String? {
-        val out = StringBuilder()
-        for (p in w.parts) {
-            when (p) {
-                is ShellPart.Literal -> out.append(p.text)
-                is ShellPart.Variable -> out.append(parameter(p.name, p.braced) ?: return null)
-                is ShellPart.Substitution -> return null
+    /** The line's pipelines in turn: `&&` and `||` look at the code of the one before, a pipeline's is its last command's. */
+    private fun run(l: ShellLine, stdin: String?, out: StringBuilder, err: StringBuilder) {
+        var first = 0
+        while (first < l.commands.size && !exited) {
+            var last = first
+            while (last < l.joins.size && l.joins[last] == ShellOp.Pipe) last++
+            val join = if (first == 0) null else l.joins[first - 1]
+            if (!(join == ShellOp.And && code != 0) && !(join == ShellOp.Or && code == 0)) {
+                if (first == last) run(l.commands[first], stdin, out, err)
+                else pipe(l.commands.subList(first, last + 1), stdin, out, err)
             }
+            first = last + 1
         }
+    }
+
+    /** Each command's output is the next one's input, and each has a session of its own but for the files. */
+    private fun pipe(commands: List<ShellCommand>, stdin: String?, out: StringBuilder, err: StringBuilder) {
+        val before = code
+        var text = stdin
+        for ((n, command) in commands.withIndex()) {
+            val to = if (n == commands.lastIndex) out else StringBuilder()
+            val input = text
+            code = before
+            apart { run(command, input, to, err) }
+            text = to.toString()
+        }
+    }
+
+    /** What [run] does to the directory, the environment and the session's life ends with it; its code stays. */
+    private fun apart(run: () -> Unit) {
+        val cwdWas = cwd
+        val exitedWas = exited
+        val envWas = mutableMapOf<String, String>().apply { putAll(env) }
+        run()
+        cwd = cwdWas
+        exited = exitedWas
+        env.clear()
+        env.putAll(envWas)
+    }
+
+    private fun run(c: ShellCommand, stdin: String?, out: StringBuilder, err: StringBuilder) {
+        substituted = 0
+        val assignments = c.words.takeWhile { it.assigns != null }
+        val argv = mutableListOf<String>()
+        for (w in c.words.drop(assignments.size)) {
+            if (w.assigns != null && argv.firstOrNull() == "export") argv += value(w, stdin, err)
+            else argv += fields(w, stdin, err)
+        }
+        val was = assignments.map { env[requireNotNull(it.assigns)] }
+        for (w in assignments) {
+            val name = requireNotNull(w.assigns)
+            env[name] = value(w, stdin, err).substring(name.length + 1)
+        }
+        val plan = plan(c, stdin, err)
+        code = if (plan == null) 1 else {
+            val result = if (argv.isEmpty()) ShellOutcome.Done(substituted) else builtin(argv, plan.stdin)
+            write(plan.out, result.out, out, err)
+            write(plan.err, result.err, out, err)
+            result.code
+        }
+        // before a command an assignment is the command's alone
+        if (argv.isNotEmpty()) for ((n, w) in assignments.withIndex()) {
+            val name = requireNotNull(w.assigns)
+            val old = was[n]
+            if (old == null) env.remove(name) else env[name] = old
+        }
+    }
+
+    /** The code of the last substitution in the words of the command that is being run. */
+    private var substituted: Int = 0
+
+    private fun substitute(body: String, stdin: String?, err: StringBuilder): String {
+        val line = (BashLine.parse(body) as ShellParse.Parsed).line
+        val out = StringBuilder()
+        val before = code
+        apart { run(line, stdin, out, err) }
+        substituted = code
+        code = before
+        return out.toString().trimEnd('\n')
+    }
+
+    private fun value(p: ShellPart, stdin: String?, err: StringBuilder): String = when (p) {
+        is ShellPart.Literal -> p.text
+        is ShellPart.Variable -> requireNotNull(parameter(p.name, p.braced))
+        is ShellPart.Substitution -> substitute(p.body, stdin, err)
+    }
+
+    /** The word as one text, as an assignment and a redirection read it. */
+    private fun value(w: ShellWord, stdin: String?, err: StringBuilder): String {
+        val out = StringBuilder()
+        for (p in w.parts) out.append(value(p, stdin, err))
         return out.toString()
     }
 
+    /** The words that the word becomes: the blanks of an unquoted expansion end one, and an empty one is none. */
+    private fun fields(w: ShellWord, stdin: String?, err: StringBuilder): List<String> {
+        if (w.parts.isEmpty()) return listOf("")
+        val all = mutableListOf<String>()
+        val field = StringBuilder()
+        var there = false
+        for (p in w.parts) {
+            val text = value(p, stdin, err)
+            if (!(p is ShellPart.Variable && p.splits || p is ShellPart.Substitution && p.splits)) {
+                field.append(text)
+                there = true
+            } else for (c in text) {
+                if (c != ' ' && c != '\t' && c != '\n') {
+                    field.append(c)
+                    there = true
+                } else if (there) {
+                    all += field.toString()
+                    field.clear()
+                    there = false
+                }
+            }
+        }
+        if (there) all += field.toString()
+        return all
+    }
+
+    private fun decidable(l: ShellLine): Boolean = l.commands.all { decidable(it) }
+
     /**
      * Whether this session can run the command whatever its variables hold when it runs: a
-     * literal builtin as the first word, redirects it can route, and only parameter forms
-     * [expand] reads. Checked before anything runs, so a line is never half-run.
+     * literal builtin as the first word after the assignments (any word, where nobody else has
+     * another command), redirects it can route, and only parameter forms [parameter] reads.
+     * Checked before anything runs, so a line is never half-run.
      */
     private fun decidable(c: ShellCommand): Boolean {
-        val first = c.words.firstOrNull()?.parts?.singleOrNull()
-        if (first !is ShellPart.Literal || first.text !in BUILTINS) return false
+        val name = c.words.firstOrNull { it.assigns == null }
+        val first = name?.parts?.singleOrNull()
+        if (evaluator && name != null && (first !is ShellPart.Literal || first.text !in BUILTINS)) return false
         if (!c.words.all { w -> w.parts.all { decidable(it) } }) return false
         return c.redirects.all { decidable(it) }
     }
@@ -88,10 +188,10 @@ class ShellSession(
 
     private fun decidable(p: ShellPart): Boolean = when (p) {
         is ShellPart.Literal -> true
-        is ShellPart.Substitution -> false
+        is ShellPart.Substitution -> (BashLine.parse(p.body) as? ShellParse.Parsed)?.let { decidable(it.line) } == true
         is ShellPart.Variable -> if (p.braced) {
             val op = p.name.indexOf(":-")
-            if (op >= 0) identifier(p.name.substring(0, op)) && !p.name.substring(op + 2).contains('$')
+            if (op >= 0) identifier(p.name.substring(0, op)) && p.name.substring(op + 2).none { it in "\$'\"\\" }
             else identifier(p.name)
         } else identifier(p.name) || p.name == "?"
     }
@@ -102,7 +202,6 @@ class ShellSession(
             if (op >= 0) {
                 val key = name.substring(0, op)
                 val default = name.substring(op + 2)
-                if (default.contains('$')) return null
                 if (!identifier(key)) return null
                 val value = env[key]
                 return if (value.isNullOrEmpty()) default else value
@@ -118,48 +217,60 @@ class ShellSession(
     private sealed class Sink {
         data object LineOut : Sink()
         data object LineErr : Sink()
-        data class File(val path: String, val append: Boolean) : Sink()
+        data class File(val path: String) : Sink()
     }
 
     private class Plan(val stdin: String?, val out: Sink, val err: Sink)
 
-    /** Where each stream goes, in the order the redirects are written (`2>&1 > f` is not `> f 2>&1`). */
-    private fun plan(c: ShellCommand): Plan {
+    /**
+     * Where each stream goes, in the order the redirects are written (`2>&1 > f` is not `> f 2>&1`). The files
+     * are opened before the command runs, so `sort f > f` sorts nothing; null when one that is read is not there.
+     */
+    private fun plan(c: ShellCommand, stdin: String?, errors: StringBuilder): Plan? {
         var out: Sink = Sink.LineOut
         var err: Sink = Sink.LineErr
-        var stdin: String? = null
+        var from: String? = null
         for (r in c.redirects) {
+            if (r.op == ShellOp.RedirectErrToOut) {
+                err = out
+                continue
+            }
+            val name = value(requireNotNull(r.target), stdin, errors)
+            val path = normalize(cwd, name)
             when (r.op) {
-                ShellOp.RedirectOut -> out = Sink.File(target(r), false)
-                ShellOp.RedirectAppend -> out = Sink.File(target(r), true)
-                ShellOp.RedirectErr -> err = Sink.File(target(r), false)
-                ShellOp.RedirectErrAppend -> err = Sink.File(target(r), true)
-                ShellOp.RedirectErrToOut -> err = out
-                ShellOp.RedirectIn -> stdin = files[target(r)] ?: ""
+                ShellOp.RedirectOut, ShellOp.RedirectAppend -> out = open(path, r.op == ShellOp.RedirectAppend)
+                ShellOp.RedirectErr, ShellOp.RedirectErrAppend -> err = open(path, r.op == ShellOp.RedirectErrAppend)
+                ShellOp.RedirectIn -> {
+                    if (read(path) == null) {
+                        errors.append("$name: no such file\n")
+                        return null
+                    }
+                    from = path
+                }
                 else -> error("not a redirect: ${r.op}")
             }
         }
-        return Plan(stdin, out, err)
+        return Plan(if (from == null) stdin else read(from), out, err)
     }
 
-    private fun target(r: ShellRedirect): String =
-        normalize(cwd, requireNotNull(expand(requireNotNull(r.target))))
+    private fun open(path: String, append: Boolean): Sink {
+        if (!append || read(path) == null) store(path, "")
+        return Sink.File(path)
+    }
 
-    private fun route(plan: Plan, result: ShellOutcome.Done, out: StringBuilder, err: StringBuilder) {
-        val opened = mutableSetOf<String>()
-        for (sink in listOf(plan.out, plan.err)) {
-            if (sink is Sink.File && !sink.append && opened.add(sink.path)) files[sink.path] = ""
+    private fun read(path: String): String? = if (path == NOTHING) "" else files[path]
+
+    private fun store(path: String, text: String) {
+        if (path != NOTHING) files[path] = text
+    }
+
+    private fun write(sink: Sink, text: String, out: StringBuilder, err: StringBuilder) {
+        if (text.isEmpty()) return
+        when (sink) {
+            Sink.LineOut -> out.append(text)
+            Sink.LineErr -> err.append(text)
+            is Sink.File -> store(sink.path, (read(sink.path) ?: "") + text)
         }
-        fun write(sink: Sink, text: String) {
-            if (text.isEmpty()) return
-            when (sink) {
-                Sink.LineOut -> out.append(text)
-                Sink.LineErr -> err.append(text)
-                is Sink.File -> files[sink.path] = (files[sink.path] ?: "") + text
-            }
-        }
-        write(plan.out, result.out)
-        write(plan.err, result.err)
     }
 
     /** printf: %s, %d, %%, the escapes \n \t \\, and the format repeats while arguments remain. */
@@ -214,7 +325,7 @@ class ShellSession(
         if (a.size == 2) return when (a[0]) {
             "-z" -> if (a[1].isEmpty()) 0 else 1
             "-n" -> if (a[1].isNotEmpty()) 0 else 1
-            "-e", "-f" -> if (files.containsKey(normalize(cwd, a[1]))) 0 else 1
+            "-e", "-f" -> if (read(normalize(cwd, a[1])) != null) 0 else 1
             "-d" -> 1 // the virtual tree holds files only
             else -> 2
         }
@@ -245,7 +356,7 @@ class ShellSession(
         if (args.isEmpty()) return listOf("-" to (stdin ?: "")) to ""
         val err = StringBuilder()
         val list = args.mapNotNull { a ->
-            val f = files[normalize(cwd, a)]
+            val f = read(normalize(cwd, a))
             if (f == null) {
                 err.append("$who: $a: no such file\n")
                 null
@@ -286,7 +397,7 @@ class ShellSession(
                     val text = StringBuilder()
                     val err = StringBuilder()
                     for (a in args) {
-                        val f = files[normalize(cwd, a)]
+                        val f = read(normalize(cwd, a))
                         if (f == null) err.append("cat: $a: no such file\n") else text.append(f)
                     }
                     ShellOutcome.Done(if (err.isEmpty()) 0 else 1, text.toString(), err.toString())
@@ -426,8 +537,8 @@ class ShellSession(
                 val text = StringBuilder()
                 for ((_, t) in ins) for (l in lines(t)) {
                     text.append(
-                        if (chars != null) l.filterIndexed { k, _ -> (k + 1) in keep }
-                        else l.split(delim).filterIndexed { k, _ -> (k + 1) in keep }.joinToString(delim),
+                        if (chars != null) l.filterIndexed { k, _ -> keep.any { k + 1 in it } }
+                        else l.split(delim).filterIndexed { k, _ -> keep.any { k + 1 in it } }.joinToString(delim),
                     ).append('\n')
                 }
                 ShellOutcome.Done(if (err.isEmpty()) 0 else 1, text.toString(), err)
@@ -449,7 +560,7 @@ class ShellSession(
                 val text = stdin ?: ""
                 for (f in args.filterNot { it == "-a" }) {
                     val path = normalize(cwd, f)
-                    files[path] = if (append) (files[path] ?: "") + text else text
+                    store(path, if (append) (read(path) ?: "") + text else text)
                 }
                 ShellOutcome.Done(0, text)
             }
@@ -472,7 +583,7 @@ class ShellSession(
                 exited = true
                 ShellOutcome.Done(args.firstOrNull()?.toIntOrNull() ?: code)
             }
-            else -> error("not a builtin: $name")
+            else -> ShellOutcome.Done(127, err = "$name: command not found\n")
         }
     }
 }
@@ -484,9 +595,12 @@ sealed class ShellOutcome {
     data class Refused(val refusal: ShellRefusal) : ShellOutcome()
 }
 
+/** The file that holds nothing, whatever is written to it. */
+private const val NOTHING = "/dev/null"
+
 val BUILTINS = _s["cd", "pwd", "echo", "cat", "true", "false", ":", "export", "unset", "exit", "printf", "test", "[", "head", "tail", "wc", "grep", "sort", "uniq", "tr", "cut", "tee", "sed"]
 
-private fun identifier(name: String): Boolean =
+internal fun identifier(name: String): Boolean =
     name.isNotEmpty() && (name[0].isLetter() || name[0] == '_') && name.all { it.isLetterOrDigit() || it == '_' }
 
 /** A tr set with its ranges expanded: "a-z" is the 26 letters. */
@@ -504,20 +618,11 @@ private fun expandSet(set: String): String {
     return out.toString()
 }
 
-/** A cut list ("1,3-5") as the 1-based positions it keeps; an open range stops at a sane bound. */
-private fun parseList(spec: String): Set<Int> {
-    val out = mutableSetOf<Int>()
-    for (part in spec.split(',')) {
-        val dash = part.indexOf('-')
-        if (dash < 0) {
-            part.trim().toIntOrNull()?.let { out += it }
-        } else {
-            val from = part.substring(0, dash).trim().toIntOrNull() ?: 1
-            val to = part.substring(dash + 1).trim().toIntOrNull() ?: Int.MAX_VALUE
-            for (k in from..minOf(to, from + 100_000)) out += k
-        }
-    }
-    return out
+/** A cut list ("1,3-5") as the ranges of 1-based positions it keeps; one with no end has none. */
+private fun parseList(spec: String): List<IntRange> = spec.split(',').mapNotNull { part ->
+    val dash = part.indexOf('-')
+    if (dash < 0) part.trim().toIntOrNull()?.let { it..it }
+    else (part.substring(0, dash).trim().toIntOrNull() ?: 1)..(part.substring(dash + 1).trim().toIntOrNull() ?: Int.MAX_VALUE)
 }
 
 /**

@@ -34,9 +34,9 @@ class ShellCutTest {
         done(s, "printf 'one\\n' > src")
         assertEquals("one\n", done(s, "tee copy < src").out)
         assertEquals("one\n", done(s, "cat copy").out)
-        s.line("printf 'two\\n' | tee copy") // a pipe is not the session's: nothing written
-        assertEquals("one\n", done(s, "cat copy").out)
+        assertEquals("two\n", done(s, "printf 'two\\n' | tee copy").out)
+        assertEquals("two\n", done(s, "cat copy").out)
         done(s, "tee -a copy < src")
-        assertEquals("one\none\n", done(s, "cat copy").out)
+        assertEquals("two\none\n", done(s, "cat copy").out)
     }
 }

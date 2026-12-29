@@ -31,19 +31,22 @@ enum class ShellOp {
 sealed class ShellPart {
     data class Literal(val text: String) : ShellPart()
 
-    /** `$name` or `${...}`; [name] is the text between the braces, which the evaluator reads. */
-    data class Variable(val name: String, val braced: Boolean) : ShellPart()
+    /**
+     * `$name` or `${...}`; [name] is the text between the braces, which the evaluator reads. Outside quotes it
+     * [splits]: the blanks of its value end words.
+     */
+    data class Variable(val name: String, val braced: Boolean, val splits: Boolean = false) : ShellPart()
 
-    /** `$(...)`; [body] is the command text, parsed when it is evaluated. */
-    data class Substitution(val body: String) : ShellPart()
+    /** `$(...)`; [body] is the command text, parsed when it is evaluated. It [splits] as a variable does. */
+    data class Substitution(val body: String, val splits: Boolean = false) : ShellPart()
 }
 
 /**
  * A word after quote removal. [text] keeps every expansion as it was written (`$x`, `${...}`,
  * `$(...)`), so it is the word's spelling, not its value; [parts] is the same text split into what
- * is literal and what expands.
+ * is literal and what expands. [assigns] is NAME where the word is written `NAME=...`, that much unquoted.
  */
-data class ShellWord(val text: String, val parts: List<ShellPart> = emptyList()) {
+data class ShellWord(val text: String, val parts: List<ShellPart> = emptyList(), val assigns: String? = null) {
     val isLiteral: Boolean get() = parts.isEmpty()
 }
 
