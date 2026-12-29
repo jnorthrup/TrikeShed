@@ -37,7 +37,7 @@ interface Job : CoroutineContext.Element {
     val isActive: Boolean
     val isCompleted: Boolean
     val isCancelled: Boolean
-    fun cancel(cause: CancellationException?)
+    fun cancel(cause: CancellationException? = null)
     suspend fun join()
 }
 
@@ -45,8 +45,6 @@ interface CompletableJob : Job {
     fun complete(): Boolean
     fun completeExceptionally(exception: Throwable): Boolean
 }
-
-fun Job.cancel() { cancel(null) }
 
 fun Job(parent: Job? = null): CompletableJob = JobNode(parent as JobNode?, false, false, true)
 

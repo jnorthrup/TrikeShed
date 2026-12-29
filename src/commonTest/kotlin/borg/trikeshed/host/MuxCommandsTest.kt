@@ -13,6 +13,7 @@ import borg.trikeshed.lib.*
 import borg.trikeshed.userspace.reactor.MuxReactorElement
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -38,10 +39,10 @@ class MuxCommandsTest {
         return host
     }
 
-    fun Host.command(line: String): CommandResult = (line(line) as HostOutcome.Command).result
+    suspend fun Host.command(line: String): CommandResult = (line(line) as HostOutcome.Command).result
 
     @Test
-    fun withNoKeyEveryProviderIsAbsent() {
+    fun withNoKeyEveryProviderIsAbsent() = runTest {
         val keymux = host(KeyMux { }).command("keymux")
         assertEquals(1, keymux.code)
         val rows = keymux.out.lines().filter { it.startsWith("provider") }
@@ -51,7 +52,7 @@ class MuxCommandsTest {
     }
 
     @Test
-    fun withNoKeyNoModelIsRouted() {
+    fun withNoKeyNoModelIsRouted() = runTest {
         val host = host(KeyMux { })
         val models = host.command("modelmux models")
         assertEquals(1, models.code)
@@ -60,7 +61,7 @@ class MuxCommandsTest {
     }
 
     @Test
-    fun aPresentKeyIsToldBySourceNeverByValue() {
+    fun aPresentKeyIsToldBySourceNeverByValue() = runTest {
         val host = host(KeyMux { bind("llm.groq.key", FixedKeySource(secret, name = "fake")) })
         val keymux = host.command("keymux")
         val models = host.command("modelmux models")
@@ -75,7 +76,7 @@ class MuxCommandsTest {
     }
 
     @Test
-    fun aNamedModelAtANamedBaseUrlAnswersWithNoKey() {
+    fun aNamedModelAtANamedBaseUrlAnswersWithNoKey() = runTest {
         val cue = ModelScriptCue("say hello", s_["named answer"])
         val script = ModelScript("host-mux-named", s_[cue], "the prompt did not arrive whole")
         val url = ModelScript.register(script)
@@ -95,14 +96,14 @@ class MuxCommandsTest {
     }
 
     @Test
-    fun anHttpFailureIsToldByItsStatusAlone() {
+    fun anHttpFailureIsToldByItsStatusAlone() = runTest {
         val keys = KeyMux { bind("llm.groq.key", FixedKeySource(secret, name = "fake")) }
         val chat = host(keys) { throw ModelHttpFailure(401, "body repeats $secret") }.command("modelmux chat hi")
         assertEquals(CommandResult(1, err = "modelmux: chat failed: HTTP 401\n"), chat)
     }
 
     @Test
-    fun aFailureThatNamesAUrlPrintsNoUrl() {
+    fun aFailureThatNamesAUrlPrintsNoUrl() = runTest {
         val keys = KeyMux { bind("llm.groq.key", FixedKeySource(secret, name = "fake")) }
         val url = host(keys) { error("Unsupported HTX scheme in URL: ftp://user:$secret@provider.invalid/v1") }.command("modelmux chat hi")
         assertEquals(CommandResult(1, err = "modelmux: chat failed: IllegalStateException\n"), url)
@@ -113,7 +114,7 @@ class MuxCommandsTest {
     }
 
     @Test
-    fun aFailingCompositionIsOnePlainLine() {
+    fun aFailingCompositionIsOnePlainLine() = runTest {
         val host = Host()
         host.installMuxCommands(compose = { error("no filesystem service") }) { body -> runBlocking { body() } }
         assertEquals(CommandResult(1, err = "keymux: no filesystem service\n"), host.command("keymux"))
@@ -121,7 +122,7 @@ class MuxCommandsTest {
     }
 
     @Test
-    fun whatIsNotAVerbIsAUsageError() {
+    fun whatIsNotAVerbIsAUsageError() = runTest {
         val host = host(KeyMux { })
         val usage = CommandResult(2, err = "modelmux: models | chat [--model <id> --base-url <u>] <text>\n")
         assertEquals(usage, host.command("modelmux"))

@@ -162,14 +162,18 @@ private class Parser(val s: String) {
                 '\\' -> {
                     if (i + 1 >= s.length) throw Refuse(ShellRefusalKind.TrailingBackslash, i)
                     w.quote()
+                    w.quoted = true
                     w.literal(s[i + 1])
+                    w.quoted = false
                     i += 2
                 }
                 '\'' -> {
                     val at = i
                     i++
                     w.quote()
+                    w.quoted = true
                     while (i < s.length && s[i] != '\'') w.literal(s[i++])
+                    w.quoted = false
                     if (i >= s.length) throw Refuse(ShellRefusalKind.UnclosedSingleQuote, at)
                     i++
                 }
@@ -333,7 +337,10 @@ private class WordBuilder {
     }
 
     fun literal(c: Char) {
-        lit.append(c)
+        if (!quoted && c in "*?[]{},") {
+            flush()
+            parts += ShellPart.Literal(c.toString(), true)
+        } else lit.append(c)
         text.append(c)
     }
 
@@ -362,7 +369,7 @@ private class WordBuilder {
         val whole = mutableListOf<ShellPart>()
         for (p in parts) {
             val last = whole.lastOrNull()
-            if (p is ShellPart.Literal && last is ShellPart.Literal) whole[whole.lastIndex] = ShellPart.Literal(last.text + p.text)
+            if (p is ShellPart.Literal && last is ShellPart.Literal && p.pattern == last.pattern) whole[whole.lastIndex] = ShellPart.Literal(last.text + p.text, p.pattern)
             // an empty quote says that the word is there, which a part that splits does not
             else if (splits || p !is ShellPart.Literal || p.text.isNotEmpty()) whole += p
         }

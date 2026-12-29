@@ -909,8 +909,9 @@ class IrToKir {
 
     /** `val` names its initializer's value; `var` gets a cell that reads and writes go through. */
     fun declare(s: IrVariable, out: StringBuilder, ind: String) {
-        val init = operand(s.initializer ?: throw Unimported("IrVariable without an initializer"), out, ind)
-        if (!s.isVar) { named[s] = init; return }
+        // one that is assigned later is a cell whatever it is; its zero is never read
+        val init = s.initializer?.let { operand(it, out, ind) } ?: zero(s.type, out, ind)
+        if (!s.isVar && s.initializer != null) { named[s] = init; return }
         val c = fresh("!kir.cell<${quote(s.type.render())}>")
         out.append(ind).append(c).append(" = kir.cell ").append(init).append(" : ").append(typeOf[init]).append(" -> ").append(typeOf[c]).append('\n')
         named[s] = c
@@ -1136,8 +1137,13 @@ class IrToKir {
     fun operands(e: IrMemberAccessExpression<*>, out: StringBuilder, ind: String): List<String> = e.arguments.mapIndexed { i, a ->
         if (a != null) operand(a, out, ind)
         else {
-            // A defaulted argument: its value is the callee's default, named by the parameter's type.
-            val p = (e.symbol.owner as? IrFunction)?.parameters?.getOrNull(i) ?: throw Unimported("default argument with no parameter")
+            // A defaulted argument that no `$default` form takes, an interface member's: a constant is written here, for no
+            // override can give another; any other value is the callee's default, named by the parameter's type.
+            val f = e.symbol.owner as? IrFunction
+            val p = f?.parameters?.getOrNull(i) ?: throw Unimported("default argument with no parameter")
+            val host = defaultHost(f)
+            val c = if (host != null && host.fileOrNull in moduleFiles) host.parameters[i].defaultValue?.expression as? IrConst else null
+            if (c != null) return@mapIndexed operand(c, out, ind)
             val d = fresh(type(p.type))
             out.append(ind).append(d).append(" = kir.default_arg : ").append(typeOf[d]).append('\n')
             d

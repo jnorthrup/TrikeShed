@@ -51,15 +51,18 @@ fun hostLines(args: Array<String>, caps: Caps? = null): Int {
     init.host.installMuxCommands { body -> runBlocking { body() } }
     val argv0 = Platform.programName
     when {
-        argv0 != null && init.multiCall.find(argv0) != null -> init.main(argv0, args.toList())
-        args.isNotEmpty() -> init.step(args.joinToString(" "))
+        argv0 != null && init.multiCall.find(argv0) != null -> runBlocking { init.main(argv0, args.toList()) }
+        args.isNotEmpty() -> runBlocking { init.step(args.joinToString(" ")) }
         else -> {
             caps?.shortfall?.let {
                 stderr.put("$it\n")
                 return 2
             }
             val editor = LineEditor(NativeTerminal())
-            while (init.running) init.step(editor.readLine() ?: break)
+            while (init.running) {
+                val line = editor.readLine() ?: break
+                runBlocking { init.step(line) }
+            }
         }
     }
     return init.code

@@ -1,13 +1,14 @@
 package borg.trikeshed.host
 
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ShellSortTest {
-    private fun done(s: ShellSession, line: String): ShellOutcome.Done = s.line(line) as ShellOutcome.Done
+    private suspend fun done(s: ShellSession, line: String): ShellOutcome.Done = s.line(line) as ShellOutcome.Done
 
     @Test
-    fun sortsLinesAndFlags() {
+    fun sortsLinesAndFlags() = runTest {
         val s = ShellSession()
         done(s, "printf 'b\\na\\nc\\n' > f")
         assertEquals("a\nb\nc\n", done(s, "sort f").out)
@@ -16,7 +17,7 @@ class ShellSortTest {
     }
 
     @Test
-    fun numericIsNotLexical() {
+    fun numericIsNotLexical() = runTest {
         val s = ShellSession()
         done(s, "printf '10\\n9\\n100\\n' > n")
         assertEquals("10\n100\n9\n", done(s, "sort n").out)
@@ -24,7 +25,7 @@ class ShellSortTest {
     }
 
     @Test
-    fun uniqueDropsRepeats() {
+    fun uniqueDropsRepeats() = runTest {
         val s = ShellSession()
         done(s, "printf 'b\\na\\nb\\n' > d")
         assertEquals("a\nb\n", done(s, "sort -u d").out)

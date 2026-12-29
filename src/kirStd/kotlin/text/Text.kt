@@ -269,3 +269,5 @@ fun StringBuilder.deleteAt(index: Int): StringBuilder = deleteCharAt(index)
 
 // ── a text in a for ─────────────────────────────────────────────────────────────────────────────────────────────────
 operator fun CharSequence.iterator(): CharIterator = CharIterator(this)
+
+fun CharSequence.withIndex(): Iterable<IndexedValue<Char>> { val l = KList<IndexedValue<Char>>(length); for (i in 0 until length) l.add(IndexedValue(i, this[i])); return l }

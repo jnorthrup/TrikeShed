@@ -2,13 +2,14 @@ package borg.trikeshed.host
 
 import borg.trikeshed.agent.modelmux.QuotaLegion
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ModelCommandsTest {
     @Test
-    fun theModelCommandAsksTheLane() {
+    fun theModelCommandAsksTheLane() = runTest {
         val host = Host()
         val lane = ModelLane(AnswerWorker("mock") { "fixed answer" })
         var askedModel: String? = null
@@ -23,7 +24,7 @@ class ModelCommandsTest {
     }
 
     @Test
-    fun anExhaustedGateRefusesBeforeTheLane() {
+    fun anExhaustedGateRefusesBeforeTheLane() = runTest {
         val host = Host()
         var asked = false
         val gate = QuotaGate(QuotaLegion(), "k1", "anthropic") { 0L }
@@ -39,7 +40,7 @@ class ModelCommandsTest {
     }
 
     @Test
-    fun anEmptyQuestionIsAUsageError() {
+    fun anEmptyQuestionIsAUsageError() = runTest {
         val host = Host()
         host.installModelCommands(ModelLane(AnswerWorker("mock") { "never" })) { l, p -> runBlocking { l.complete(p) } }
         val outcome = host.line("model") as HostOutcome.Command

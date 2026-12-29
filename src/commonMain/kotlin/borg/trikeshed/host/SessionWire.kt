@@ -72,7 +72,7 @@ class SessionServer(val host: Host = Host()) {
     private val err = StringBuilder()
 
     /** One request line; the reply line. Throws if the line is not a request. */
-    fun serve(line: String): String {
+    suspend fun serve(line: String): String {
         val request = SessionWire.decode(line) as? SessionMessage.Request
             ?: throw IllegalArgumentException("a server takes request lines: $line")
         out.clear()

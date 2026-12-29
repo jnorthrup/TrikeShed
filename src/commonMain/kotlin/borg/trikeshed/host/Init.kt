@@ -26,24 +26,20 @@ class Init(
         private set
 
     /** argv[0] and its arguments as one line, through the loop. */
-    fun main(argv0: String, args: List<String>): Int = step(multiCall.line(argv0, args))
+    suspend fun main(argv0: String, args: List<String>): Int = step(multiCall.line(argv0, args))
 
     /** One line through the host; returns its exit code. */
-    fun step(line: String): Int {
+    suspend fun step(line: String): Int {
         if (!running) return code
         pending = null
-        code = when (val outcome = host.line(line)) {
+        code = when (val outcome = host.line(line, { write(it) }, { writeErr(it) })) {
             is HostOutcome.Command -> {
                 if (outcome.result.out.isNotEmpty()) write(outcome.result.out)
                 if (outcome.result.err.isNotEmpty()) writeErr(outcome.result.err)
                 outcome.result.code
             }
             is HostOutcome.Shell -> when (val r = outcome.result) {
-                is ShellOutcome.Done -> {
-                    if (r.out.isNotEmpty()) write(r.out)
-                    if (r.err.isNotEmpty()) writeErr(r.err)
-                    r.code
-                }
+                is ShellOutcome.Done -> r.code
                 is ShellOutcome.Eval -> if (host.session.evaluator) {
                     pending = r.expr
                     code
@@ -62,7 +58,7 @@ class Init(
     }
 
     /** Every line, until the session ends; returns the last code. */
-    fun run(lines: Sequence<String>): Int {
+    suspend fun run(lines: Sequence<String>): Int {
         for (line in lines) {
             if (!running) break
             step(line)

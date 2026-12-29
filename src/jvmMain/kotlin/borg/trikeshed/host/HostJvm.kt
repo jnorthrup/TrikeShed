@@ -53,7 +53,7 @@ fun serveSession(path: String): Nothing {
                 val writer = Channels.newWriter(connection, Charsets.UTF_8.newEncoder(), -1).buffered()
                 while (true) {
                     val line = reader.readLine() ?: break
-                    writer.write(sessions.serve(line))
+                    writer.write(runBlocking { sessions.serve(line) })
                     writer.write("\n")
                     writer.flush()
                 }
@@ -74,7 +74,7 @@ fun main(args: Array<String>) {
     init.host.installMuxCommands { body -> runBlocking { body() } }
     when {
         args.firstOrNull() == "serve" && args.size == 2 -> serveSession(args[1])
-        args.isNotEmpty() -> init.step(args.joinToString(" "))
+        args.isNotEmpty() -> runBlocking { init.step(args.joinToString(" ")) }
         else -> {
             // A human terminal must be able to show the editor: kitty or xterm-256color. A pipe is not one.
             if (System.console() != null) {
@@ -86,7 +86,7 @@ fun main(args: Array<String>) {
             val editor = LineEditor(JvmTerminal())
             while (init.running) {
                 val line = editor.readLine() ?: break
-                init.step(line)
+                runBlocking { init.step(line) }
             }
         }
     }

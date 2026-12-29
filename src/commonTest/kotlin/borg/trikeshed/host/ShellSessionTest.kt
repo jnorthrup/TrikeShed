@@ -1,17 +1,18 @@
 package borg.trikeshed.host
 
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ShellSessionTest {
-    private fun done(s: ShellSession, line: String): ShellOutcome.Done {
+    private suspend fun done(s: ShellSession, line: String): ShellOutcome.Done {
         val outcome = s.line(line)
         return outcome as? ShellOutcome.Done ?: error("not done: $outcome")
     }
 
     @Test
-    fun builtinsRun() {
+    fun builtinsRun() = runTest {
         val s = ShellSession()
         assertEquals("hi\n", done(s, "echo hi").out)
         assertEquals("hi", done(s, "echo -n hi").out)
@@ -21,7 +22,7 @@ class ShellSessionTest {
     }
 
     @Test
-    fun cdIsVirtual() {
+    fun cdIsVirtual() = runTest {
         val s = ShellSession()
         done(s, "cd /a/b")
         assertEquals("/a/b", s.cwd)
@@ -34,7 +35,7 @@ class ShellSessionTest {
     }
 
     @Test
-    fun variablesExpand() {
+    fun variablesExpand() = runTest {
         val s = ShellSession()
         done(s, "export X=1")
         assertEquals("1\n", done(s, "echo \$X").out)
@@ -46,7 +47,7 @@ class ShellSessionTest {
     }
 
     @Test
-    fun statusIsTheLastCode() {
+    fun statusIsTheLastCode() = runTest {
         val s = ShellSession()
         assertEquals("1\n", done(s, "false; echo \$?").out)
         val and = done(s, "false && echo no")
@@ -56,7 +57,7 @@ class ShellSessionTest {
     }
 
     @Test
-    fun whatTheSessionCannotDecideGoesToNixWhole() {
+    fun whatTheSessionCannotDecideGoesToNixWhole() = runTest {
         val s = ShellSession()
         for (line in listOf("ls f", "echo \$(date)", "cat <<EOF", "a | b", "echo hi | b", "echo \$(echo a | b)", "\$X", "echo \$#")) {
             assertTrue(s.line(line) is ShellOutcome.Eval, line)
@@ -67,7 +68,7 @@ class ShellSessionTest {
     }
 
     @Test
-    fun withNoEvaluatorAnUnknownCommandIsNotFound() {
+    fun withNoEvaluatorAnUnknownCommandIsNotFound() = runTest {
         val s = ShellSession(evaluator = false)
         val r = done(s, "echo a; ls f; echo \$?")
         assertEquals("a\n127\n", r.out)
@@ -76,7 +77,7 @@ class ShellSessionTest {
     }
 
     @Test
-    fun aPipeIsTheNextCommandsInput() {
+    fun aPipeIsTheNextCommandsInput() = runTest {
         val s = ShellSession()
         assertEquals("1\n2\n", done(s, "printf '2\\n1\\n2\\n' | sort | uniq").out)
         assertEquals("0\n", done(s, "false | true; echo \$?").out)
@@ -91,7 +92,7 @@ class ShellSessionTest {
     }
 
     @Test
-    fun aSubstitutionIsItsLinesOutput() {
+    fun aSubstitutionIsItsLinesOutput() = runTest {
         val s = ShellSession()
         assertEquals("[a b]\n", done(s, "echo \"[\$(printf 'a b\\n\\n')]\"").out)
         assertEquals("a b\n", done(s, "echo \$(printf ' a   b ')").out)
@@ -102,7 +103,7 @@ class ShellSessionTest {
     }
 
     @Test
-    fun aWordSplitsWhereItIsNotQuoted() {
+    fun aWordSplitsWhereItIsNotQuoted() = runTest {
         val s = ShellSession()
         done(s, "X=' a  b '; E=")
         assertEquals("a|b|", done(s, "printf '%s|' \$X").out)
@@ -114,7 +115,7 @@ class ShellSessionTest {
     }
 
     @Test
-    fun anAssignmentIsAWordWrittenSo() {
+    fun anAssignmentIsAWordWrittenSo() = runTest {
         val s = ShellSession()
         assertEquals("5\n", done(s, "X=5; echo \$X").out)
         assertEquals("5\n6\n", done(s, "X=6 echo \$X; X=6; echo \$X").out)
@@ -126,7 +127,7 @@ class ShellSessionTest {
     }
 
     @Test
-    fun aFileIsOpenedBeforeTheCommandRuns() {
+    fun aFileIsOpenedBeforeTheCommandRuns() = runTest {
         val s = ShellSession()
         done(s, "echo b > f; sort f > f")
         assertEquals("", done(s, "cat f").out)
@@ -140,13 +141,13 @@ class ShellSessionTest {
     }
 
     @Test
-    fun aRefusalIsAResult() {
+    fun aRefusalIsAResult() = runTest {
         val r = ShellSession().line("echo 'a") as ShellOutcome.Refused
         assertEquals(ShellRefusalKind.UnclosedSingleQuote, r.refusal.kind)
     }
 
     @Test
-    fun exitEndsTheSession() {
+    fun exitEndsTheSession() = runTest {
         val s = ShellSession()
         done(s, "exit 3")
         assertTrue(s.exited)
@@ -154,7 +155,7 @@ class ShellSessionTest {
     }
 
     @Test
-    fun redirectsWriteAndReadVirtualFiles() {
+    fun redirectsWriteAndReadVirtualFiles() = runTest {
         val s = ShellSession()
         assertEquals("", done(s, "echo hi > f").out)
         assertEquals("hi\n", done(s, "cat f").out)
@@ -163,7 +164,7 @@ class ShellSessionTest {
     }
 
     @Test
-    fun theDescriptorOrderMatters() {
+    fun theDescriptorOrderMatters() = runTest {
         val s = ShellSession()
         // 2>&1 first: stderr joins stdout while it is still the line, then stdout goes to f
         val first = done(s, "cat missing 2>&1 > f")
@@ -176,7 +177,7 @@ class ShellSessionTest {
     }
 
     @Test
-    fun redirectTargetsExpand() {
+    fun redirectTargetsExpand() = runTest {
         val s = ShellSession()
         done(s, "export F=name")
         done(s, "echo hi > \$F")
@@ -184,7 +185,7 @@ class ShellSessionTest {
     }
 
     @Test
-    fun printfFormatsAndRepeats() {
+    fun printfFormatsAndRepeats() = runTest {
         val s = ShellSession()
         assertEquals("hi\n", done(s, "printf '%s\\n' hi").out)
         assertEquals("a b c ", done(s, "printf '%s ' a b c").out) // the format repeats
@@ -193,7 +194,7 @@ class ShellSessionTest {
     }
 
     @Test
-    fun testAndBracketDecide() {
+    fun testAndBracketDecide() = runTest {
         val s = ShellSession()
         assertEquals(0, done(s, "test -n x").code)
         assertEquals(1, done(s, "test -z x").code)
@@ -209,7 +210,7 @@ class ShellSessionTest {
     }
 
     @Test
-    fun coreUtilsReadTheMap() {
+    fun coreUtilsReadTheMap() = runTest {
         val s = ShellSession()
         done(s, "echo one > f; echo two >> f")
         assertEquals("one\n", done(s, "head -n 1 f").out)

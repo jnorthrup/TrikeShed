@@ -29,7 +29,8 @@ enum class ShellOp {
 
 /** One piece of a word that still expands when the line is evaluated. */
 sealed class ShellPart {
-    data class Literal(val text: String) : ShellPart()
+    /** Text as it stands. Where it is a [pattern] it was not quoted, and its `* ? [ ] { } ,` mean what they do. */
+    data class Literal(val text: String, val pattern: Boolean = false) : ShellPart()
 
     /**
      * `$name` or `${...}`; [name] is the text between the braces, which the evaluator reads. Outside quotes it

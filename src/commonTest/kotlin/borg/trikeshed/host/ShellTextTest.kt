@@ -1,13 +1,14 @@
 package borg.trikeshed.host
 
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ShellTextTest {
-    private fun done(s: ShellSession, line: String): ShellOutcome.Done = s.line(line) as ShellOutcome.Done
+    private suspend fun done(s: ShellSession, line: String): ShellOutcome.Done = s.line(line) as ShellOutcome.Done
 
     @Test
-    fun uniqFoldsAdjacentRepeats() {
+    fun uniqFoldsAdjacentRepeats() = runTest {
         val s = ShellSession()
         done(s, "printf 'a\\na\\nb\\n' > f")
         assertEquals("a\nb\n", done(s, "uniq f").out)
@@ -17,7 +18,7 @@ class ShellTextTest {
     }
 
     @Test
-    fun trMapsAndDeletes() {
+    fun trMapsAndDeletes() = runTest {
         val s = ShellSession()
         done(s, "printf 'hello\\n' > f")
         assertEquals("HELLO\n", done(s, "tr a-z A-Z < f").out)
@@ -27,7 +28,7 @@ class ShellTextTest {
     }
 
     @Test
-    fun trWithoutSetsIsAUsageError() {
+    fun trWithoutSetsIsAUsageError() = runTest {
         val outcome = done(ShellSession(), "tr")
         assertEquals(1, outcome.code)
         assertEquals("tr: needs two sets\n", outcome.err)

@@ -16,10 +16,15 @@ class Host(
     val session: ShellSession = ShellSession(),
     val commands: CommandRegistry = CommandRegistry(),
 ) {
-    fun line(text: String): HostOutcome {
+    suspend fun line(text: String): HostOutcome = command(text) ?: HostOutcome.Shell(session.line(text))
+
+    /** The line run, what the shell writes given to [out] and [err] as it comes; a command's is in its result. */
+    suspend fun line(text: String, out: ShellOutput, err: ShellOutput): HostOutcome =
+        command(text) ?: HostOutcome.Shell(session.line(text, out, err))
+
+    private fun command(text: String): HostOutcome? {
         val t = text.trim()
         val head = t.takeWhile { !it.isWhitespace() }.removePrefix("/").removePrefix("--")
-        return if (commands.find(head) != null) HostOutcome.Command(commands.run(t).also { session.code = it.code })
-        else HostOutcome.Shell(session.line(t))
+        return if (commands.find(head) == null) null else HostOutcome.Command(commands.run(t).also { session.code = it.code })
     }
 }

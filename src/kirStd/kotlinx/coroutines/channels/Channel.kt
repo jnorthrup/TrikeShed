@@ -28,13 +28,13 @@ interface ChannelIterator<out E> {
 interface SendChannel<in E> {
     val isClosedForSend: Boolean
     suspend fun send(element: E)
-    fun close(cause: Throwable?): Boolean
+    fun close(cause: Throwable? = null): Boolean
 }
 
 interface ReceiveChannel<out E> {
     suspend fun receive(): E
     suspend fun receiveCatching(): ChannelResult<E>
-    fun cancel(cause: CancellationException?)
+    fun cancel(cause: CancellationException? = null)
     operator fun iterator(): ChannelIterator<E>
 }
 
@@ -44,10 +44,6 @@ interface Channel<E> : SendChannel<E>, ReceiveChannel<E> {
         const val UNLIMITED: Int = Int.MAX_VALUE
     }
 }
-
-fun SendChannel<*>.close(): Boolean = close(null)
-
-fun ReceiveChannel<*>.cancel() { cancel(null) }
 
 fun <E> Channel(capacity: Int = Channel.RENDEZVOUS): Channel<E> = BufferedChannel(capacity)
 

@@ -344,3 +344,7 @@ class CharIterator(val text: CharSequence) : Iterator<Char> {
     override operator fun hasNext(): Boolean = at < text.length
     override operator fun next(): Char { if (at >= text.length) throw NoSuchElementException("no next"); val c = text[at]; at = at + 1; return c }
 }
+
+fun <T> List<T>.indexOfFirst(predicate: (T) -> Boolean): Int { for (i in 0 until size) if (predicate(this[i])) return i; return -1 }
+@Suppress("BOUNDS_NOT_ALLOWED_IF_BOUNDED_BY_TYPE_PARAMETER")
+inline fun <C, R> C.ifEmpty(defaultValue: () -> R): R where C : Collection<*>, C : R = if (isEmpty()) defaultValue() else this
