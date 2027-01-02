@@ -4,11 +4,11 @@ import borg.trikeshed.host.Key
 import borg.trikeshed.host.Terminal
 import borg.trikeshed.host.decodeKeys
 
-/** A byte the serial line has received, or -1 while there is none (mlir-nix utils/mach/<machine>/machine.mlir). */
+/** A byte the serial line has received, or -1 while there is none (mlir-nix utils/mach/runtime.mlir). */
 external fun serial_poll(): Int
 
-/** The next tick, the machine asleep until it comes (mlir-nix utils/mach/runtime.mlir). */
-external fun await(): Long
+/** The machine asleep until the serial line has a byte. */
+external fun serial_await()
 
 /** The serial line in raw mode: a new line goes out as CR LF, and an escape sequence's bytes are decoded together. */
 class SerialTerminal : Terminal {
@@ -23,7 +23,7 @@ class SerialTerminal : Terminal {
         while (true) {
             val b = serial_poll()
             if (b >= 0) return b.toByte()
-            await()
+            serial_await()
         }
     }
 
