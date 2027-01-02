@@ -91,6 +91,30 @@ class Der(val bytes: ByteArray, var at: Int, val limit: Int) {
     fun end() = require(at == limit) { "DER trailing bytes" }
 }
 
+/** One DER element, what [Der.next] reads: [tag], the minimal definite length, then [parts] in order. */
+fun der(tag: Int, vararg parts: ByteArray): ByteArray {
+    val length = parts.sumOf { it.size }
+    val octets = if (length < 0x80) 0 else (39 - length.countLeadingZeroBits()) / 8
+    val element = ByteArray(2 + octets + length)
+    element[0] = tag.toByte()
+    element[1] = (if (octets == 0) length else 0x80 or octets).toByte()
+    for (i in 0 until octets) element[2 + i] = (length ushr (8 * (octets - 1 - i))).toByte()
+    var at = 2 + octets
+    for (part in parts) {
+        part.copyInto(element, at)
+        at += part.size
+    }
+    return element
+}
+
+/** The INTEGER of an unsigned big-endian [magnitude]. */
+fun derInteger(magnitude: ByteArray): ByteArray {
+    val first = magnitude.indexOfFirst { it != 0.toByte() }
+    if (first < 0) return der(0x02, ByteArray(1))
+    val minimal = magnitude.copyOfRange(first, magnitude.size)
+    return if (minimal[0] < 0) der(0x02, ByteArray(1), minimal) else der(0x02, minimal)
+}
+
 /** RFC 7518 3.3 RS256: RSASSA-PKCS1-v1_5 (RFC 8017 8.2) with SHA-256. */
 object RS256 {
     /** The DER DigestInfo prefix for SHA-256, RFC 8017 9.2 note 1. */

@@ -42,18 +42,27 @@ class TrustAnchor(val subject: ByteArray, val subjectPublicKeyInfo: ByteArray, v
     }
 }
 
-/** RFC 7468 textual encodings labelled CERTIFICATE in [text], decoded. */
-fun pemCertificates(text: String): List<ByteArray> {
-    val certificates = ArrayList<ByteArray>()
+/** RFC 7468 textual encodings labelled [label] in [text], decoded. */
+fun pemSections(text: String, label: String): List<ByteArray> {
+    val begins = "-----BEGIN $label-----"
+    val ends = "-----END $label-----"
+    val sections = ArrayList<ByteArray>()
     var at = 0
     while (true) {
-        val begin = text.indexOf("-----BEGIN CERTIFICATE-----", at).takeIf { it >= 0 } ?: return certificates
-        val end = text.indexOf("-----END CERTIFICATE-----", begin)
-        require(end >= 0) { "unterminated CERTIFICATE section" }
-        certificates += Base64.Default.decode(text.substring(begin + 27, end).filterNot { it == ' ' || it == '\t' || it == '\r' || it == '\n' })
-        at = end + 25
+        val begin = text.indexOf(begins, at).takeIf { it >= 0 } ?: return sections
+        val end = text.indexOf(ends, begin)
+        require(end >= 0) { "unterminated $label section" }
+        sections += Base64.Default.decode(text.substring(begin + begins.length, end).filterNot { it == ' ' || it == '\t' || it == '\r' || it == '\n' })
+        at = end + ends.length
     }
 }
+
+/** RFC 7468 textual encodings labelled CERTIFICATE in [text], decoded. */
+fun pemCertificates(text: String): List<ByteArray> = pemSections(text, "CERTIFICATE")
+
+/** RFC 7468 textual encoding of [der] labelled [label]. */
+fun pem(label: String, der: ByteArray): String =
+    "-----BEGIN $label-----\n" + Base64.Default.encode(der).chunked(64).joinToString("\n") + "\n-----END $label-----\n"
 
 /** The next element's tag, or -1 at the end. */
 fun Der.peek(): Int = if (at < limit) bytes[at].toInt() and 0xFF else -1
@@ -87,7 +96,7 @@ inline fun <T> readDer(block: () -> T): T = try {
  * to the outer one; extensions under id-ce 15 (keyUsage), 17 (subjectAltName), 19 (basicConstraints), 30
  * (nameConstraints), 31 (cRLDistributionPoints) and 37 (extKeyUsage) kept once each, any other critical extension
  * refused unless the certificate is read as a trust anchor. Names and keys stay as their DER contents; keyUsage stays
- * as its BIT STRING element.
+ * as its BIT STRING element. The verification does not look at 14 (subjectKeyIdentifier), kept as its OCTET STRING element.
  */
 class X509Certificate(der: ByteArray, anchor: Boolean = false) {
     /** The TBSCertificate element, the signed data. */
@@ -106,6 +115,7 @@ class X509Certificate(der: ByteArray, anchor: Boolean = false) {
     var nameConstraints: ByteArray? = null
     var crlDistributionPoints: ByteArray? = null
     var extendedKeyUsage: ByteArray? = null
+    var subjectKeyIdentifier: ByteArray? = null
 
     init {
         try {
@@ -149,6 +159,7 @@ class X509Certificate(der: ByteArray, anchor: Boolean = false) {
                             30 -> nameConstraints = once(nameConstraints, content())
                             31 -> crlDistributionPoints = once(crlDistributionPoints, content())
                             37 -> extendedKeyUsage = once(extendedKeyUsage, content())
+                            14 -> if (critical && !anchor) throw CertificateException(CertificateError.UnsupportedCriticalExtension) else subjectKeyIdentifier = value
                             else -> if (critical && !anchor) throw CertificateException(CertificateError.UnsupportedCriticalExtension)
                         }
                     } else if (critical && !anchor) throw CertificateException(CertificateError.UnsupportedCriticalExtension)

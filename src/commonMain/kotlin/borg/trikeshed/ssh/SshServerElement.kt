@@ -41,18 +41,20 @@ class SshServerElement(
     val stop = CompletableDeferred<Unit>()
     private val startups = Semaphore(maxStartups)
 
-    /** One accepted [wire]: key exchange, authentication, then the connection. A failed handshake ends the child quietly. */
-    fun serve(wire: PeerStream): Job = scope.launch {
+    fun serve(wire: PeerStream): Job = scope.launch { converse(wire) }
+
+    /** One [wire]: key exchange, authentication, then the connection. A failed handshake ends it quietly. */
+    suspend fun converse(wire: PeerStream): Unit = coroutineScope {
         if (!startups.tryAcquire()) {
             withContext(NonCancellable) { runCatching { wire.close() } }
-            return@launch
+            return@coroutineScope
         }
         val connection = try {
             SshConnection.accept(this, wire, hostKeys, authenticator, sessions, direct, preference, rekeyBytes, loginGraceMillis)
         } catch (failure: CancellationException) {
             throw failure
         } catch (_: Throwable) {
-            return@launch
+            return@coroutineScope
         } finally {
             startups.release()
         }
@@ -64,24 +66,10 @@ class SshServerElement(
         watcher.cancel()
     }
 
-    /** Binds [address] (a concrete IPv4 address and port) and serves each accepted connection; the job ends when [drain] closes the listener. */
+    /** Binds [address] (a concrete IPv4 address and port) and serves each accepted connection; the job ends after the last of them, once [drain] has stopped the listener. */
     suspend fun listen(address: PeerAddress): Job {
         val listener = TorrentTcpListener.bind(scope, address)
-        return scope.launch {
-            val closer = launch {
-                stop.await()
-                listener.close()
-            }
-            try {
-                while (true) serve(listener.accept())
-            } catch (failure: CancellationException) {
-                throw failure
-            } catch (_: Throwable) {
-            } finally {
-                withContext(NonCancellable) { listener.close() }
-                closer.cancel()
-            }
-        }
+        return scope.launch { listener.serve(stop) { converse(it) } }
     }
 
     override suspend fun drain() {

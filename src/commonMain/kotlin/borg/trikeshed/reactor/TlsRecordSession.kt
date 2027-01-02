@@ -18,6 +18,9 @@ interface TlsRecordSession {
     /** The session ended: close_notify exchanged, or a failure. Nothing more is accepted. */
     val closed: Boolean
 
+    /** Why the session failed, when it did. */
+    val failure: Throwable? get() = null
+
     /** The negotiated protocol and suite once [established]. */
     val session: TlsSession?
 

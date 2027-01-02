@@ -7,6 +7,7 @@ import borg.trikeshed.userspace.*
 import borg.trikeshed.userspace.UringOp.Companion.UringSubmission
 import borg.trikeshed.userspace.nio.ByteBuffer
 import borg.trikeshed.userspace.nio.UringIOException
+import borg.trikeshed.userspace.nio.channels.SocketType
 import borg.trikeshed.userspace.nio.channels.sockaddrIpv4
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
@@ -47,15 +48,36 @@ internal class TorrentSocketRing(scope: CoroutineScope) {
         }
     }
 
+    private suspend fun identity(): Long = tokens.withLock { check(!closed) { "Torrent ring closed" }; ++token }
+
+    /**
+     * ACCEPT of [fd]. A backend may leave it in its ring until a peer comes; the ring releases no caller before its CQE, and a
+     * CLOSE of [fd] waits behind it. So a cancelled caller, or the end of [stopped], settles it with ASYNC_CANCEL.
+     */
+    suspend fun accept(fd: Int, stopped: Job): Int = coroutineScope {
+        val id = identity()
+        val settled = Job()
+        val withdrawal = launch(start = CoroutineStart.UNDISPATCHED) {
+            try { stopped.join() } finally {
+                withContext(NonCancellable) {
+                    // one that is not in the ring yet is found on a later pass
+                    while (!settled.isCompleted) { execute(UringOp.ASYNC_CANCEL, address = id); delay(1) }
+                }
+            }
+        }
+        try { execute(UringOp.ACCEPT, fd, flags = SOCKET_FLAGS, token = id) } finally { settled.complete(); withdrawal.cancel() }
+    }
+
     suspend fun execute(op: UringOp, fd: Int = -1, buffer: ByteBuffer? = null,
-                        length: Int = buffer?.remaining() ?: 0, offset: Long = 0): Int {
+                        length: Int = buffer?.remaining() ?: 0, offset: Long = 0, address: Long = 0, flags: Int = 0,
+                        token: Long? = null): Int {
         val caller = currentCoroutineContext()
         caller.ensureActive()
-        val id = tokens.withLock { check(!closed) { "Torrent ring closed" }; ++token }
+        val id = token ?: identity()
         val allocating = op == UringOp.SOCKET || op == UringOp.ACCEPT
         suspend fun submit(): Int {
-            val result = ring.batchEnqueue(s_[UringSubmission(op, fd, 0, length, offset,
-                userData = id, buffer = buffer)])
+            val result = ring.batchEnqueue(s_[UringSubmission(op, fd, address, length, offset,
+                userData = id, operationFlags = flags, buffer = buffer)])
             check(result.size == 1 && result[0].userData == id) { "Torrent CQE correlation failed" }
             return result[0].res
         }
@@ -81,6 +103,12 @@ internal class TorrentSocketRing(scope: CoroutineScope) {
             try { ring.drain() }
             finally { owner.complete(); owner.join(); closed = true }
         }
+    }
+
+    companion object {
+        /** Sockets that answer -EAGAIN: the streams of a listener share its ring, and one that waited in it would hold up the others. */
+        val SOCKET_FLAGS: Int = SocketType.withFlags(SocketType.SOCK_NONBLOCK, SocketType.SOCK_CLOEXEC)
+        val STREAM_SOCKET: Long = SocketType.withFlags(SocketType.SOCK_STREAM, SocketType.SOCK_NONBLOCK, SocketType.SOCK_CLOEXEC).toLong()
     }
 }
 
@@ -158,7 +186,7 @@ internal class TorrentTcpStream(
             val ring = TorrentSocketRing(scope)
             var fd = -1
             try {
-                fd = torrentResult(UringOp.SOCKET, ring.execute(UringOp.SOCKET, 2, length = 6, offset = 1))
+                fd = torrentResult(UringOp.SOCKET, ring.execute(UringOp.SOCKET, 2, length = 6, offset = TorrentSocketRing.STREAM_SOCKET))
                 withTimeout(timeoutMillis) {
                     val connected = CompletableDeferred<Unit>()
                     // batchEnqueue keeps an admitted CONNECT borrowed until its CQE settles.
@@ -192,27 +220,51 @@ internal class TorrentTcpStream(
     }
 }
 
+/** A bound listener. The streams it [accept]s run on its ring: [stop] ends the accepting, [close] the ring under them too. */
 internal class TorrentTcpListener private constructor(private val ring: TorrentSocketRing, private val fd: Int) {
     private val termination = Mutex()
-    @kotlin.concurrent.Volatile private var closed = false
+    private val stopped = Job()
     suspend fun accept(): PeerStream {
         while (true) {
             currentCoroutineContext().ensureActive()
-            check(!closed) { "Torrent listener closed" }
-            val accepted = ring.execute(UringOp.ACCEPT, fd)
+            check(!stopped.isCompleted) { "Torrent listener closed" }
+            val accepted = ring.accept(fd, stopped)
             if (accepted == -11 || accepted == -4) { delay(5); continue }
             return TorrentTcpStream(null, ring, torrentResult(UringOp.ACCEPT, accepted), false)
         }
     }
-    suspend fun close() = withContext(NonCancellable) {
+    suspend fun stop() = withContext(NonCancellable) {
         termination.withLock {
-            if (!closed) {
-                closed = true
-                try { if (!ring.closed) torrentResult(UringOp.CLOSE, ring.execute(UringOp.CLOSE, fd)) }
-                finally { ring.close() }
-            }
+            if (stopped.complete() && !ring.closed) torrentResult(UringOp.CLOSE, ring.execute(UringOp.CLOSE, fd))
         }
     }
+    suspend fun close() = withContext(NonCancellable) { try { stop() } finally { ring.close() } }
+
+    /** Each accepted wire given to a child that runs [serve], until [stopped] completes; returns when every child has, and the ring is closed. */
+    suspend fun serve(stopped: Deferred<Unit>, serve: suspend CoroutineScope.(PeerStream) -> Unit) = try {
+        supervisorScope {
+            val stopper = launch {
+                stopped.await()
+                stop()
+            }
+            try {
+                while (true) {
+                    val wire = accept()
+                    // entered here, or a cancelled child would never close its descriptor
+                    launch(start = CoroutineStart.UNDISPATCHED) { serve(wire) }
+                }
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Throwable) {
+                // the descriptor is closed: by stop, or by what ended it
+            } finally {
+                stopper.cancel()
+            }
+        }
+    } finally {
+        close()
+    }
+
     companion object {
         suspend fun bind(scope: CoroutineScope, address: PeerAddress): TorrentTcpListener {
             require(address.port in 1..65535) { "A concrete listen port is required" }
@@ -220,7 +272,7 @@ internal class TorrentTcpListener private constructor(private val ring: TorrentS
             val ring = TorrentSocketRing(scope)
             var fd = -1
             try {
-                fd = torrentResult(UringOp.SOCKET, ring.execute(UringOp.SOCKET, 2, length = 6, offset = 1))
+                fd = torrentResult(UringOp.SOCKET, ring.execute(UringOp.SOCKET, 2, length = 6, offset = TorrentSocketRing.STREAM_SOCKET))
                 torrentResult(UringOp.BIND, ring.execute(UringOp.BIND, fd, sockaddr))
                 torrentResult(UringOp.LISTEN, ring.execute(UringOp.LISTEN, fd, length = 32))
                 return TorrentTcpListener(ring, fd)

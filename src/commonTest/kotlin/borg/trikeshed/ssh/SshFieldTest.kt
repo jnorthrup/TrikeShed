@@ -38,9 +38,9 @@ class SshFieldTest {
     }
 
     @Test fun uint32IsTheFullUnsignedRange() {
-        assertEquals("ffffffff", SshWriter().uint32(-1).bytes().joinToString("") { "%02x".format(it) })
+        assertEquals("ffffffff", SshWriter().uint32(-1).bytes().toHexString())
         assertEquals(-1, SshReader("ffffffff".hex()).uint32())
-        assertEquals("0102030405060708", SshWriter().uint64(0x0102030405060708L).bytes().joinToString("") { "%02x".format(it) })
+        assertEquals("0102030405060708", SshWriter().uint64(0x0102030405060708L).bytes().toHexString())
     }
 
     @Test fun mpintFollowsTheRfcEncodings() {

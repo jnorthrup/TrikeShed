@@ -7,7 +7,7 @@ class WeierstrassPoint(val x: IntArray, val y: IntArray, val z: IntArray)
 
 /**
  * SP 800-186 3.2.1 Weierstrass curve y^2 = x^3 - 3x + b over GF(p) of prime order n, for ECDH (SEC 1
- * 3.3.1) and ECDSA verification (FIPS 186-5 6.4.2). Field elements are [Montgomery] residues of 32-bit
+ * 3.3.1) and ECDSA (FIPS 186-5 6.4). Field elements are [Montgomery] residues of 32-bit
  * limbs; points add by Renes, Costello and Batina's complete formulas for a = -3 (eprint 2015/1060,
  * algorithms 4 and 6), and scalar multiplication runs a fixed 4-bit window whose table reads and
  * sequence of operations do not depend on the scalar. Encodings are big endian as SEC 1 2.3 defines.
@@ -234,6 +234,42 @@ class WeierstrassCurve(p: String, b: String, gx: String, gy: String, n: String) 
         val (x, _) = affine(add(multiply(generator, u1), multiply(q, u2))) ?: return false
         if (!order.below(x)) order.subtract(x)
         return x.contentEquals(rl)
+    }
+
+    /**
+     * FIPS 186-5 6.4.1 ECDSA signature of the message [digest] under the private key [d], as the Ecdsa-Sig-Value [verify]
+     * reads. The per-message secret is RFC 6979 3.2's: drawn from [d] and [digest] by [hmac], HMAC over the digest's own hash,
+     * so that no random source is trusted with it.
+     */
+    fun sign(d: ByteArray, digest: ByteArray, hmac: (ByteArray, ByteArray) -> ByteArray): ByteArray {
+        val x = scalar(d)
+        val e = RS256.os2ip(digest.copyOf(minOf(digest.size, size)), limbs)
+        if (!order.below(e)) order.subtract(e)
+        val seed = d + RS256.i2osp(e, size)
+        var key = ByteArray(digest.size)
+        var v = ByteArray(digest.size) { 1 }
+        for (step in 0..1) {
+            key = hmac(key, v + step.toByte() + seed)
+            v = hmac(key, v)
+        }
+        while (true) {
+            var t = ByteArray(0)
+            while (t.size < size) {
+                v = hmac(key, v)
+                t += v
+            }
+            val k = RS256.os2ip(t.copyOf(size), limbs)
+            if (k.any { it != 0 } && order.below(k)) {
+                val (r, _) = affine(multiply(generator, k))!!
+                if (!order.below(r)) order.subtract(r)
+                // s = k^-1 (e + r d) mod n
+                val inverse = order.mul(order.pow(k, nMinus2), order.rr)
+                val s = order.mul(inverse, order.add(e, order.mul(order.mul(r, order.rr), x)))
+                if (r.any { it != 0 } && s.any { it != 0 }) return der(0x30, derInteger(RS256.i2osp(r, size)), derInteger(RS256.i2osp(s, size)))
+            }
+            key = hmac(key, v + 0)
+            v = hmac(key, v)
+        }
     }
 
     /** [verify] of a DER Ecdsa-Sig-Value SEQUENCE { r INTEGER, s INTEGER } (RFC 5480 2.2, RFC 8446 4.2.3); false for any other encoding. */

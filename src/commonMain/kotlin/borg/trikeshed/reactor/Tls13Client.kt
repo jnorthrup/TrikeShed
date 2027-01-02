@@ -112,7 +112,7 @@ class RecordProtection(val suite: TlsCipherSuite, secret: ByteArray) {
     fun seal(type: Int, content: ByteArray): ByteArray {
         val inner = content + type.toByte()
         val length = inner.size + 16
-        val header = byteArrayOf(Tls13Client.ContentType.application_data.toByte(), 3, 3, (length shr 8).toByte(), length.toByte())
+        val header = byteArrayOf(Tls13Endpoint.ContentType.application_data.toByte(), 3, 3, (length shr 8).toByte(), length.toByte())
         val nonce = nonce()
         return header + if (gcm != null) gcm.encrypt(nonce, header, inner) else ChaCha20Poly1305.encrypt(key, nonce, header, inner)
     }
@@ -159,135 +159,18 @@ class Tls13Client(
     val applicationProtocols: List<String>,
     val time: () -> Long,
     val signatureSchemes: List<SignatureScheme> = SignatureScheme.entries,
-) {
+) : Tls13Endpoint() {
     /** RFC 8446 A.1 client states. */
     enum class State { START, WAIT_SH, WAIT_EE, WAIT_CERT_CR, WAIT_CERT, WAIT_CV, WAIT_FINISHED, CONNECTED }
-
-    /** RFC 8446 B.1 ContentType. */
-    object ContentType {
-        const val change_cipher_spec = 20
-        const val alert = 21
-        const val handshake = 22
-        const val application_data = 23
-    }
-
-    /** RFC 8446 B.3 HandshakeType. */
-    object HandshakeType {
-        const val client_hello = 1
-        const val server_hello = 2
-        const val new_session_ticket = 4
-        const val encrypted_extensions = 8
-        const val certificate = 11
-        const val certificate_request = 13
-        const val certificate_verify = 15
-        const val finished = 20
-        const val key_update = 24
-        const val message_hash = 254
-    }
-
-    /** RFC 8446 4.2 ExtensionType. */
-    object ExtensionType {
-        const val server_name = 0
-        const val supported_groups = 10
-        const val signature_algorithms = 13
-        const val application_layer_protocol_negotiation = 16
-        const val supported_versions = 43
-        const val cookie = 44
-        const val signature_algorithms_cert = 50
-        const val key_share = 51
-    }
-
-    /** RFC 8446 3 presentation-language reader; running past [limit] is a decode_error. */
-    class Reader(val bytes: ByteArray, var at: Int = 0, val limit: Int = bytes.size) {
-        val remaining: Int get() = limit - at
-
-        fun u8(): Int {
-            if (at >= limit) throw TlsAlert(AlertDescription.decode_error)
-            return bytes[at++].toInt() and 0xFF
-        }
-
-        fun u16(): Int = (u8() shl 8) or u8()
-
-        fun u24(): Int = (u8() shl 16) or u16()
-
-        fun bytes(n: Int): ByteArray {
-            if (n > remaining) throw TlsAlert(AlertDescription.decode_error)
-            return bytes.copyOfRange(at, at + n).also { at += n }
-        }
-
-        fun vector8(): ByteArray = bytes(u8())
-
-        fun vector16(): ByteArray = bytes(u16())
-
-        fun vector24(): ByteArray = bytes(u24())
-
-        fun reader(n: Int): Reader {
-            if (n > remaining) throw TlsAlert(AlertDescription.decode_error)
-            return Reader(bytes, at, at + n).also { at += n }
-        }
-
-        fun end() {
-            if (at != limit) throw TlsAlert(AlertDescription.decode_error)
-        }
-    }
-
-    companion object {
-        /** RFC 8446 4.1.3: SHA-256 of "HelloRetryRequest". */
-        val HELLO_RETRY_REQUEST = "cf21ad74e59a6111be1d8c021e65b891c2a211167abb8c5e079e09e2c8a8339c".hexToByteArray()
-
-        /** rustls' MAX_HANDSHAKE_SIZE. */
-        const val MAX_HANDSHAKE_SIZE = 0xffff
-
-        fun u16(v: Int) = byteArrayOf((v shr 8).toByte(), v.toByte())
-
-        fun u24(v: Int) = byteArrayOf((v shr 16).toByte(), (v shr 8).toByte(), v.toByte())
-
-        fun vector8(b: ByteArray) = byteArrayOf(b.size.toByte()) + b
-
-        fun vector16(b: ByteArray) = u16(b.size) + b
-
-        fun concat(parts: List<ByteArray>): ByteArray {
-            val out = ByteArray(parts.sumOf { it.size })
-            var at = 0
-            for (part in parts) {
-                part.copyInto(out, at)
-                at += part.size
-            }
-            return out
-        }
-
-        /** Handshake { msg_type, length, body }. */
-        fun handshakeMessage(type: Int, body: ByteArray) = byteArrayOf(type.toByte()) + u24(body.size) + body
-
-        /** TLSPlaintext; [version] is 0x0301 for an initial ClientHello (5.1). */
-        fun record(type: Int, fragment: ByteArray, version: Int = 0x0303) = byteArrayOf(type.toByte(), (version shr 8).toByte(), version.toByte()) + u16(fragment.size) + fragment
-    }
 
     var state = State.START
     val random = ByteArray(32).also { platformGetRandom(it) }
     var keyShare = KeyShare(groups.first())
     var offered = emptySet<Int>()
-    var transcript = ByteArray(0)
-    var suite: TlsCipherSuite? = null
-    var retried = false
-    var handshakeSecret = ByteArray(0)
-    var clientHandshakeTrafficSecret = ByteArray(0)
-    var serverHandshakeTrafficSecret = ByteArray(0)
-    var clientApplicationTrafficSecret = ByteArray(0)
-    var serverApplicationTrafficSecret = ByteArray(0)
-    var read: RecordProtection? = null
-    var write: RecordProtection? = null
+    override val connected: Boolean get() = state == State.CONNECTED
+    override val negotiating: Boolean get() = state != State.START && !connected
     var certificateRequestContext: ByteArray? = null
     var endEntity: X509Certificate? = null
-    var applicationProtocol: String? = null
-    /** A close_notify arrived: what follows is ignored (6.1). */
-    var closed = false
-    /** Handshake bytes awaiting the rest of their message. */
-    var handshakeMessages = ByteArray(0)
-    /** Records to send, drained by the caller. */
-    val outgoing = ArrayList<ByteArray>()
-    /** Application data received, drained by the caller. */
-    val applicationData = ArrayList<ByteArray>()
 
     init {
         require(cipherSuites.isNotEmpty() && cipherSuites.all { it.codePoint != null }) { "TLS 1.3 cipher suites" }
@@ -321,75 +204,7 @@ class Tls13Client(
         return handshakeMessage(HandshakeType.client_hello, body)
     }
 
-    /** Consumes the whole records at the front of [input] and returns how many bytes they span. */
-    fun receive(input: ByteArray): Int {
-        var at = 0
-        while (input.size - at >= 5) {
-            val length = ((input[at + 3].toInt() and 0xFF) shl 8) or (input[at + 4].toInt() and 0xFF)
-            if (length > 16384 + 256) throw TlsAlert(AlertDescription.record_overflow)
-            if (input.size - at - 5 < length) break
-            val header = input.copyOfRange(at, at + 5)
-            val fragment = input.copyOfRange(at + 5, at + 5 + length)
-            at += 5 + length
-            if (!closed) receiveRecord(header, fragment)
-        }
-        return at
-    }
-
-    fun receiveRecord(header: ByteArray, fragment: ByteArray) {
-        val type = header[0].toInt() and 0xFF
-        if (type == ContentType.change_cipher_spec) {
-            // 5: one unprotected 0x01 between the first ClientHello and the server Finished is dropped
-            if (fragment.size == 1 && fragment[0] == 1.toByte() && state != State.START && state != State.CONNECTED) return
-            throw TlsAlert(AlertDescription.unexpected_message)
-        }
-        val protection = read
-        val contentType: Int
-        val content: ByteArray
-        if (protection == null) {
-            if (type != ContentType.handshake && type != ContentType.alert) throw TlsAlert(AlertDescription.unexpected_message)
-            if (fragment.size > 16384) throw TlsAlert(AlertDescription.record_overflow)
-            contentType = type
-            content = fragment
-        } else {
-            if (type != ContentType.application_data) throw TlsAlert(AlertDescription.unexpected_message)
-            val inner = protection.open(header, fragment) ?: throw TlsAlert(AlertDescription.bad_record_mac)
-            var end = inner.size
-            while (end > 0 && inner[end - 1] == 0.toByte()) end--
-            if (end == 0) throw TlsAlert(AlertDescription.unexpected_message)
-            if (end - 1 > 16384) throw TlsAlert(AlertDescription.record_overflow)
-            contentType = inner[end - 1].toInt() and 0xFF
-            content = inner.copyOf(end - 1)
-        }
-        when (contentType) {
-            ContentType.alert -> {
-                if (handshakeMessages.isNotEmpty()) throw TlsAlert(AlertDescription.unexpected_message)
-                if (content.size != 2) throw TlsAlert(AlertDescription.decode_error)
-                val description = content[1].toInt() and 0xFF
-                if (description == AlertDescription.close_notify.code) closed = true
-                else throw TlsAlert(description, received = true)
-            }
-            ContentType.handshake -> {
-                if (content.isEmpty()) throw TlsAlert(AlertDescription.unexpected_message)
-                handshakeMessages += content
-                while (handshakeMessages.size >= 4) {
-                    val length = ((handshakeMessages[1].toInt() and 0xFF) shl 16) or ((handshakeMessages[2].toInt() and 0xFF) shl 8) or (handshakeMessages[3].toInt() and 0xFF)
-                    if (length > MAX_HANDSHAKE_SIZE) throw TlsAlert(AlertDescription.decode_error)
-                    if (handshakeMessages.size < 4 + length) break
-                    val message = handshakeMessages.copyOf(4 + length)
-                    handshakeMessages = handshakeMessages.copyOfRange(4 + length, handshakeMessages.size)
-                    handshake(message)
-                }
-            }
-            ContentType.application_data -> {
-                if (state != State.CONNECTED || handshakeMessages.isNotEmpty()) throw TlsAlert(AlertDescription.unexpected_message)
-                if (content.isNotEmpty()) applicationData += content
-            }
-            else -> throw TlsAlert(AlertDescription.unexpected_message)
-        }
-    }
-
-    fun handshake(message: ByteArray) {
+    override fun handshake(message: ByteArray) {
         val type = message[0].toInt() and 0xFF
         val body = Reader(message, 4)
         val expected = when (state) {
@@ -415,17 +230,6 @@ class Tls13Client(
         }
     }
 
-    /** An extensions block; a repeated type is an illegal_parameter. */
-    fun extensions(body: Reader): Map<Int, ByteArray> {
-        val list = body.reader(body.u16())
-        val extensions = LinkedHashMap<Int, ByteArray>()
-        while (list.remaining > 0) {
-            val type = list.u16()
-            if (extensions.put(type, list.vector16()) != null) throw TlsAlert(AlertDescription.illegal_parameter)
-        }
-        return extensions
-    }
-
     /** 4.2: an extension the ClientHello did not offer is unsupported_extension; an offered one this message may not carry, illegal_parameter. */
     fun permit(extensions: Map<Int, ByteArray>, allowed: Set<Int>, unsolicited: Set<Int> = emptySet()) {
         for (type in extensions.keys) {
@@ -433,11 +237,6 @@ class Tls13Client(
             if (type !in offered) throw TlsAlert(AlertDescription.unsupported_extension)
             if (type !in allowed) throw TlsAlert(AlertDescription.illegal_parameter)
         }
-    }
-
-    /** 5.1: a message preceding a key change ends its record. */
-    fun keyChange() {
-        if (handshakeMessages.isNotEmpty()) throw TlsAlert(AlertDescription.unexpected_message)
     }
 
     fun serverHello(message: ByteArray, body: Reader) {
@@ -464,12 +263,9 @@ class Tls13Client(
         val shared = keyShare.sharedSecret(keyExchange) ?: throw TlsAlert(AlertDescription.illegal_parameter)
         suite = selected
         transcript += message
-        val zeros = ByteArray(selected.hashLength)
-        val earlySecret = hkdfExtract(zeros, zeros) { key, text -> selected.hmac(key, text) }
-        handshakeSecret = hkdfExtract(selected.deriveSecret(earlySecret, "derived", ByteArray(0)), shared) { key, text -> selected.hmac(key, text) }
-        clientHandshakeTrafficSecret = selected.deriveSecret(handshakeSecret, "c hs traffic", transcript)
-        serverHandshakeTrafficSecret = selected.deriveSecret(handshakeSecret, "s hs traffic", transcript)
+        handshakeSecrets(shared)
         read = RecordProtection(selected, serverHandshakeTrafficSecret)
+        write = RecordProtection(selected, clientHandshakeTrafficSecret)
         keyChange()
         state = State.WAIT_EE
     }
@@ -548,9 +344,8 @@ class Tls13Client(
         val signature = body.vector16()
         body.end()
         val algorithm = signatureSchemes.firstOrNull { it.code == code }?.algorithm ?: throw TlsAlert(AlertDescription.illegal_parameter)
-        val content = ByteArray(64) { 0x20 } + "TLS 1.3, server CertificateVerify".encodeToByteArray() + 0 + suite!!.hash(transcript)
         try {
-            verifySignature(algorithm, endEntity!!.subjectPublicKeyInfo, content, signature)
+            verifySignature(algorithm, endEntity!!.subjectPublicKeyInfo, certificateVerifyContent(), signature)
         } catch (e: CertificateException) {
             throw TlsAlert(e.error.alert, e)
         }
@@ -560,15 +355,14 @@ class Tls13Client(
 
     fun finished(message: ByteArray, body: Reader) {
         val selected = suite!!
-        val verifyData = body.bytes(selected.hashLength)
+        val received = body.bytes(selected.hashLength)
         body.end()
-        val serverFinishedKey = selected.hkdfExpandLabel(serverHandshakeTrafficSecret, "finished", ByteArray(0), selected.hashLength)
-        if (!constantTimeEquals(selected.hmac(serverFinishedKey, selected.hash(transcript)), verifyData)) throw TlsAlert(AlertDescription.decrypt_error)
+        if (!constantTimeEquals(verifyData(serverHandshakeTrafficSecret), received)) throw TlsAlert(AlertDescription.decrypt_error)
         transcript += message
-        val masterSecret = hkdfExtract(selected.deriveSecret(handshakeSecret, "derived", ByteArray(0)), ByteArray(selected.hashLength)) { key, text -> selected.hmac(key, text) }
-        clientApplicationTrafficSecret = selected.deriveSecret(masterSecret, "c ap traffic", transcript)
-        serverApplicationTrafficSecret = selected.deriveSecret(masterSecret, "s ap traffic", transcript)
-        read = RecordProtection(selected, serverApplicationTrafficSecret)
+        val (client, server) = applicationSecrets()
+        writeSecret = client
+        readSecret = server
+        read = RecordProtection(selected, readSecret)
         keyChange()
         val flight = ArrayList<ByteArray>()
         certificateRequestContext?.let { context ->
@@ -576,12 +370,11 @@ class Tls13Client(
             transcript += certificate
             flight += certificate
         }
-        val clientFinishedKey = selected.hkdfExpandLabel(clientHandshakeTrafficSecret, "finished", ByteArray(0), selected.hashLength)
-        val clientFinished = handshakeMessage(HandshakeType.finished, selected.hmac(clientFinishedKey, selected.hash(transcript)))
+        val clientFinished = handshakeMessage(HandshakeType.finished, verifyData(clientHandshakeTrafficSecret))
         transcript += clientFinished
         flight += clientFinished
-        outgoing += RecordProtection(selected, clientHandshakeTrafficSecret).seal(ContentType.handshake, concat(flight))
-        write = RecordProtection(selected, clientApplicationTrafficSecret)
+        outgoing += write!!.seal(ContentType.handshake, concat(flight))
+        write = RecordProtection(selected, writeSecret)
         state = State.CONNECTED
     }
 
@@ -591,41 +384,5 @@ class Tls13Client(
         if (body.vector16().isEmpty()) throw TlsAlert(AlertDescription.decode_error)
         body.vector16()
         body.end()
-    }
-
-    /** 4.6.3: the next server traffic secret, and when update_requested ours after a KeyUpdate under the current one. */
-    fun keyUpdate(body: Reader) {
-        val request = body.u8()
-        body.end()
-        if (request > 1) throw TlsAlert(AlertDescription.illegal_parameter)
-        val selected = suite!!
-        serverApplicationTrafficSecret = selected.hkdfExpandLabel(serverApplicationTrafficSecret, "traffic upd", ByteArray(0), selected.hashLength)
-        read = RecordProtection(selected, serverApplicationTrafficSecret)
-        keyChange()
-        if (request == 1) {
-            outgoing += write!!.seal(ContentType.handshake, handshakeMessage(HandshakeType.key_update, byteArrayOf(0)))
-            clientApplicationTrafficSecret = selected.hkdfExpandLabel(clientApplicationTrafficSecret, "traffic upd", ByteArray(0), selected.hashLength)
-            write = RecordProtection(selected, clientApplicationTrafficSecret)
-        }
-    }
-
-    /** Application data in records of at most 2^14 octets. */
-    fun seal(plaintext: ByteArray): ByteArray {
-        check(state == State.CONNECTED) { "TLS 1.3 handshake not complete" }
-        val records = ArrayList<ByteArray>()
-        var at = 0
-        while (at < plaintext.size) {
-            val end = minOf(plaintext.size, at + 16384)
-            records += write!!.seal(ContentType.application_data, plaintext.copyOfRange(at, end))
-            at = end
-        }
-        return concat(records)
-    }
-
-    /** close_notify under the current write protection; nothing before the ClientHello. */
-    fun closeNotify(): ByteArray = when {
-        state == State.START -> ByteArray(0)
-        write != null -> write!!.seal(ContentType.alert, byteArrayOf(1, 0))
-        else -> record(ContentType.alert, byteArrayOf(1, 0))
     }
 }

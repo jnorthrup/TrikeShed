@@ -58,8 +58,7 @@ class JvmTlsRecordSession(
     override var closed: Boolean = false
         private set
 
-    /** Why the session failed, when it did. */
-    var failure: SSLException? = null
+    override var failure: SSLException? = null
         private set
 
     override val session: TlsSession? get() = if (established) sessions.of(engine) else null
